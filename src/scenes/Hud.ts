@@ -5,6 +5,7 @@ import { t } from '../i18n';
 import { fmtTime } from '../meta/bestTime';
 import { HEAL_CARD } from '../systems/LevelUp';
 import { makeButton, textStyle } from '../ui/Button';
+import { safeTopGame } from '../ui/safeArea';
 import type { RunScene } from './Run';
 
 const PAD = 14;
@@ -13,6 +14,8 @@ const BAR_W = VIEW.w - PAD * 2;
 /** Koşu sırasında üstte çalışan arayüz sahnesi: HUD, joystick görseli, level-up ve duraklatma menüleri. */
 export class HudScene extends Phaser.Scene {
   private run!: RunScene;
+  /** Çentik payı (oyun birimi) */
+  private oy = 0;
   private bars!: Phaser.GameObjects.Graphics;
   private lvText!: Phaser.GameObjects.Text;
   private timeText!: Phaser.GameObjects.Text;
@@ -53,7 +56,8 @@ export class HudScene extends Phaser.Scene {
       .setBlendMode(Phaser.BlendModes.ADD);
 
     this.bars = this.add.graphics();
-    const top = 22;
+    this.oy = safeTopGame();
+    const top = 22 + this.oy;
     const stroke = { stroke: '#000000', strokeThickness: 3 };
     this.lvText = this.add.text(PAD, top + 34, '', { ...textStyle(17, CSS.gold), ...stroke });
     this.timeText = this.add
@@ -69,7 +73,7 @@ export class HudScene extends Phaser.Scene {
       .setAlpha(0);
 
     // Duraklat butonu
-    const pb = this.add.container(VIEW.w - 38, 118);
+    const pb = this.add.container(VIEW.w - 38, 118 + this.oy);
     const pg = this.add.graphics();
     pg.fillStyle(0x1a1424, 0.8);
     pg.fillCircle(0, 0, 24);
@@ -114,14 +118,15 @@ export class HudScene extends Phaser.Scene {
       const g = this.bars;
       g.clear();
       g.fillStyle(0x000000, 0.5);
-      g.fillRoundedRect(PAD, 22, BAR_W, 14, 7);
-      g.fillRoundedRect(PAD, 40, BAR_W, 8, 4);
+      const y = 22 + this.oy;
+      g.fillRoundedRect(PAD, y, BAR_W, 14, 7);
+      g.fillRoundedRect(PAD, y + 18, BAR_W, 8, 4);
       g.fillStyle(PALETTE.blood, 1);
-      if (hp > 0) g.fillRoundedRect(PAD, 22, (BAR_W * hp) / 200, 14, 7);
+      if (hp > 0) g.fillRoundedRect(PAD, y, (BAR_W * hp) / 200, 14, 7);
       g.fillStyle(PALETTE.xp, 1);
-      if (xp > 0) g.fillRoundedRect(PAD, 40, (BAR_W * xp) / 200, 8, 4);
+      if (xp > 0) g.fillRoundedRect(PAD, y + 18, (BAR_W * xp) / 200, 8, 4);
       g.lineStyle(1, 0xffffff, 0.15);
-      g.strokeRoundedRect(PAD, 22, BAR_W, 14, 7);
+      g.strokeRoundedRect(PAD, y, BAR_W, 14, 7);
     }
     if (p.lv !== L.lv) {
       L.lv = p.lv;

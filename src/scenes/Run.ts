@@ -55,6 +55,9 @@ export class RunScene extends Phaser.Scene {
   private onBack = (): void => {
     this.togglePause();
   };
+  private onAppPause = (): void => {
+    if (this.state === 'play') this.togglePause();
+  };
 
   constructor() {
     super('Run');
@@ -116,6 +119,7 @@ export class RunScene extends Phaser.Scene {
     this.joy = new Joystick(this);
     this.input.keyboard?.on('keydown-ESC', this.onBack);
     this.game.events.on('back-button', this.onBack);
+    this.game.events.on('app-pause', this.onAppPause);
     document.addEventListener('visibilitychange', this.onVis);
 
     this.scene.launch('Hud', { run: this });
@@ -130,6 +134,7 @@ export class RunScene extends Phaser.Scene {
   private cleanup(): void {
     this.input.keyboard?.off('keydown-ESC', this.onBack);
     this.game.events.off('back-button', this.onBack);
+    this.game.events.off('app-pause', this.onAppPause);
     document.removeEventListener('visibilitychange', this.onVis);
     this.joy.destroy();
     this.scene.stop('Hud');

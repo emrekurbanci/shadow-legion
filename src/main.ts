@@ -3,6 +3,7 @@ import '@fontsource/cinzel/600.css';
 import '@fontsource/cinzel/800.css';
 import { PALETTE, VIEW } from './config';
 import { initLang } from './i18n';
+import { initNative } from './native';
 import { BootScene } from './scenes/Boot';
 import { HudScene } from './scenes/Hud';
 import { MenuScene } from './scenes/Menu';
@@ -27,5 +28,7 @@ const game = new Phaser.Game({
   fps: { target: 60, smoothStep: true },
   scene: [BootScene, PreloadScene, MenuScene, RunScene, HudScene, ResultsScene],
 });
+
+initNative(game);
 
 export default game;

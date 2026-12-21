@@ -10,20 +10,20 @@ Dikey ekranda, tek başparmakla oynanan, hibrit-casual survivor-like. Düşmanla
 
 ## Durum
 
-| Kilometre taşı | Durum |
-|---|---|
-| M0 İskelet (Vite+TS+Phaser, lint, Vitest, Playwright, pages.yml) | ✅ Bitti |
-| M1 Prototip taşıma (joystick, kılıç/hançer, XP, level-up, düşmanlar, kodla sprite) | ✅ Bitti |
-| M2 Android derlemesi + gizlilik sayfası | ⏳ Sırada |
-| M3 Diriliş twist'i (ShadowArmy, formasyon, ordu kartları) | ✅ Bitti |
-| M4 Koşu yapısı (5 dk, mini/final boss, General, Results) | ⏳ |
-| M5 Meta + kayıt (altın, ekipman, yetenek, bölümler, günlük, SaveService) | ⏳ |
-| M6 Reklam (AdService, 6 placement) | ⏳ |
-| M7 Juice + ses + i18n | ⏳ (i18n altyapısı ve temel juice hazır) |
-| M8 Performans (havuzlar ✅, otomatik kalite, `?debug=1`) | ⏳ (havuz/hash hazır) |
-| M9 Mağaza hazırlığı | ⏳ |
+| Kilometre taşı                                                                     | Durum                                    |
+| ---------------------------------------------------------------------------------- | ---------------------------------------- |
+| M0 İskelet (Vite+TS+Phaser, lint, Vitest, Playwright, pages.yml)                   | ✅ Bitti                                 |
+| M1 Prototip taşıma (joystick, kılıç/hançer, XP, level-up, düşmanlar, kodla sprite) | ✅ Bitti                                 |
+| M2 Android derlemesi + gizlilik sayfası                                            | ⏳ Sırada                                |
+| M3 Diriliş twist'i (ShadowArmy, formasyon, ordu kartları)                          | ✅ Bitti                                 |
+| M4 Koşu yapısı (5 dk, mini/final boss, General, Results)                           | ⏳                                       |
+| M5 Meta + kayıt (altın, ekipman, yetenek, bölümler, günlük, SaveService)           | ⏳                                       |
+| M6 Reklam (AdService, 6 placement)                                                 | ⏳                                       |
+| M7 Juice + ses + i18n                                                              | ⏳ (i18n altyapısı ve temel juice hazır) |
+| M8 Performans (havuzlar ✅, otomatik kalite, `?debug=1`)                           | ⏳ (havuz/hash hazır)                    |
+| M9 Mağaza hazırlığı                                                                | ⏳                                       |
 
-**Sıradaki oturum:** M4'ten devam (M2 Android derlemesi doğrulanmadıysa önce onu kontrol et).
+**Sıradaki oturum:** önce Actions'ta **Android** workflow'unun yeşil çıktığını doğrula (sandbox'ta Android SDK yoktu, derleme yerelde denenemedi); sonra M4'ten devam.
 
 ## Geliştirme
 
@@ -38,6 +38,50 @@ npm run test:e2e     # Playwright smoke (önce build gerekir; headless Chromium)
 URL parametreleri: `?bot=1` (otomatik oynayan test botu) · `?debug=1` (test kancası; M8'de FPS/entity göstergesi) · `?seed=N` (sabit RNG) · `?lang=tr|en` · `?autostart=1` (menüyü atla) · `?devads=1` (M6'da sahte reklam).
 
 Kontrol: ekranın alt %60'ına dokun ve sürükle (yüzen joystick); klavyede WASD / oklar, `Esc` duraklatır.
+
+## Android (Capacitor)
+
+- Kimlik: `com.emrekurbanci.shadowlegion` · Ad: `Shadow Legion` · Capacitor **8.x** (compileSdk/targetSdk 36, minSdk 24)
+- Eklentiler: `@capacitor/app`, `@capacitor/preferences`, `@capacitor/haptics` (AdMob M6'da eklenir)
+- Manifest: yalnızca portrait, tam ekran (immersive), AdMob **test** App ID meta-data'sı, Android geri tuşu Run sahnesinde duraklatma menüsünü açar.
+- `android/` klasörü commit'lidir; derleme çıktıları ve `cap sync`'in ürettiği dosyalar `.gitignore`'dadır.
+
+```bash
+npm run cap:sync     # web'i derle + android'e kopyala
+npm run resources    # ikon/splash PNG'lerini kodla üret + Android kaynaklarını oluştur (@capacitor/assets)
+```
+
+### Debug APK nereden indirilir? (tablet yeterli)
+
+1. GitHub'da repo → **Actions** → **Android** → **Run workflow** (dal: `main`) — ya da `v0.1.0` gibi bir etiket push'la.
+2. İş bitince (≈5-8 dk) çalışmaya tıkla → en altta **Artifacts** → `shadow-legion-debug-apk` (zip içinde `app-debug.apk`).
+3. Tabletinde zip'i aç, APK'ya dokun; "bilinmeyen kaynaklardan kuruluma izin ver" iste­nirse izin ver.
+
+Etiketle (`v*`) tetiklenirse APK (ve varsa AAB) **GitHub Release**'e de eklenir.
+
+### Upload keystore'u oluşturma ve secret olarak ekleme
+
+Play Store'a yüklenecek imzalı **AAB** için 4 secret gerekir: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Secret yoksa workflow kırılmaz; yalnızca debug APK üretir.
+
+**Yol A — Windows laptop (keytool):**
+
+```powershell
+# JDK 17+ kuruluysa (keytool gelir)
+keytool -genkeypair -v -storetype PKCS12 -keystore upload.keystore -alias upload -keyalg RSA -keysize 2048 -validity 10000
+# sorulan parolayı not et (depo ve anahtar parolası AYNI olmalı)
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("upload.keystore")) | Set-Clipboard
+```
+
+Sonra GitHub → repo → **Settings → Secrets and variables → Actions → New repository secret**: `ANDROID_KEYSTORE_BASE64` (panodaki metin), `ANDROID_KEYSTORE_PASSWORD` (parola), `ANDROID_KEY_PASSWORD` (aynı parola), `ANDROID_KEY_ALIAS` (`upload`).
+
+**Yol B — yalnızca tablet:** GitHub Codespaces tarayıcıda çalışır.
+
+1. Repo sayfasında yeşil **Code** → **Codespaces** → **Create codespace on main**.
+2. Açılan terminalde: `bash scripts/make-keystore.sh`
+3. Terminalin yazdığı 4 değeri (isim + değer) uzun basıp kopyala ve yukarıdaki **Secrets** sayfasına tek tek yapıştır.
+4. `upload.keystore` dosyasını sol dosya ağacında sağ tık → **Download** ile cihazına yedekle (kaybedersen Play Console'da "upload key reset" gerekir). Dosyayı repoya ekleme; `.gitignore` `*.keystore`'u dışarıda tutar.
+
+> Keystore ve parolaları asla sohbete veya repoya yazma; yalnızca GitHub Secrets'a gir.
 
 ## Mimari
 
@@ -70,9 +114,15 @@ Simülasyon ile render ayrıdır: `World.step(dt, ix, iy)` sabit 1/60 sn adımla
 - **CI:** `test` işi (lint, format, typecheck, vitest, build) Pages deploy'unu kapılar. Playwright smoke paralel çalışır ama deploy'u engellemez (yazılım render'ı ile süre/kararlılık değişebilir).
 - **Smoke testi** 60 sn gerçek zamanlı bot koşusudur; yazılım WebGL'de simülasyonun >20 sn ilerlemesini, hata olmamasını ve oyunun canlı kalmasını doğrular.
 - Dev sunucusu ve `vite preview` taban yolu `/shadow-legion/`'dır.
+- **Capacitor 8.x** seçildi (plan da 8.x diyor): Capacitor 9 CLI'ı Node ≥24 ister; sandbox'ta Node 22 var. Şablon zaten `compileSdk 36 / targetSdk 36 / minSdk 24` veriyor. Eklentiler 8.x'e sabit (`~`).
+- **android.yml:** keystore yoksa `bundleRelease` atlanır (imzasız AAB üretmeyiz); `versionCode = GITHUB_RUN_NUMBER`, `versionName` = etiket (etiketsizde `0.0.N-dev`). İmzalama `ANDROID_KEYSTORE_PATH` ortam değişkeni varsa devreye girer (`app/build.gradle`).
+- **Gizlilik sayfası** (`public/privacy.html`, TR+EN) iletişim olarak GitHub Issues'ı gösterir; Play Store'a göndermeden önce bir e-posta eklemek isteyebilirsin.
+- **İkon/splash** `scripts/gen-resources.mjs` ile kodla üretilir (Playwright canvas); `resources/` altına yazılır.
+- **Çentik payı:** HUD üst boşluğu `env(safe-area-inset-top)` ile hesaplanır (`ui/safeArea.ts`).
 
 ## Bilinen sorunlar
 
+- **Android derlemesi sandbox'ta doğrulanamadı** (Android SDK / `dl.google.com` yok). `android.yml` ve `pages.yml` `actionlint`'ten geçti; Gradle ayarları gözle gözden geçirildi. İlk Actions koşusu hata verirse log'u bu oturuma getir.
 - Gerçek cihazda (3 GB RAM / Mali-G52) FPS henüz ölçülmedi; simülasyon adımı 300 düşman + 80 gölgede ~0,4 ms (masaüstü, Node) ölçüldü. Render maliyeti M8'de gerçek cihazda doğrulanacak.
 - Hasar sayıları `Phaser.Text` havuzudur (36 adet); M8'de BitmapText'e geçilebilir.
 - Denge ayarları bot simülasyonuyla yapıldı; insan oyuncu geri bildirimiyle gözden geçirilmeli.
