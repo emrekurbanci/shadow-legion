@@ -1,0 +1,8 @@
+dist
+android
+node_modules
+prototype
+coverage
+package-lock.json
+public/privacy.html
+docs

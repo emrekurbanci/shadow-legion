@@ -1,0 +1,298 @@
+import { ENEMY_DEFS, ENEMY_INDEX, FX, GEMS, PLAYER, SPAWN } from '../config';
+import type { Enemy, Shadow } from './entities';
+import { EV } from './Events';
+import { addText, spawnRing, spawnSparks } from './FxSpawn';
+import { tryResurrect, hurtShadow } from './ShadowArmy';
+import { dropGems, dropHeal } from './XP';
+import { spawnEnemy } from './EnemySpawner';
+import type { World } from './World';
+
+const TAU = Math.PI * 2;
+/** En büyük düşman yarıçapı + pay (uzamsal sorgu için). */
+export const MAX_ENEMY_R = 40;
+
+export function hurtPlayer(w: World, dmg: number): void {
+  const p = w.p;
+  if (p.inv > 0 || w.over) return;
+  p.hp -= dmg;
+  p.inv = PLAYER.invSec;
+  w.ev.push(EV.PLAYER_HIT, p.x, p.y, dmg);
+}
+
+/**
+ * Düşmana hasar. `showText` yalnızca kahraman vuruşları için true.
+ * (kx,ky) geri tepme yönü (birim vektör).
+ */
+export function damageEnemy(
+  w: World,
+  e: Enemy,
+  dmg: number,
+  kx: number,
+  ky: number,
+  showText: boolean,
+): void {
+  if (!e.active) return;
+  e.hp -= dmg;
+  e.hit = 0.1;
+  const def = ENEMY_DEFS[e.type];
+  if (!e.boss) {
+    e.kb = SPAWN.knockbackSec;
+    e.kx = kx;
+    e.ky = ky;
+  }
+  if (showText) addText(w, e.x, e.y - e.r, Math.round(dmg), 0xffffff);
+  w.ev.push(def.hitstop ? EV.HIT_ELITE : EV.HIT, e.x, e.y, dmg);
+  if (e.hp <= 0) killEnemy(w, e);
+}
+
+export function killEnemy(w: World, e: Enemy): void {
+  if (!e.active) return;
+  const def = ENEMY_DEFS[e.type];
+  w.kills++;
+  w.ev.push(def.hitstop ? EV.KILL_ELITE : EV.KILL, e.x, e.y, e.r);
+  if (e.boss) {
+    dropGems(w, e, 12, PLAYER.gemBigValue, true);
+    dropHeal(w, e.x, e.y);
+  } else {
+    dropGems(w, e, 1, e.xp, e.xp >= GEMS.bigThreshold);
+    const hc = e.elite ? GEMS.healChanceElite : GEMS.healChance;
+    if (w.rng.next() < hc) dropHeal(w, e.x + 6, e.y);
+  }
+  spawnSparks(w, e.x, e.y, deathColor(def.id), e.boss ? 30 : FX.killSparks);
+  if (def.split) {
+    const ci = ENEMY_INDEX[def.split.child];
+    for (let k = 0; k < def.split.n; k++) {
+      const a = w.rng.next() * TAU;
+      const c = spawnEnemy(w, ci, e.x + Math.cos(a) * 10, e.y + Math.sin(a) * 10);
+      if (c) {
+        // yavrular anne canının bir kısmını taşır
+        c.maxHp = c.hp = Math.max(c.hp, e.maxHp * 0.25);
+        c.kb = 0.15;
+        c.kx = Math.cos(a);
+        c.ky = Math.sin(a);
+      }
+    }
+  }
+  tryResurrect(w, e);
+  w.enemies.release(e);
+}
+
+/** Kamikaze: temasta patlar, oyuncu ve gölgelere alan hasarı verir. */
+export function killSelfDestruct(w: World, e: Enemy): void {
+  const def = ENEMY_DEFS[e.type];
+  const R = def.explodeR ?? 50;
+  const p = w.p;
+  const dx = p.x - e.x;
+  const dy = p.y - e.y;
+  if (dx * dx + dy * dy < (R + p.r) * (R + p.r)) hurtPlayer(w, def.dmg);
+  const n = w.hashS.query(e.x, e.y, R + 20, w.qb);
+  for (let i = 0; i < n; i++) {
+    const s = w.shadows.all[w.qb[i]];
+    if (!s.active) continue;
+    const sx = s.x - e.x;
+    const sy = s.y - e.y;
+    if (sx * sx + sy * sy < (R + s.r) * (R + s.r)) hurtShadow(w, s, def.dmg * 1.5);
+  }
+  spawnRing(w, e.x, e.y, R, 0xff6a3d, 0.3);
+  spawnSparks(w, e.x, e.y, 0xff8a3d, 8);
+  w.ev.push(EV.EXPLODE, e.x, e.y, R);
+  w.enemies.release(e);
+}
+
+/** Dairesel alan hasarı (düşmanlara). */
+export function aoeDamageEnemies(
+  w: World,
+  x: number,
+  y: number,
+  R: number,
+  dmg: number,
+  showText: boolean,
+): void {
+  const n = w.hashE.query(x, y, R + MAX_ENEMY_R, w.qa);
+  // Hasar sırasında ölümler hash'i bozmaz (yalnızca active kontrolü gerekir); tamponu yerel tutmak için kopyala.
+  for (let i = 0; i < n; i++) {
+    const e = w.enemies.all[w.qa[i]];
+    if (!e.active) continue;
+    const dx = e.x - x;
+    const dy = e.y - y;
+    const d = Math.sqrt(dx * dx + dy * dy);
+    if (d < R + e.r) damageEnemy(w, e, dmg, d > 0 ? dx / d : 0, d > 0 ? dy / d : 0, showText);
+  }
+}
+
+function deathColor(id: string): number {
+  switch (id) {
+    case 'runner':
+      return 0xb0303f;
+    case 'splitter':
+    case 'ghoulet':
+      return 0x6f8a54;
+    case 'kamikaze':
+      return 0x6a4b8a;
+    case 'tank':
+      return 0x8a5a2f;
+    case 'ranged':
+      return 0x5a4a8a;
+    default:
+      return 0x8a1a3a;
+  }
+}
+
+/** Kahraman silahları: dönen kılıçlar, hançerler, nova. */
+export function updateHero(w: World, dt: number): void {
+  const p = w.p;
+  const st = w.st;
+  // --- Kılıçlar ---
+  p.swordAng += st.swordSpd * dt;
+  const n = st.swordCount;
+  p.swordN = n;
+  const dmg = st.swordDmg * w.heroDmgMul;
+  for (let i = 0; i < n; i++) {
+    const a = p.swordAng + (i * TAU) / n;
+    const sx = p.x + Math.cos(a) * st.swordR;
+    const sy = p.y + Math.sin(a) * st.swordR;
+    p.sx[i] = sx;
+    p.sy[i] = sy;
+    p.sa[i] = a;
+    const cnt = w.hashE.query(sx, sy, PLAYER.swordHitR + MAX_ENEMY_R, w.qa);
+    for (let k = 0; k < cnt; k++) {
+      const e = w.enemies.all[w.qa[k]];
+      if (!e.active || e.swordCd > 0) continue;
+      const dx = e.x - sx;
+      const dy = e.y - sy;
+      if (dx * dx + dy * dy < (e.r + PLAYER.swordHitR) * (e.r + PLAYER.swordHitR)) {
+        const ex = e.x - p.x;
+        const ey = e.y - p.y;
+        const ed = Math.sqrt(ex * ex + ey * ey) || 1;
+        e.swordCd = PLAYER.swordHitCd;
+        damageEnemy(w, e, dmg, ex / ed, ey / ed, true);
+      }
+    }
+  }
+
+  // --- Hançerler ---
+  p.daggerT -= dt;
+  if (p.daggerT <= 0) {
+    const tg = nearestEnemy(w, p.x, p.y, PLAYER.daggerRange);
+    if (tg) {
+      p.daggerT = st.daggerCd;
+      const base = Math.atan2(tg.y - p.y, tg.x - p.x);
+      const dn = st.daggerN;
+      for (let i = 0; i < dn; i++) {
+        const s = w.shots.acquire();
+        if (!s) break;
+        const a = base + (i - (dn - 1) / 2) * PLAYER.daggerSpread;
+        s.kind = 0;
+        s.hostile = false;
+        s.x = p.x;
+        s.y = p.y;
+        s.vx = Math.cos(a) * PLAYER.daggerSpd;
+        s.vy = Math.sin(a) * PLAYER.daggerSpd;
+        s.a = a;
+        s.t = PLAYER.daggerLife;
+        s.dmg = PLAYER.daggerDmg * w.heroDmgMul;
+        s.pierce = PLAYER.daggerPierce;
+        s.last0 = s.last1 = -1;
+      }
+      w.ev.push(EV.SHOOT, p.x, p.y, 0);
+    } else {
+      p.daggerT = 0.1;
+    }
+  }
+
+  // --- Nova ---
+  if (st.novaLv > 0) {
+    p.novaT -= dt;
+    if (p.novaT <= 0) {
+      p.novaT = Math.max(PLAYER.novaCdMin, PLAYER.novaCdBase - st.novaLv * PLAYER.novaCdPerLv);
+      const R = PLAYER.novaBaseR + st.novaLv * PLAYER.novaPerLvR;
+      spawnRing(w, p.x, p.y, R, 0xffe696, 0.5);
+      w.ev.push(EV.NOVA, p.x, p.y, R);
+      aoeDamageEnemies(
+        w,
+        p.x,
+        p.y,
+        R,
+        (PLAYER.novaBaseDmg + st.novaLv * PLAYER.novaPerLvDmg) * w.heroDmgMul,
+        true,
+      );
+    }
+  }
+}
+
+/** (x,y)'e en yakın aktif düşman; maxR dışındaysa null. hashE'yi kullanır. */
+export function nearestEnemy(w: World, x: number, y: number, maxR: number): Enemy | null {
+  const n = w.hashE.query(x, y, maxR, w.qa);
+  let best: Enemy | null = null;
+  let bd = Infinity;
+  for (let i = 0; i < n; i++) {
+    const e = w.enemies.all[w.qa[i]];
+    if (!e.active) continue;
+    const dx = e.x - x;
+    const dy = e.y - y;
+    const d = dx * dx + dy * dy;
+    if (d < bd) {
+      bd = d;
+      best = e;
+    }
+  }
+  return best;
+}
+
+/** Mermiler: kahraman hançerleri, gölge okları (dost) ve düşman ateş topları (hostile). */
+export function updateShots(w: World, dt: number): void {
+  const sh = w.shots;
+  const p = w.p;
+  for (let i = sh.count - 1; i >= 0; i--) {
+    const s = sh.items[i];
+    s.x += s.vx * dt;
+    s.y += s.vy * dt;
+    s.t -= dt;
+    if (s.t <= 0) {
+      sh.release(s);
+      continue;
+    }
+    if (!s.hostile) {
+      const cnt = w.hashE.query(s.x, s.y, 6 + MAX_ENEMY_R, w.qa);
+      let dead = false;
+      for (let k = 0; k < cnt && !dead; k++) {
+        const id = w.qa[k];
+        if (id === s.last0 || id === s.last1) continue;
+        const e = w.enemies.all[id];
+        if (!e.active) continue;
+        const dx = e.x - s.x;
+        const dy = e.y - s.y;
+        if (dx * dx + dy * dy < (e.r + 6) * (e.r + 6)) {
+          const sp = Math.sqrt(s.vx * s.vx + s.vy * s.vy) || 1;
+          damageEnemy(w, e, s.dmg, s.vx / sp, s.vy / sp, s.kind === 0);
+          s.last1 = s.last0;
+          s.last0 = id;
+          if (--s.pierce < 0) {
+            sh.release(s);
+            dead = true;
+          }
+        }
+      }
+    } else {
+      const dx = p.x - s.x;
+      const dy = p.y - s.y;
+      if (dx * dx + dy * dy < (p.r + 5) * (p.r + 5) && p.inv <= 0) {
+        hurtPlayer(w, s.dmg);
+        sh.release(s);
+        continue;
+      }
+      const cnt = w.hashS.query(s.x, s.y, 14, w.qb);
+      for (let k = 0; k < cnt; k++) {
+        const o: Shadow = w.shadows.all[w.qb[k]];
+        if (!o.active || o.smoke > 0) continue;
+        const ox = o.x - s.x;
+        const oy = o.y - s.y;
+        if (ox * ox + oy * oy < (o.r + 5) * (o.r + 5)) {
+          hurtShadow(w, o, s.dmg);
+          sh.release(s);
+          break;
+        }
+      }
+    }
+  }
+}
