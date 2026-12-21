@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Gece Muhafızı</title>
+<meta name="claude:search" content="Mobil için yapılmış karanlık fantezi temalı bir hayatta kalma aksiyon oyunu. Oyuncu dokunmatik joystick ile bir kukuletalı muhafızı yönetir; saldırılar otomatik yapılır, etrafında kılıçlar döner, düşmanlardan XP kristalleri düşer ve her seviyede üç yükseltmeden biri seçilir. Vampire Survivors tarzı bir bullet-heaven oyunu.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Inter:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0d0a14;--ink:#efe6d6;--gold:#e8b04a;--blood:#c8283c;--xp:#4fd1e8;--panel:#1a1424}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 Inter,system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+h1,h2{font-family:Cinzel,serif;margin:0;line-height:1.05}
+button{font:700 17px Inter,sans-serif;min-height:48px;border-radius:12px;border:2px solid var(--gold);background:#2a1d10;color:var(--gold);padding:10px 22px;cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 10px) 14px 0;pointer-events:none;display:grid;gap:6px}
+.bar{height:12px;border-radius:7px;background:#00000080;border:1px solid #ffffff22;overflow:hidden}
+.bar i{display:block;height:100%;width:0;transition:width .15s}
+#hp i{background:linear-gradient(90deg,#8e1325,var(--blood))}
+#xpb i{background:linear-gradient(90deg,#1f7f99,var(--xp))}
+#row{display:flex;justify-content:space-between;font-weight:700;font-size:14px;text-shadow:0 1px 3px #000}
+#row b{color:var(--gold)}
+#pauseBtn{position:fixed;right:12px;top:calc(env(safe-area-inset-top) + 58px);min-height:44px;width:44px;padding:0;font-size:18px;pointer-events:auto;opacity:.8}
+.ov{position:fixed;inset:0;display:none;place-items:center;padding:20px;background:radial-gradient(ellipse at center,#2a1630ee,#07050bf5)}
+.ov.on{display:grid}
+.box{width:min(440px,100%);text-align:center;display:grid;gap:16px}
+.box h1{font-size:clamp(38px,11vw,54px);color:var(--gold);text-shadow:0 0 24px #e8b04a55}
+.box p{margin:0;color:#cbbfae}
+.cards{display:grid;gap:10px}
+.card{display:grid;grid-template-columns:52px 1fr;gap:12px;align-items:center;text-align:left;border:2px solid #5b4630;background:var(--panel);color:var(--ink);padding:12px;min-height:72px}
+.card:active,.card:hover{border-color:var(--gold)}
+.card .ic{width:52px;height:52px;border-radius:10px;background:#0d0a14;display:grid;place-items:center;font:800 24px Cinzel,serif;color:var(--gold)}
+.card strong{display:block;font-size:16px}.card span{font:500 14px Inter;color:#b9ad9c}
+.stats{display:flex;justify-content:center;gap:22px;font-weight:700}.stats b{display:block;font:800 28px Cinzel,serif;color:var(--gold)}
+.hint{font-size:13px;color:#8d8293}
+</style>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div class="bar" id="hp"><i></i></div>
+  <div class="bar" id="xpb"><i></i></div>
+  <div id="row"><span>Seviye <b id="lv">1</b></span><span id="tm">0:00</span><span>Leş <b id="kl">0</b></span></div>
+</div>
+<button id="pauseBtn" aria-label="Duraklat">❚❚</button>
+
+<div class="ov on" id="start"><div class="box">
+  <h1>Gece Muhafızı</h1>
+  <p>Karanlık çöktü. Kılıçların dönsün, hançerlerin uçsun. Ne kadar dayanabilirsin?</p>
+  <button id="go">Başla</button>
+  <p class="hint">Ekrana dokunup sürükle: hareket. Saldırılar otomatik. Klavyede WASD / ok tuşları.</p>
+  <p class="hint" id="bestTxt"></p>
+</div></div>
+
+<div class="ov" id="lvl"><div class="box">
+  <h2 style="font-size:34px;color:var(--xp)">Seviye atladın</h2>
+  <p>Bir güç seç</p>
+  <div class="cards" id="choices"></div>
+</div></div>
+
+<div class="ov" id="pause"><div class="box">
+  <h2 style="font-size:38px;color:var(--gold)">Duraklatıldı</h2>
+  <div id="buildList" class="hint"></div>
+  <button id="resume">Devam</button>
+  <button id="quit" style="border-color:#6b5b70;color:#cbbfae;background:transparent">Baştan başla</button>
+</div></div>
+
+<div class="ov" id="over"><div class="box">
+  <h1 style="color:var(--blood);text-shadow:0 0 24px #c8283c66">Düştün</h1>
+  <div class="stats"><div><b id="oT">0:00</b>süre</div><div><b id="oK">0</b>leş</div><div><b id="oL">1</b>seviye</div></div>
+  <p id="oBest" class="hint"></p>
+  <button id="again">Tekrar dene</button>
+</div></div>
+
+<script>
+{
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+let W,H,DPR;
+function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}
+addEventListener('resize',resize);resize();
+
+let best=0;try{best=+localStorage.getItem('gm_best')||0}catch(e){}
+const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+const showBest=()=>{$('bestTxt').textContent=best?('En iyi süre: '+fmt(best)):''};showBest();
+
+// ---------- state ----------
+let P,enemies,shots,gems,fx,dmgTxt,t,kills,running=false,paused=false,spawnAcc,lastT,shake=0;
+function reset(){
+  P={x:0,y:0,r:14,hp:100,maxHp:100,spd:150,lv:1,xp:0,need:5,magnet:70,regen:0,
+     swords:1,swordDmg:12,swordSpd:2.6,swordR:62,swordAng:0,
+     daggerCd:0.9,daggerT:0,daggerDmg:14,daggerN:1,dmgMul:1,inv:0,face:1,
+     novaLv:0,novaT:0,picks:{}};
+  enemies=[];shots=[];gems=[];fx=[];dmgTxt=[];t=0;kills=0;spawnAcc=0;shake=0;
+}
+
+// ---------- upgrades ----------
+const UP=[
+ {id:'sword',ic:'⚔',n:'Dönen kılıç',d:'Etrafında bir kılıç daha döner',max:6,f:()=>P.swords++},
+ {id:'swspd',ic:'↻',n:'Kasırga',d:'Kılıçlar %25 daha hızlı döner',max:5,f:()=>P.swordSpd*=1.25},
+ {id:'swr',ic:'◎',n:'Geniş yörünge',d:'Kılıç yörüngesi büyür, hasar +4',max:4,f:()=>{P.swordR+=14;P.swordDmg+=4}},
+ {id:'dag',ic:'➶',n:'Hançer yağmuru',d:'Her atışta +1 hançer',max:5,f:()=>P.daggerN++},
+ {id:'dcd',ic:'⚡',n:'Çevik el',d:'Hançer atış hızı +20%',max:5,f:()=>P.daggerCd*=0.8},
+ {id:'dmg',ic:'✦',n:'Kan bileme',d:'Tüm hasar +20%',max:6,f:()=>P.dmgMul*=1.2},
+ {id:'spd',ic:'»',n:'Gölge adımı',d:'Hareket hızı +12%',max:4,f:()=>P.spd*=1.12},
+ {id:'hp',ic:'♥',n:'Demir yürek',d:'Maks can +25 ve canın dolar',max:5,f:()=>{P.maxHp+=25;P.hp=P.maxHp}},
+ {id:'reg',ic:'✚',n:'Kadim kan',d:'Saniyede +1 can yenilenir',max:4,f:()=>P.regen+=1},
+ {id:'mag',ic:'◈',n:'Ruh mıknatısı',d:'Kristal çekim menzili +50%',max:3,f:()=>P.magnet*=1.5},
+ {id:'nova',ic:'✺',n:'Kutsal patlama',d:'Düzenli aralıklarla etrafa ışık dalgası',max:5,f:()=>P.novaLv++},
+];
+function rollChoices(){
+  const pool=UP.filter(u=>(P.picks[u.id]||0)<u.max);
+  const out=[];while(out.length<3&&pool.length){out.push(pool.splice(Math.random()*pool.length|0,1)[0])}
+  if(!out.length)out.push({id:'heal',ic:'♥',n:'Şifa',d:'Canın tamamen dolar',max:99,f:()=>P.hp=P.maxHp});
+  $('choices').innerHTML=out.map((u,i)=>`<button class="card" data-i="${i}"><div class="ic">${u.ic}</div><div><strong>${u.n}${P.picks[u.id]?' · '+(P.picks[u.id]+1):''}</strong><span>${u.d}</span></div></button>`).join('');
+  [...$('choices').children].forEach(b=>b.onclick=()=>{const u=out[+b.dataset.i];u.f();P.picks[u.id]=(P.picks[u.id]||0)+1;$('lvl').classList.remove('on');paused=false;lastT=performance.now()});
+}
+
+// ---------- enemies ----------
+const ET={
+  imp:{r:10,hp:10,spd:95,dmg:6,xp:1,col:'#b0303f'},
+  ghoul:{r:14,hp:26,spd:62,dmg:10,xp:2,col:'#6f8a54'},
+  bat:{r:9,hp:8,spd:140,dmg:5,xp:1,col:'#6a4b8a'},
+  brute:{r:24,hp:120,spd:42,dmg:20,xp:8,col:'#8a5a2f'},
+  lord:{r:38,hp:900,spd:55,dmg:30,xp:60,col:'#3a0f2a',boss:1},
+};
+function spawn(type){
+  const e=ET[type],a=Math.random()*6.283,d=Math.max(W,H)*0.6+40;
+  const scale=1+t/90;
+  enemies.push({type,x:P.x+Math.cos(a)*d,y:P.y+Math.sin(a)*d,r:e.r,hp:e.hp*scale,max:e.hp*scale,spd:e.spd,dmg:e.dmg,xp:e.xp,col:e.col,boss:e.boss,hit:0,kb:0,kx:0,ky:0,ph:Math.random()*6});
+}
+let bossAt=120;
+function spawner(dt){
+  const rate=0.9+t/14;
+  spawnAcc+=rate*dt;
+  while(spawnAcc>1&&enemies.length<320){
+    spawnAcc--;
+    const r=Math.random();
+    let ty='imp';
+    if(t>25&&r<.35)ty='ghoul';
+    if(t>50&&r<.15)ty='bat';
+    if(t>80&&r<.06)ty='brute';
+    if(ty==='bat'){for(let i=0;i<4;i++)spawn('bat')}else spawn(ty);
+  }
+  if(t>=bossAt){spawn('lord');bossAt+=120;banner('Gece Lordu geliyor!')}
+}
+let bannerTxt='',bannerT=0;function banner(s){bannerTxt=s;bannerT=2.5}
+
+// ---------- input ----------
+const joy={on:false,id:null,ox:0,oy:0,x:0,y:0};
+const keys={};
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=1;if(e.key==='Escape'&&running)togglePause()});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
+cv.addEventListener('pointerdown',e=>{if(joy.on)return;joy.on=true;joy.id=e.pointerId;joy.ox=joy.x=e.clientX;joy.oy=joy.y=e.clientY;try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointermove',e=>{if(e.pointerId===joy.id){joy.x=e.clientX;joy.y=e.clientY}});
+const up=e=>{if(e.pointerId===joy.id){joy.on=false;joy.id=null}};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+function inputVec(){
+  let x=0,y=0;
+  if(joy.on){const dx=joy.x-joy.ox,dy=joy.y-joy.oy,m=Math.hypot(dx,dy);if(m>6){const k=Math.min(m,60)/60;x=dx/m*k;y=dy/m*k}}
+  x+=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
+  y+=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);
+  const m=Math.hypot(x,y);if(m>1){x/=m;y/=m}
+  return[x,y];
+}
+
+// ---------- combat ----------
+function hurt(e,dmg,kx,ky){
+  dmg*=P.dmgMul;e.hp-=dmg;e.hit=0.1;
+  if(!e.boss){e.kb=0.12;e.kx=kx;e.ky=ky}
+  dmgTxt.push({x:e.x+(Math.random()*10-5),y:e.y-e.r,v:Math.round(dmg),t:0.6});
+  if(e.hp<=0)kill(e);
+}
+function kill(e){
+  if(e.dead)return;e.dead=1;kills++;
+  const n=e.boss?12:1;
+  for(let i=0;i<n;i++)gems.push({x:e.x+(Math.random()-.5)*e.r,y:e.y+(Math.random()-.5)*e.r,v:e.boss?5:e.xp,pull:0});
+  for(let i=0;i<(e.boss?30:6);i++){const a=Math.random()*6.28,s=40+Math.random()*120;fx.push({x:e.x,y:e.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,t:.45,c:e.col})}
+  if(e.boss){shake=.5;if(Math.random()<1)gems.push({x:e.x,y:e.y,v:0,heal:1,pull:0})}
+  else if(Math.random()<.012)gems.push({x:e.x,y:e.y,v:0,heal:1,pull:0});
+}
+function nearest(){
+  let b=null,bd=1e9;for(const e of enemies){const d=(e.x-P.x)**2+(e.y-P.y)**2;if(d<bd){bd=d;b=e}}return b;
+}
+
+// ---------- update ----------
+function update(dt){
+  t+=dt;
+  const [ix,iy]=inputVec();
+  P.x+=ix*P.spd*dt;P.y+=iy*P.spd*dt;if(ix)P.face=ix>0?1:-1;
+  P.moving=Math.hypot(ix,iy)>.1;
+  P.hp=Math.min(P.maxHp,P.hp+P.regen*dt);
+  P.inv=Math.max(0,P.inv-dt);
+  spawner(dt);
+
+  // swords
+  P.swordAng+=P.swordSpd*dt;
+  const sw=[];for(let i=0;i<P.swords;i++){const a=P.swordAng+i*6.283/P.swords;sw.push([P.x+Math.cos(a)*P.swordR,P.y+Math.sin(a)*P.swordR,a])}
+  P.sw=sw;
+
+  // daggers
+  P.daggerT-=dt;
+  if(P.daggerT<=0){const tg=nearest();if(tg){P.daggerT=P.daggerCd;
+    const base=Math.atan2(tg.y-P.y,tg.x-P.x);
+    for(let i=0;i<P.daggerN;i++){const a=base+(i-(P.daggerN-1)/2)*0.18;shots.push({x:P.x,y:P.y,vx:Math.cos(a)*420,vy:Math.sin(a)*420,a,t:1.2,pierce:1})}}}
+
+  // nova
+  if(P.novaLv){P.novaT-=dt;if(P.novaT<=0){P.novaT=Math.max(1.6,4.5-P.novaLv*.5);fx.push({nova:1,x:P.x,y:P.y,t:.5,r:0,R:110+P.novaLv*25});
+    for(const e of enemies){const d=Math.hypot(e.x-P.x,e.y-P.y);if(d<110+P.novaLv*25+e.r){hurt(e,18+P.novaLv*8,(e.x-P.x)/d||0,(e.y-P.y)/d||0)}}}}
+
+  // enemies
+  for(const e of enemies){
+    if(e.dead)continue;
+    const dx=P.x-e.x,dy=P.y-e.y,d=Math.hypot(dx,dy)||1;
+    if(e.kb>0){e.kb-=dt;e.x+=e.kx*260*dt;e.y+=e.ky*260*dt}
+    else{const wob=e.type==='bat'?Math.sin(t*8+e.ph)*.6:0;e.x+=(dx/d+(-dy/d)*wob)*e.spd*dt;e.y+=(dy/d+(dx/d)*wob)*e.spd*dt}
+    e.hit=Math.max(0,e.hit-dt);
+    if(d<e.r+P.r&&P.inv<=0){P.hp-=e.dmg;P.inv=.5;shake=.18}
+    for(const s of sw){const sd=Math.hypot(s[0]-e.x,s[1]-e.y);if(sd<e.r+16&&e.hit<=0){hurt(e,P.swordDmg,-dx/d,-dy/d)}}
+  }
+  // separation (cheap)
+  for(let i=0;i<enemies.length;i+=1){const a=enemies[i];for(let j=i+1;j<Math.min(enemies.length,i+12);j++){const b=enemies[j];const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy),m=a.r+b.r;if(d>0&&d<m){const p=(m-d)/2/d;a.x-=dx*p;a.y-=dy*p;b.x+=dx*p;b.y+=dy*p}}}
+
+  // shots
+  for(const s of shots){s.x+=s.vx*dt;s.y+=s.vy*dt;s.t-=dt;
+    for(const e of enemies){if(e.dead)continue;if(Math.hypot(e.x-s.x,e.y-s.y)<e.r+6){hurt(e,P.daggerDmg,s.vx/420,s.vy/420);s.pierce--;if(s.pierce<0){s.t=0;break}}}}
+  shots=shots.filter(s=>s.t>0);
+  enemies=enemies.filter(e=>!e.dead&&Math.hypot(e.x-P.x,e.y-P.y)<Math.max(W,H)*1.6);
+
+  // gems
+  for(const g of gems){const d=Math.hypot(P.x-g.x,P.y-g.y);
+    if(d<P.magnet||g.pull){g.pull=1;const sp=380;g.x+=(P.x-g.x)/d*sp*dt;g.y+=(P.y-g.y)/d*sp*dt}
+    if(d<P.r+6){g.got=1;if(g.heal){P.hp=Math.min(P.maxHp,P.hp+30)}else{P.xp+=g.v}}}
+  gems=gems.filter(g=>!g.got);
+  if(P.xp>=P.need){P.xp-=P.need;P.lv++;P.need=Math.round(5+P.lv*4+P.lv*P.lv*.6);paused=true;rollChoices();$('lvl').classList.add('on')}
+
+  for(const f of fx){f.t-=dt;if(f.nova)f.r=f.R*(1-f.t/.5);else{f.x+=f.vx*dt;f.y+=f.vy*dt;f.vx*=.92;f.vy*=.92}}
+  fx=fx.filter(f=>f.t>0);
+  for(const d of dmgTxt){d.t-=dt;d.y-=30*dt}dmgTxt=dmgTxt.filter(d=>d.t>0);
+  shake=Math.max(0,shake-dt);bannerT=Math.max(0,bannerT-dt);
+
+  if(P.hp<=0)gameOver();
+}
+
+// ---------- draw ----------
+function drawGround(cx,cy){
+  ctx.fillStyle='#120e1a';ctx.fillRect(0,0,W,H);
+  const S=64,ox=((-cx%S)+S)%S,oy=((-cy%S)+S)%S;
+  ctx.strokeStyle='#1d1628';ctx.lineWidth=2;
+  for(let x=ox-S;x<W+S;x+=S)for(let y=oy-S;y<H+S;y+=S){
+    const gx=Math.round((x+cx)/S),gy=Math.round((y+cy)/S),h=(gx*73856093^gy*19349663)>>>0;
+    ctx.strokeRect(x+((gy&1)?S/2:0),y,S,S);
+    if(h%7===0){ctx.fillStyle='#1f2a1a';ctx.beginPath();ctx.arc(x+20,y+30,3+h%4,0,6.3);ctx.fill()}
+    if(h%11===0){ctx.fillStyle='#2a2133';ctx.fillRect(x+36,y+12,6,3)}
+  }
+  const g=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.2,W/2,H/2,Math.max(W,H)*.75);
+  g.addColorStop(0,'#00000000');g.addColorStop(1,'#000000c0');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+}
+function drawPlayer(x,y){
+  const bob=P.moving?Math.sin(t*14)*2:Math.sin(t*3)*1;
+  ctx.save();ctx.translate(x,y+bob);ctx.scale(P.face,1);
+  if(P.inv>0&&Math.floor(t*20)%2)ctx.globalAlpha=.5;
+  ctx.fillStyle='#00000066';ctx.beginPath();ctx.ellipse(0,16-bob,13,5,0,0,6.3);ctx.fill();
+  // cloak
+  ctx.fillStyle='#2b3a5c';ctx.beginPath();ctx.moveTo(-13,14);ctx.quadraticCurveTo(-15,-4,0,-18);ctx.quadraticCurveTo(15,-4,13,14);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#3d527f';ctx.beginPath();ctx.moveTo(0,-18);ctx.quadraticCurveTo(12,-6,9,8);ctx.lineTo(3,10);ctx.closePath();ctx.fill();
+  // hood shadow + eyes
+  ctx.fillStyle='#0b0b14';ctx.beginPath();ctx.ellipse(2,-6,7,6,0,0,6.3);ctx.fill();
+  ctx.fillStyle='#f6d36b';ctx.fillRect(2,-8,3,2);ctx.fillRect(6,-8,2,2);
+  // belt
+  ctx.fillStyle='#e8b04a';ctx.fillRect(-10,6,20,2);
+  ctx.restore();
+}
+function drawEnemy(e,x,y){
+  ctx.save();ctx.translate(x,y);
+  const flash=e.hit>0;
+  ctx.fillStyle='#00000055';ctx.beginPath();ctx.ellipse(0,e.r*.9,e.r*.9,e.r*.3,0,0,6.3);ctx.fill();
+  const body=flash?'#fff':e.col;
+  if(e.type==='bat'){
+    const w=Math.sin(t*20+e.ph)*6;
+    ctx.fillStyle=body;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(-14,-6+w);ctx.lineTo(-8,2);ctx.lineTo(-4,0);ctx.lineTo(4,0);ctx.lineTo(8,2);ctx.lineTo(14,-6+w);ctx.closePath();ctx.fill();
+    ctx.beginPath();ctx.arc(0,-1,5,0,6.3);ctx.fill();
+    ctx.fillStyle='#ff4d5e';ctx.fillRect(-3,-3,2,2);ctx.fillRect(1,-3,2,2);
+  }else if(e.type==='imp'){
+    ctx.fillStyle=body;ctx.beginPath();ctx.arc(0,0,e.r,0,6.3);ctx.fill();
+    ctx.beginPath();ctx.moveTo(-7,-6);ctx.lineTo(-10,-15);ctx.lineTo(-3,-8);ctx.moveTo(7,-6);ctx.lineTo(10,-15);ctx.lineTo(3,-8);ctx.fill();
+    ctx.fillStyle='#ffd34d';ctx.fillRect(-5,-3,3,3);ctx.fillRect(2,-3,3,3);
+  }else if(e.type==='ghoul'){
+    ctx.fillStyle=body;ctx.beginPath();ctx.roundRect(-e.r*.8,-e.r,e.r*1.6,e.r*2,6);ctx.fill();
+    ctx.fillStyle=flash?'#fff':'#4d6339';ctx.fillRect(-e.r*.8,2,e.r*1.6,4);
+    ctx.fillStyle='#d8f0a0';ctx.fillRect(-6,-6,4,4);ctx.fillRect(2,-6,4,4);
+    ctx.fillStyle='#1a1a1a';ctx.fillRect(-4,3,8,2);
+  }else{
+    ctx.fillStyle=body;ctx.beginPath();ctx.arc(0,0,e.r,0,6.3);ctx.fill();
+    ctx.fillStyle=flash?'#fff':(e.boss?'#6b1a4a':'#5e3b1d');
+    ctx.beginPath();ctx.moveTo(-e.r*.7,-e.r*.5);ctx.lineTo(-e.r*1.1,-e.r*1.3);ctx.lineTo(-e.r*.2,-e.r*.8);ctx.moveTo(e.r*.7,-e.r*.5);ctx.lineTo(e.r*1.1,-e.r*1.3);ctx.lineTo(e.r*.2,-e.r*.8);ctx.fill();
+    ctx.fillStyle=e.boss?'#ff2e63':'#ff8a3d';
+    ctx.beginPath();ctx.arc(-e.r*.35,-e.r*.15,e.r*.13,0,6.3);ctx.arc(e.r*.35,-e.r*.15,e.r*.13,0,6.3);ctx.fill();
+    if(e.boss){ctx.strokeStyle='#e8b04a';ctx.lineWidth=3;ctx.beginPath();for(let i=0;i<5;i++){const a=-2.4+i*.45;ctx.lineTo(Math.cos(a)*e.r*1.05,Math.sin(a)*e.r*1.05-6)}ctx.stroke()}
+  }
+  if(e.hp<e.max&&(e.boss||e.type==='brute')){const w=e.r*2;ctx.fillStyle='#000a';ctx.fillRect(-w/2,-e.r-12,w,5);ctx.fillStyle='#c8283c';ctx.fillRect(-w/2,-e.r-12,w*Math.max(0,e.hp/e.max),5)}
+  ctx.restore();
+}
+function drawSword(x,y,a){
+  ctx.save();ctx.translate(x,y);ctx.rotate(a+1.57);
+  ctx.shadowColor='#bfe6ff';ctx.shadowBlur=10;
+  ctx.fillStyle='#dfe9f5';ctx.beginPath();ctx.moveTo(0,-20);ctx.lineTo(4,-4);ctx.lineTo(4,8);ctx.lineTo(-4,8);ctx.lineTo(-4,-4);ctx.closePath();ctx.fill();
+  ctx.shadowBlur=0;ctx.fillStyle='#e8b04a';ctx.fillRect(-9,8,18,3);ctx.fillStyle='#5a3a1e';ctx.fillRect(-2,11,4,8);
+  ctx.restore();
+}
+function draw(){
+  let sx=0,sy=0;if(shake>0){sx=(Math.random()-.5)*10*shake/.2;sy=(Math.random()-.5)*10*shake/.2}
+  const cx=P.x-W/2+sx,cy=P.y-H/2+sy;
+  drawGround(cx,cy);
+  for(const g of gems){const x=g.x-cx,y=g.y-cy,s=g.heal?7:(g.v>=5?7:5);
+    ctx.save();ctx.translate(x,y+Math.sin(t*4+g.x)*2);ctx.rotate(.785);
+    ctx.fillStyle=g.heal?'#ff5470':(g.v>=5?'#b48cff':'#4fd1e8');ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=10;ctx.fillRect(-s/2,-s/2,s,s);ctx.restore()}
+  for(const f of fx){if(f.nova){ctx.strokeStyle=`rgba(255,230,150,${f.t*1.6})`;ctx.lineWidth=6;ctx.beginPath();ctx.arc(f.x-cx,f.y-cy,f.r,0,6.3);ctx.stroke()}}
+  const sorted=enemies.slice().sort((a,b)=>a.y-b.y);
+  for(const e of sorted){const x=e.x-cx,y=e.y-cy;if(x<-60||y<-60||x>W+60||y>H+60)continue;drawEnemy(e,x,y)}
+  drawPlayer(P.x-cx,P.y-cy);
+  for(const s of P.sw||[])drawSword(s[0]-cx,s[1]-cy,s[2]);
+  for(const s of shots){ctx.save();ctx.translate(s.x-cx,s.y-cy);ctx.rotate(s.a);ctx.fillStyle='#e8e0d0';ctx.beginPath();ctx.moveTo(10,0);ctx.lineTo(-4,-3);ctx.lineTo(-4,3);ctx.closePath();ctx.fill();ctx.fillStyle='#7a4a24';ctx.fillRect(-9,-1.5,5,3);ctx.restore()}
+  for(const f of fx){if(!f.nova){ctx.globalAlpha=Math.min(1,f.t*2.5);ctx.fillStyle=f.c;ctx.fillRect(f.x-cx-2,f.y-cy-2,4,4)}}ctx.globalAlpha=1;
+  ctx.font='700 13px Inter,sans-serif';ctx.textAlign='center';
+  for(const d of dmgTxt){ctx.globalAlpha=Math.min(1,d.t*2);ctx.fillStyle='#fff';ctx.strokeStyle='#000';ctx.lineWidth=3;ctx.strokeText(d.v,d.x-cx,d.y-cy);ctx.fillText(d.v,d.x-cx,d.y-cy)}ctx.globalAlpha=1;
+  if(joy.on){ctx.strokeStyle='#ffffff40';ctx.lineWidth=3;ctx.beginPath();ctx.arc(joy.ox,joy.oy,60,0,6.3);ctx.stroke();
+    const dx=joy.x-joy.ox,dy=joy.y-joy.oy,m=Math.hypot(dx,dy),k=m>60?60/m:1;ctx.fillStyle='#e8b04a99';ctx.beginPath();ctx.arc(joy.ox+dx*k,joy.oy+dy*k,24,0,6.3);ctx.fill()}
+  if(bannerT>0){ctx.globalAlpha=Math.min(1,bannerT);ctx.font='800 28px Cinzel,serif';ctx.fillStyle='#ff2e63';ctx.strokeStyle='#000';ctx.lineWidth=5;ctx.strokeText(bannerTxt,W/2,H*.3);ctx.fillText(bannerTxt,W/2,H*.3);ctx.globalAlpha=1}
+  if(P.hp<P.maxHp*.3){ctx.fillStyle=`rgba(200,20,40,${.15+Math.sin(t*6)*.08})`;ctx.fillRect(0,0,W,H)}
+}
+function hud(){
+  $('hp').firstChild.style.width=Math.max(0,P.hp/P.maxHp*100)+'%';
+  $('xpb').firstChild.style.width=(P.xp/P.need*100)+'%';
+  $('lv').textContent=P.lv;$('kl').textContent=kills;$('tm').textContent=fmt(t);
+}
+
+// ---------- loop ----------
+function loop(now){
+  if(!running)return;
+  const dt=Math.min(.05,(now-lastT)/1000);lastT=now;
+  if(!paused)update(dt);
+  if(running){draw();hud()}
+  requestAnimationFrame(loop);
+}
+function start(){reset();running=true;paused=false;bossAt=120;['start','over','pause','lvl'].forEach(i=>$(i).classList.remove('on'));lastT=performance.now();requestAnimationFrame(loop)}
+function gameOver(){running=false;
+  if(t>best){best=t;try{localStorage.setItem('gm_best',best)}catch(e){}}
+  $('oT').textContent=fmt(t);$('oK').textContent=kills;$('oL').textContent=P.lv;$('oBest').textContent='En iyi süre: '+fmt(best);
+  $('over').classList.add('on')}
+function togglePause(){if($('lvl').classList.contains('on'))return;paused=!paused;
+  $('buildList').innerHTML=Object.entries(P.picks).map(([k,v])=>UP.find(u=>u.id===k).n+' ×'+v).join(' · ')||'Henüz güç yok';
+  $('pause').classList.toggle('on',paused);lastT=performance.now()}
+$('go').onclick=start;$('again').onclick=start;
+$('pauseBtn').onclick=()=>running&&togglePause();
+$('resume').onclick=togglePause;
+$('quit').onclick=()=>{running=false;$('pause').classList.remove('on');showBest();$('start').classList.add('on')};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&running&&!paused)togglePause()});
+
+reset();P.sw=[];draw();
+window.claude?.hot?.snapshot?.(()=>({best}));
+}
+</script>
+</body>
+</html>
