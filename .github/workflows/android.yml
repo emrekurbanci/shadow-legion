@@ -1,6 +1,6 @@
 name: Android
 
-# Elle (workflow_dispatch) veya `v*` etiketi push'unda çalışır.
+# Elle (workflow_dispatch), `v*` etiketi push'unda veya claude/** dalında android/** değişince çalışır.
 # - Her zaman: imzasız DEBUG APK (kurulabilir, test için).
 # - Keystore secret'ları varsa: imzalı RELEASE AAB (Play Store). Yoksa release adımı atlanır; workflow kırılmaz.
 # Gerekli secret'lar: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
@@ -8,6 +8,12 @@ on:
   workflow_dispatch:
   push:
     tags: ['v*']
+    # Geliştirme dalında Android/Capacitor ayarları değişince derlemenin kırılmadığını doğrular.
+    branches: ['claude/**']
+    paths:
+      - 'android/**'
+      - 'capacitor.config.ts'
+      - '.github/workflows/android.yml'
 
 permissions:
   contents: write # etiketle tetiklenince GitHub Release'e dosya eklemek için
