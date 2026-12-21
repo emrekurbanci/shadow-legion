@@ -23,7 +23,7 @@ Dikey ekranda, tek başparmakla oynanan, hibrit-casual survivor-like. Düşmanla
 | M8 Performans (havuzlar ✅, otomatik kalite, `?debug=1`)                           | ⏳ (havuz/hash hazır)                    |
 | M9 Mağaza hazırlığı                                                                | ⏳                                       |
 
-**Sıradaki oturum:** önce Actions'ta **Android** workflow'unun yeşil çıktığını doğrula (sandbox'ta Android SDK yoktu, derleme yerelde denenemedi); sonra M4'ten devam.
+**Sıradaki oturum:** M4'ten devam (Android derlemesi Actions'ta yeşil; imzalı AAB'yi, kullanıcı keystore secret'larını ekledikten sonra doğrula).
 
 ## Geliştirme
 
@@ -122,8 +122,8 @@ Simülasyon ile render ayrıdır: `World.step(dt, ix, iy)` sabit 1/60 sn adımla
 
 ## Bilinen sorunlar
 
-- **Android derlemesi sandbox'ta doğrulanamadı** (Android SDK / `dl.google.com` yok). `android.yml` ve `pages.yml` `actionlint`'ten geçti; Gradle ayarları gözle gözden geçirildi. İlk Actions koşusu hata verirse log'u bu oturuma getir.
-- Gerçek cihazda (3 GB RAM / Mali-G52) FPS henüz ölçülmedi; simülasyon adımı 300 düşman + 80 gölgede ~0,4 ms (masaüstü, Node) ölçüldü. Render maliyeti M8'de gerçek cihazda doğrulanacak.
+- Android derlemesi sandbox'ta yapılamaz (Android SDK / `dl.google.com` yok); `claude/**` dalında `android/**` değişince Actions derler. **İmzalı AAB henüz üretilmedi** (keystore secret'ları yok); AAB boyutu (<40 MB) ilk imzalı derlemede doğrulanacak. Debug APK ≈12,8 MB.
+- **FPS gerçek GPU'da ölçülemedi.** Sandbox'ta yalnızca yazılım WebGL (SwiftShader) var: 300 düşman + 80 gölgede kare başına JS maliyeti ≈1,5 ms (sim+render çağrıları; 16,7 ms bütçenin çok altında) ve simülasyon adımı ≈0,4 ms ölçüldü, ancak yazılım rasterizasyonuyla ekran hızı ≈26 FPS çıktı. Gerçek masaüstü GPU'sunda 60 FPS beklenir; **tablette/masaüstünde `?debug=1` ile gerçek FPS doğrulanmalı** (M8'de FPS göstergesi eklenecek). Hedef cihaz (Mali-G52) ölçümü M8.
 - Hasar sayıları `Phaser.Text` havuzudur (36 adet); M8'de BitmapText'e geçilebilir.
 - Denge ayarları bot simülasyonuyla yapıldı; insan oyuncu geri bildirimiyle gözden geçirilmeli.
 
