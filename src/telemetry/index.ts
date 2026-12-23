@@ -1,8 +1,18 @@
 import { params } from '../params';
-import { COUNTER_API, DEATH_BUCKETS, K, MINUTES, NS_LIVE, NS_TEST, RUN_STEPS, SOURCE_IDS } from './keys';
+import {
+  COUNTER_API,
+  DEATH_BUCKETS,
+  K,
+  MINUTES,
+  NS_LIVE,
+  NS_TEST,
+  RUN_STEPS,
+  SOURCE_IDS,
+  TOWER_STEPS,
+} from './keys';
 
 /** Sayaçlar yalnızca oyunun bu adresteki web sürümünde çalışır (portal paketi, Android ve yerel test hariç). */
-const LIVE_HOST = 'emrekurbanci.github.io';
+export const LIVE_HOST = 'emrekurbanci.github.io';
 const STORE_KEY = 'sl_sayac';
 const GAP_MS = 400;
 /** Bir cihazın bir günde gönderebileceği en fazla +1 */
@@ -172,9 +182,33 @@ export class Telemetry {
       this.hit(K.deathMin(chapter, Math.min(DEATH_BUCKETS - 1, Math.floor(sec / 60))));
       if (killer) this.hit(K.killer(killer));
     }
+    this.countRun();
+  }
+
+  private countRun(): void {
     this.st.runs++;
     if ((RUN_STEPS as readonly number[]).includes(this.st.runs)) this.hit(K.runStep(this.st.runs));
     this.save();
+  }
+
+  towerStart(): void {
+    this.hit(K.towerStart);
+  }
+
+  towerEnd(floor: number, died: boolean, killer: string | undefined): void {
+    if (this.status !== 'on') return;
+    this.hit(died ? K.towerDeath : K.towerQuit);
+    for (const n of TOWER_STEPS) if (floor >= n) this.hit(K.towerStep(n));
+    if (died && killer) this.hit(K.killer(killer));
+    this.countRun();
+  }
+
+  boardJoin(): void {
+    this.hit(K.boardJoin);
+  }
+
+  challenge(): void {
+    this.hit(K.challenge);
   }
 
   /** Cihaz düşük kaliteye düştü (cihaz başına bir kez). */

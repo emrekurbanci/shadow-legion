@@ -1,7 +1,8 @@
 import { ARMY, CARDS, ENEMY_INDEX, LIMITS, PLAYER, SPAWN } from '../config';
-import { DmgText, Enemy, Fx, Gem, Player, Shadow, Shot } from './entities';
+import { floorElites, floorNeed, isBossFloor, sectionOf, TOWER, towerDmg, towerHp } from '../meta/tower';
+import { DmgText, Enemy, Fx, Gem, Player, Shadow, Shot, Zone } from './entities';
 import { EventBuf, EV } from './Events';
-import { updateFx } from './FxSpawn';
+import { spawnSparks, updateFx } from './FxSpawn';
 import { Pool } from './Pools';
 import { Rng } from './Rng';
 import { CHAPTERS, type ChapterDef } from '../meta/data';
@@ -13,6 +14,7 @@ import { killEnemy, updateHero, updateShots } from './Combat';
 import { GENERAL_KIND, spawnShadow, updateShadows } from './ShadowArmy';
 import { checkLevelUp, updateGems } from './XP';
 import { xpNeeded } from './LevelUp';
+import { updateZones } from './Zones';
 
 /** Saf (Phaser'sız) simülasyon durumu. Render/ses/juice yalnızca bunu okur. */
 export class World {
@@ -39,6 +41,22 @@ export class World {
   finalKilled = false;
   finalX = 0;
   finalY = 0;
+  finalType = 0;
+  /** Son boss dövüşü (mühürler için): geldiği an, süren zaman, yenen darbe */
+  bossFrom = 0;
+  bossSec = 0;
+  bossHits = 0;
+
+  // Sonsuz Kule
+  floor = 1;
+  floorKills = 0;
+  floorNeed = 0;
+  /** Bu katta daha doğacak boynuzlu şövalye */
+  floorElites = 0;
+  /** Bulunulan kata çıkılan an: sıralamada eşit katta hızlı olan üstte */
+  floorAt = 0;
+  /** >0: kapıdan geçiliyor, düşman doğmaz */
+  gateT = 0;
 
   readonly p = new Player();
   readonly mods = new Mods();
@@ -51,6 +69,7 @@ export class World {
   readonly gems = new Pool(LIMITS.gems, () => new Gem());
   readonly fx = new Pool(LIMITS.fx, () => new Fx());
   readonly texts = new Pool(LIMITS.texts, () => new DmgText());
+  readonly zones = new Pool(LIMITS.zones, () => new Zone());
 
   readonly hashE = new SpatialHash(64, LIMITS.enemies);
   readonly hashS = new SpatialHash(64, LIMITS.shadows);
@@ -75,24 +94,83 @@ export class World {
   /** Oyuncuya son hasarı veren düşman tipi (ENEMY_DEFS indeksi); yoksa -1 */
   killer = -1;
 
-  /** Oynanan bölüm (zorluk çarpanları, dalga karışımı) */
-  readonly ch: ChapterDef;
+  /** Geçerli diyar: zorluk çarpanları, dalga karışımı. Kulede her katta yenilenir. */
+  ch: ChapterDef;
+  /** Diyarın CHAPTERS indeksi (zemin, renk, özel düşman) */
+  theme: number;
   readonly chapter: number;
+  readonly tower: boolean;
 
-  constructor(seed?: number, withGeneral = false, chapter = 0, meta?: MetaBonus) {
+  /** `general`: yanında getirilen General'in tipi (ENEMY_DEFS indeksi); true = Gece Lordu */
+  constructor(
+    seed?: number,
+    general: number | boolean = false,
+    chapter = 0,
+    meta?: MetaBonus,
+    tower = false,
+  ) {
     this.rng = new Rng(seed);
-    this.chapter = chapter;
+    this.tower = tower;
+    this.chapter = this.theme = chapter;
     this.ch = CHAPTERS[chapter];
     if (meta) this.st.meta = meta;
     this.reset(seed);
-    if (withGeneral) this.raiseGeneral(0, -50);
+    if (general !== false && general !== -1)
+      spawnShadow(this, GENERAL_KIND, 0, -50, general === true ? ENEMY_INDEX.boss : general);
   }
 
-  private raiseGeneral(x: number, y: number): void {
-    spawnShadow(this, GENERAL_KIND, x, y, ENEMY_INDEX.boss);
+  private enterFloor(n: number): void {
+    this.floor = n;
+    this.floorAt = this.t;
+    this.floorKills = 0;
+    this.floorNeed = floorNeed(n);
+    this.floorElites = floorElites(n);
+    this.bossDone = false;
+    const sec = sectionOf(n);
+    this.theme = sec % CHAPTERS.length;
+    this.ch = {
+      ...CHAPTERS[this.theme],
+      hp: towerHp(n),
+      dmg: towerDmg(n),
+      rate: 1,
+      volleyAdd: Math.min(10, sec * 2),
+    };
   }
 
-  /** Final boss öldü: kalan düşmanlar dağılır, Gece Lordu General olarak dirilir. */
+  /** Kat tamamlandıysa bir üste çıkar; lord katında kapı açılır, saha boşalır, lord lejyona katılır. */
+  private climb(): void {
+    const boss = isBossFloor(this.floor);
+    if (boss ? !this.finalKilled : this.floorKills < this.floorNeed) return;
+    const p = this.p;
+    if (boss) {
+      this.finalKilled = false;
+      this.clearField();
+      spawnShadow(this, GENERAL_KIND, this.finalX, this.finalY, this.finalType);
+      this.gateT = TOWER.gateSec;
+    }
+    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * (boss ? TOWER.healBoss : TOWER.healFloor));
+    this.enterFloor(this.floor + 1);
+    this.ev.push(EV.FLOOR, p.x, p.y, this.floor);
+  }
+
+  private clearField(): void {
+    for (let i = this.enemies.count - 1; i >= 0; i--) {
+      const e = this.enemies.items[i];
+      spawnSparks(this, e.x, e.y, 0xa77bff, 2);
+      this.enemies.release(e);
+    }
+    this.clearThreats();
+    for (let i = 0; i < this.gems.count; i++) this.gems.items[i].pull = true;
+  }
+
+  private clearThreats(): void {
+    for (let i = this.shots.count - 1; i >= 0; i--) {
+      if (this.shots.items[i].hostile) this.shots.release(this.shots.items[i]);
+    }
+    this.zones.releaseAll();
+  }
+
+  /** Final boss öldü: kalan düşmanlar dağılır, boss General olarak dirilir. */
   private win(x: number, y: number): void {
     this.won = true;
     this.boss = null;
@@ -101,10 +179,8 @@ export class World {
       const e = this.enemies.items[i];
       if (e) killEnemy(this, e);
     }
-    for (let i = this.shots.count - 1; i >= 0; i--) {
-      if (this.shots.items[i].hostile) this.shots.release(this.shots.items[i]);
-    }
-    this.raiseGeneral(x, y);
+    this.clearThreats();
+    spawnShadow(this, GENERAL_KIND, x, y, this.finalType);
     this.ev.push(EV.VICTORY, x, y);
   }
 
@@ -120,7 +196,11 @@ export class World {
     this.minibossKilled = false;
     this.bossDone = false;
     this.finalKilled = false;
+    this.bossSec = this.bossHits = 0;
+    this.gateT = 0;
+    if (this.tower) this.enterFloor(1);
     this.pendingLevelUps = 0;
+    this.zones.releaseAll();
     this.enemies.releaseAll();
     this.shadows.releaseAll();
     this.shots.releaseAll();
@@ -199,10 +279,12 @@ export class World {
     updateHero(this, dt);
     updateShadows(this, dt);
     updateShots(this, dt);
+    updateZones(this, dt);
     updateGems(this, dt);
     updateFx(this, dt);
     if (!this.won) checkLevelUp(this);
-    if (this.finalKilled && !this.won) this.win(this.finalX, this.finalY);
+    if (this.tower) this.climb();
+    else if (this.finalKilled && !this.won) this.win(this.finalX, this.finalY);
 
     if (p.hp <= 0 && !this.over && !this.won) {
       p.hp = 0;

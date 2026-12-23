@@ -28,6 +28,18 @@ export class Bot {
         fy += dy * wgt * 2200;
       }
     }
+    // Ateş ve bomba dairelerinden çık
+    const zs = w.zones;
+    for (let i = 0; i < zs.count; i++) {
+      const z = zs.items[i];
+      const dx = p.x - z.x;
+      const dy = p.y - z.y;
+      const d = Math.sqrt(dx * dx + dy * dy) || 1;
+      if (d < z.r + 25) {
+        fx += (dx / d) * 1.6;
+        fy += (dy / d) * 1.6;
+      }
+    }
     // En yakın kristale hafif çekim
     const gems = w.gems;
     let bd = Infinity;

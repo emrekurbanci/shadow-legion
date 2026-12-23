@@ -1,3 +1,4 @@
+import { cleanNick } from '../board/codec';
 import {
   CHAPTERS,
   GEAR_SLOTS,
@@ -28,6 +29,29 @@ export interface SaveData {
   };
   afkSince: number;
   general: boolean;
+  /** General hangi bölümün lordu */
+  generalOf: number;
+  /** Bölüm başına kazanılan mühürler (bit maskesi, SEALS sırası) */
+  seals: number[];
+  tower: {
+    runs: number;
+    /** En yüksek kat ve o kata çıkılan saniye */
+    best: number;
+    bestSec: number;
+    /** Bu haftanın rekoru (weekOf numarası ile) */
+    week: number;
+    weekBest: number;
+    weekSec: number;
+    /** Tabloya gönderilmiş son sonuç */
+    sentWeek: number;
+    sentFloor: number;
+    sentSec: number;
+  };
+  /** Sıralama tablosundaki ad (boş = katılmadı) ve cihazın rastgele numarası */
+  nick: string;
+  tag: number;
+  /** Meydan okuma linkinden gelen rakip */
+  rival: { nick: string; floor: number };
   stats: { runs: number; wins: number; kills: number };
   /** lang boşsa cihaz dili */
   settings: { lang: string; sfx: boolean; music: boolean };
@@ -55,6 +79,22 @@ export function newSave(now = Date.now()): SaveData {
     },
     afkSince: now,
     general: false,
+    generalOf: 0,
+    seals: CHAPTERS.map(() => 0),
+    tower: {
+      runs: 0,
+      best: 0,
+      bestSec: 0,
+      week: 0,
+      weekBest: 0,
+      weekSec: 0,
+      sentWeek: 0,
+      sentFloor: 0,
+      sentSec: 0,
+    },
+    nick: '',
+    tag: 0,
+    rival: { nick: '', floor: 0 },
     stats: { runs: 0, wins: 0, kills: 0 },
     settings: { lang: '', sfx: true, music: true },
   };
@@ -87,10 +127,16 @@ export function migrate(raw: unknown, now = Date.now()): SaveData | null {
   // Sürüm artınca adımlar buraya: if (raw.version < 2) { ... }
   const s = overlay(newSave(now), raw);
   s.version = SAVE_VERSION;
-  s.chapters.unlocked = Math.min(CHAPTERS.length, Math.max(1, Math.floor(s.chapters.unlocked)));
+  // Son bölümü geçmiş oyuncuya, sonradan eklenen bölüm de açılır
+  const next = s.chapters.cleared.lastIndexOf(true) + 2;
+  s.chapters.unlocked = Math.min(CHAPTERS.length, Math.max(1, next, Math.floor(s.chapters.unlocked)));
   s.chapters.selected = Math.min(s.chapters.unlocked - 1, Math.floor(s.chapters.selected));
   for (const t of TALENTS) s.talents[t.id] = Math.min(t.max, Math.floor(s.talents[t.id]));
   for (const g of GEAR_SLOTS) s.gear[g] = s.gear[g].map(Math.floor);
+  s.seals = s.seals.map((m) => Math.floor(m) & 7);
+  s.generalOf = Math.min(CHAPTERS.length - 1, Math.floor(s.generalOf));
+  s.nick = cleanNick(s.nick);
+  s.rival.nick = cleanNick(s.rival.nick);
   return s;
 }
 

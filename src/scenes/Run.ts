@@ -1,8 +1,22 @@
 import Phaser from 'phaser';
-import { ENEMY_DEFS, FX, HITSTOP_KILL, LIMITS, QUALITY, RUN, SHADOW_SCALE, SIM, VIEW } from '../config';
+import {
+  ENEMY_DEFS,
+  ENEMY_INDEX,
+  FX,
+  HITSTOP_KILL,
+  LIMITS,
+  QUALITY,
+  RUN,
+  SHADOW_SCALE,
+  SIM,
+  VIEW,
+} from '../config';
 import { ATLAS, FONT_KEY, FR, groundKey, WALK_FRAMES } from '../art';
 import { play, playEvents, setMood } from '../audio';
-import { applyRun, metaBonus, takeGeneral } from '../meta/progress';
+import { submitBest } from '../board';
+import { CHAPTERS } from '../meta/data';
+import { applyRun, applyTower, metaBonus, takeGeneral } from '../meta/progress';
+import { TOWER } from '../meta/tower';
 import { persist, save } from '../meta/save';
 import { tele } from '../telemetry';
 import { params } from '../params';
@@ -21,6 +35,7 @@ const SHOT_FR = [FR.dagger, FR.arrow, FR.fireball];
 const GEM_FR = [FR.gem, FR.gemBig, FR.gemHeal];
 const FX_FR = [FR.spark, FR.puff, FR.ring, FR.bolt, FR.soul, FR.blast];
 const AURA_FR = [FR.aura0, FR.aura1, FR.aura2];
+const FIRE_FR = [FR.fire0, FR.fire1, FR.fire2];
 /** Kare adları önceden kurulur: döngüde string birleştirme yok. */
 const frames = (prefix: string): string[] => Array.from({ length: WALK_FRAMES }, (_, i) => `${prefix}_${i}`);
 const E_FR = ENEMY_DEFS.map((d) => frames(d.spr));
@@ -46,6 +61,9 @@ export class RunScene extends Phaser.Scene {
   joy!: Joystick;
   state: RunState = 'play';
   choices: number[] = [];
+  /** Sonsuz Kule mi, bölüm mü */
+  private tower = false;
+  private rivalPassed = false;
 
   private bot: Bot | null = null;
   private endT = 0;
@@ -78,6 +96,7 @@ export class RunScene extends Phaser.Scene {
   private fSpr: Phaser.GameObjects.Image[] = [];
   private fKind!: Int8Array;
   private swSpr: Phaser.GameObjects.Image[] = [];
+  private zSpr: Phaser.GameObjects.Image[] = [];
   private tSpr: Phaser.GameObjects.BitmapText[] = [];
   private onVis = (): void => {
     if (document.hidden && this.state === 'play') this.togglePause();
@@ -93,13 +112,24 @@ export class RunScene extends Phaser.Scene {
     super('Run');
   }
 
+  init(data: { tower?: boolean }): void {
+    this.tower = data.tower === true || params.tower;
+  }
+
   create(): void {
     this.settled = false;
-    this.world = new World(params.seed, takeGeneral(save), save.chapters.selected, metaBonus(save));
+    this.rivalPassed = false;
+    const g = takeGeneral(save);
+    this.world = new World(
+      params.seed,
+      g < 0 ? -1 : ENEMY_INDEX[CHAPTERS[g].boss],
+      this.tower ? 0 : save.chapters.selected,
+      metaBonus(save),
+      this.tower,
+    );
     persist();
-    tele.runStart(this.world.chapter);
-    const ch = this.world.ch;
-    this.tints = ENEMY_DEFS.map((d) => (d.boss?.final ? ch.bossTint : mulColor(ch.tint, d.tint ?? 0xffffff)));
+    if (this.tower) tele.towerStart();
+    else tele.runStart(this.world.chapter);
     if (params.start > 0) this.world.t = params.start;
     if (lowQuality) this.applyLowQuality();
     this.bot = params.bot ? new Bot() : null;
@@ -115,6 +145,7 @@ export class RunScene extends Phaser.Scene {
     this.gSpr = [];
     this.fSpr = [];
     this.swSpr = [];
+    this.zSpr = [];
     this.tSpr = [];
 
     const cam = this.cameras.main;
@@ -122,12 +153,13 @@ export class RunScene extends Phaser.Scene {
     cam.fadeIn(250);
 
     this.ground = this.add
-      .tileSprite(0, VIEW.h / 2, MAX_W, VIEW.h, groundKey(this.world.chapter))
+      .tileSprite(0, VIEW.h / 2, MAX_W, VIEW.h, groundKey(this.world.theme))
       .setScrollFactor(0)
       .setDepth(D.ground);
 
     const mk = (fr: string, depth: number, scale: number): Phaser.GameObjects.Image =>
       this.add.image(0, 0, ATLAS, fr).setVisible(false).setDepth(depth).setScale(scale);
+    for (let i = 0; i < LIMITS.zones; i++) this.zSpr.push(mk(FR.mark, D.ground + 0.6, 1));
     for (let i = 0; i < LIMITS.gems; i++) this.gSpr.push(mk(FR.gem, D.gem, 2));
     for (let i = 0; i < LIMITS.fx; i++) this.fSpr.push(mk(FR.puff, D.fxTop, 1));
     for (let i = 0; i < LIMITS.shadows; i++) this.sSpr.push(mk('s_imp_0', D.shadow, 2));
@@ -148,6 +180,7 @@ export class RunScene extends Phaser.Scene {
     this.shKind = new Int8Array(LIMITS.shots).fill(-1);
     this.gKind = new Int8Array(LIMITS.gems).fill(-1);
     this.fKind = new Int8Array(LIMITS.fx).fill(-1);
+    this.applyTheme();
 
     this.joy = new Joystick(this);
     this.input.keyboard?.on('keydown-ESC', this.onBack);
@@ -166,6 +199,14 @@ export class RunScene extends Phaser.Scene {
     this.scale.on('resize', this.fitView, this);
     this.input.keyboard?.on('keydown', this.onKey);
     this.render(0);
+  }
+
+  /** Diyarın zemini ve düşman renkleri (kulede 10 katta bir değişir). */
+  private applyTheme(): void {
+    const ch = this.world.ch;
+    this.tints = ENEMY_DEFS.map((d) => (d.boss?.final ? ch.bossTint : mulColor(ch.tint, d.tint ?? 0xffffff)));
+    this.eFlash.fill(255); // renkler yeniden uygulansın
+    this.ground.setTexture(groundKey(this.world.theme));
   }
 
   /** Geniş ekranda dünya biraz yakınlaşır: karakterler küçük kalmasın. */
@@ -215,7 +256,7 @@ export class RunScene extends Phaser.Scene {
 
   restart(): void {
     this.settle();
-    this.scene.restart();
+    this.scene.restart({ tower: this.tower });
   }
 
   /** Yarıda bırakılan koşunun kazancı da verilir; sonuç ekranına gider. */
@@ -228,7 +269,21 @@ export class RunScene extends Phaser.Scene {
     const w = this.world;
     if (this.settled) return null;
     this.settled = true;
-    tele.runEnd(w.chapter, w.t, w.won ? 'win' : w.over ? 'death' : 'quit', ENEMY_DEFS[w.killer]?.id);
+    const killer = ENEMY_DEFS[w.killer]?.id;
+    if (this.tower) {
+      tele.towerEnd(w.floor, w.over, killer);
+      const t = applyTower(save, {
+        floor: w.floor,
+        floorAt: w.floorAt,
+        time: w.t,
+        kills: w.kills,
+        raised: w.raised,
+      });
+      persist();
+      void submitBest();
+      return t;
+    }
+    tele.runEnd(w.chapter, w.t, w.won ? 'win' : w.over ? 'death' : 'quit', killer);
     const r = applyRun(save, {
       chapter: w.chapter,
       time: w.t,
@@ -236,6 +291,9 @@ export class RunScene extends Phaser.Scene {
       raised: w.raised,
       miniboss: w.minibossKilled,
       won: w.won,
+      bossSec: w.bossSec,
+      bossHits: w.bossHits,
+      army: w.peakArmy,
     });
     persist();
     return r;
@@ -243,7 +301,14 @@ export class RunScene extends Phaser.Scene {
 
   private results(): ResultsData {
     const w = this.world;
+    const r = save.rival;
+    const passed = this.tower && r.floor > 0 && w.floor > r.floor ? r.nick : '';
+    if (passed) save.rival = { nick: '', floor: 0 };
     return {
+      tower: this.tower,
+      floor: w.floor,
+      theme: w.theme,
+      passed,
       chapter: w.chapter,
       time: w.t,
       kills: w.kills,
@@ -383,6 +448,9 @@ export class RunScene extends Phaser.Scene {
           setMood('boss');
           this.events.emit('boss', ev.v[i] === 1);
           break;
+        case EV.FLOOR:
+          this.onFloor(ev.v[i]);
+          break;
         case EV.VICTORY:
           setMood('off');
           cam.shake(600, 0.01);
@@ -401,6 +469,21 @@ export class RunScene extends Phaser.Scene {
       }
     }
     ev.clear();
+  }
+
+  private onFloor(floor: number): void {
+    const realm = floor % TOWER.section === 1;
+    if (realm) {
+      // Kapıdan geçildi: yeni diyar
+      this.applyTheme();
+      this.cameras.main.flash(450, 150, 110, 255);
+      this.cameras.main.shake(350, 0.006);
+      setMood('run');
+    }
+    const r = save.rival;
+    const passed = !this.rivalPassed && r.floor > 0 && floor > r.floor;
+    if (passed) this.rivalPassed = true;
+    this.events.emit('floor', floor, realm, passed ? r.nick : '');
   }
 
   // ---------- render ----------
@@ -440,6 +523,26 @@ export class RunScene extends Phaser.Scene {
       as.alpha = 0.75 + 0.25 * Math.sin(t * 9);
     } else if (as.visible) as.setVisible(false);
 
+    // Yanan alanlar ve bomba uyarıları
+    const za = w.zones.all;
+    for (let i = 0; i < za.length; i++) {
+      const z = za[i];
+      const s = this.zSpr[i];
+      if (z.active) {
+        s.setVisible(true).setPosition(z.x, z.y);
+        if (z.kind === 0) {
+          s.setFrame(FIRE_FR[Math.floor(t * 8 + i) % 3]).setScale(z.r / 19);
+          s.setTint(0xffffff);
+          s.alpha = Math.min(1, z.t * 2.5, (z.max - z.t) * 6 + 0.2);
+        } else {
+          const k = 1 - z.t / z.max;
+          s.setFrame(FR.mark).setScale(z.r / 30);
+          s.setTint(k > 0.6 ? 0xff4040 : 0xffb13d);
+          s.alpha = 0.6 + 0.4 * Math.sin(k * k * 34);
+        }
+      } else if (s.visible) s.setVisible(false);
+    }
+
     // Kılıçlar
     for (let i = 0; i < 12; i++) {
       const s = this.swSpr[i];
@@ -467,6 +570,7 @@ export class RunScene extends Phaser.Scene {
           s.setScale(def.scale);
         }
         s.setVisible(true);
+        s.alpha = e.mist ? 0.26 : 1;
         s.x = e.windup > 0 ? e.x + Math.sin(t * 60) * 2 : e.x;
         s.y = e.y - def.scale;
         s.flipX = e.face < 0;

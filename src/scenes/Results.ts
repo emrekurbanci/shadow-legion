@@ -1,17 +1,27 @@
 import Phaser from 'phaser';
-import { CSS, RUN, VIEW } from '../config';
+import { CSS, ENEMY_DEFS, ENEMY_INDEX, RUN, VIEW } from '../config';
 import { ATLAS, groundKey, TEX } from '../art';
 import { play, setMood } from '../audio';
+import { boardOn, loadBoard, myEntry, setNick, submitBest, withMe } from '../board';
 import { t } from '../i18n';
 import { CHAPTERS, RARITY_COLORS } from '../meta/data';
 import { badge, type RunReward } from '../meta/progress';
 import { save } from '../meta/save';
 import { fmtTime } from '../meta/time';
+import { rankOf, RANKS, sectionOf, TOWER } from '../meta/tower';
+import { tele } from '../telemetry';
+import { askNick } from '../ui/nickPrompt';
 import { backdrop } from '../ui/screen';
-import { addDot, SLOT_ICON } from '../ui/widgets';
+import { addDot, challengeButton, rankBadge, sealRow, SLOT_ICON } from '../ui/widgets';
 import { fit, makeButton, textStyle, wrap } from '../ui/Button';
 
 export interface ResultsData {
+  tower: boolean;
+  floor: number;
+  /** Düşülen diyar (CHAPTERS indeksi) */
+  theme: number;
+  /** Bu koşuda geçilen rakibin adı (meydan okuma linki) */
+  passed: string;
   chapter: number;
   time: number;
   kills: number;
@@ -27,12 +37,71 @@ export class ResultsScene extends Phaser.Scene {
   }
 
   create(data: ResultsData): void {
-    const best = save.chapters.best[data.chapter];
-    const boss = t(`boss.final.${CHAPTERS[data.chapter].id}`);
-    const cx = VIEW.w / 2;
     setMood('menu');
-    backdrop(this, groundKey(data.chapter), 0.55);
+    backdrop(this, groundKey(data.theme), 0.55);
+    if (data.tower) this.towerTop(data);
+    else this.chapterTop(data);
 
+    const cx = VIEW.w / 2;
+    if (data.reward) this.rewards(data.reward, cx, 580);
+    const again = (): void => void this.scene.start('Run', { tower: data.tower });
+    makeButton(
+      this,
+      cx,
+      800,
+      t((data.reward?.unlocked ?? -1) >= 0 ? 'results.next' : 'results.again'),
+      again,
+      { w: 300, h: 66, fontSize: 26 },
+    );
+    this.input.keyboard?.once('keydown-ENTER', again);
+    // Kulede menünün yanında "Meydan oku"
+    const share = data.tower && boardOn;
+    const menu = makeButton(this, share ? 146 : cx, 882, t('results.menu'), () => this.scene.start('Menu'), {
+      w: share ? 224 : 300,
+      h: 56,
+      fontSize: 20,
+      tone: 'dim',
+    });
+    if (share) challengeButton(this, 394, 882, 244, 56, save.tower.best);
+    // Harcanacak bir şey varsa oyuncuyu menüye çağır
+    if (badge.talents(save) || badge.gear(save)) menu.add(addDot(this, share ? 102 : 140, -20));
+  }
+
+  /** Süre, leş, seviye, ordu */
+  private stats(data: ResultsData, y: number): void {
+    const items: [string, string][] = [
+      [fmtTime(data.time), t('results.time')],
+      [String(data.kills), t('results.kills')],
+      [String(data.level), t('results.level')],
+      [String(data.peakArmy), t('results.army')],
+    ];
+    items.forEach(([val, label], i) => {
+      const x = 90 + i * 120;
+      this.add.text(x, y, val, textStyle(34, i === 3 ? CSS.shadowLight : CSS.gold, true)).setOrigin(0.5);
+      fit(
+        this.add.text(x, y + 38, label, { ...textStyle(15, CSS.inkDim), fontStyle: '500' }).setOrigin(0.5),
+        112,
+      );
+    });
+  }
+
+  private line(y: number, s: string, color: string, size: number): Phaser.GameObjects.Text {
+    return this.add
+      .text(VIEW.w / 2, y, s, {
+        ...textStyle(size, color),
+        stroke: '#000',
+        strokeThickness: 3,
+        align: 'center',
+        wordWrap: wrap(VIEW.w - 70),
+      })
+      .setOrigin(0.5);
+  }
+
+  private chapterTop(data: ResultsData): void {
+    const cx = VIEW.w / 2;
+    const ch = CHAPTERS[data.chapter];
+    const best = save.chapters.best[data.chapter];
+    const boss = t(`boss.final.${ch.id}`);
     fit(
       this.add
         .text(cx, 105, t(data.won ? 'results.won' : 'results.title'), {
@@ -43,33 +112,25 @@ export class ResultsScene extends Phaser.Scene {
         .setOrigin(0.5),
       VIEW.w - 40,
     );
-
-    const items: [string, string][] = [
-      [fmtTime(data.time), t('results.time')],
-      [String(data.kills), t('results.kills')],
-      [String(data.level), t('results.level')],
-      [String(data.peakArmy), t('results.army')],
-    ];
-    items.forEach(([val, label], i) => {
-      const x = 90 + i * 120;
-      this.add.text(x, 205, val, textStyle(34, i === 3 ? CSS.shadowLight : CSS.gold, true)).setOrigin(0.5);
-      fit(
-        this.add.text(x, 243, label, { ...textStyle(15, CSS.inkDim), fontStyle: '500' }).setOrigin(0.5),
-        112,
-      );
-    });
+    this.stats(data, 205);
     this.add
-      .text(cx, 285, t('results.best', { t: fmtTime(best) }), {
+      .text(cx, 283, t('results.best', { t: fmtTime(best) }), {
         ...textStyle(16, CSS.inkDim),
         fontStyle: '500',
       })
       .setOrigin(0.5);
 
-    // Zafer: General; yenilgi: hedefe ne kadar kaldı
+    // Zafer: mühürler ve General; yenilgi: hedefe ne kadar kaldı
     if (data.won) {
-      this.add.image(cx, 385, TEX.glow).setScale(4).setTint(0x8b5cf6).setAlpha(0.7);
-      const g = this.add.image(cx, 385, ATLAS, 's_boss_0').setScale(3);
-      this.tweens.add({ targets: g, y: 378, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      const fresh = data.reward?.seals ?? 0;
+      const icons = sealRow(this, cx, 330, save.seals[data.chapter], 3, 62);
+      icons.forEach((im, i) => {
+        if (!((fresh >> i) & 1)) return;
+        im.setScale(0);
+        this.tweens.add({ targets: im, scale: 3, delay: 500 + i * 200, duration: 320, ease: 'Back.out' });
+      });
+      if (fresh) this.line(368, t('seal.new'), '#7fe6f7', 15);
+      this.lordFigure(ch.boss, 425, 2.6);
     }
     const left = Math.max(0, RUN.bossAt - data.time);
     const msg = data.won
@@ -78,36 +139,125 @@ export class ResultsScene extends Phaser.Scene {
         ? t('results.left', { boss, t: fmtTime(Math.ceil(left)) })
         : t('results.bossLeft', { boss });
     this.add
-      .text(cx, data.won ? 490 : 370, msg, {
-        ...textStyle(19, CSS.shadowLight),
+      .text(cx, data.won ? 500 : 370, msg, {
+        ...textStyle(data.won ? 17 : 19, CSS.shadowLight),
         align: 'center',
         wordWrap: wrap(VIEW.w - 80),
       })
       .setOrigin(0.5);
+  }
 
-    if (data.reward) this.rewards(data.reward, cx, 580);
+  /** Mor ışığın içinde salınan lord gölgesi */
+  private lordFigure(boss: string, y: number, scale: number): void {
+    const cx = VIEW.w / 2;
+    const spr = ENEMY_DEFS[ENEMY_INDEX[boss]].spr;
+    this.add
+      .image(cx, y, TEX.glow)
+      .setScale(scale * 1.3)
+      .setTint(0x8b5cf6)
+      .setAlpha(0.7);
+    const g = this.add.image(cx, y + 3, ATLAS, `s_${spr}_0`).setScale(scale);
+    this.tweens.add({ targets: g, y: y - 3, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+  }
 
-    makeButton(
-      this,
-      cx,
-      800,
-      t((data.reward?.unlocked ?? -1) >= 0 ? 'results.next' : 'results.again'),
-      () => this.scene.start('Run'),
-      {
-        w: 300,
-        h: 66,
-        fontSize: 26,
-      },
+  private towerTop(data: ResultsData): void {
+    const cx = VIEW.w / 2;
+    const tw = save.tower;
+    const title = this.add
+      .text(cx + 34, 92, t('tower.floorN', { n: data.floor }), {
+        ...textStyle(56, CSS.gold, true),
+        stroke: '#000000',
+        strokeThickness: 6,
+      })
+      .setOrigin(0.5);
+    fit(title, VIEW.w - 150);
+    rankBadge(this, cx + 34 - title.displayWidth / 2 - 44, 92, rankOf(data.floor), 58);
+    const record = data.reward?.record ?? false;
+    const rank = data.reward?.rank ?? -1;
+    const s =
+      rank > 0
+        ? t('tower.rankUp', { r: RANKS[rank].id })
+        : record
+          ? t('tower.record')
+          : t('tower.best', { n: tw.best });
+    const o = this.line(146, s, record ? '#7fe6f7' : CSS.inkDim, record ? 24 : 17);
+    if (record) this.tweens.add({ targets: o, scale: { from: 1.5, to: 1 }, duration: 350, ease: 'Back.out' });
+    this.stats(data, 205);
+
+    if (data.passed) this.line(286, t('hud.rival', { name: data.passed }), CSS.gold, 20);
+    else {
+      const next = (sectionOf(data.floor) + 1) * TOWER.section;
+      const boss = t(`boss.final.${CHAPTERS[sectionOf(data.floor) % CHAPTERS.length].id}`);
+      this.line(286, t('tower.lord', { boss, n: next }), CSS.shadowLight, 17);
+    }
+    if (boardOn) this.standing();
+    else this.lordFigure(CHAPTERS[data.theme].boss, 420, 3.2);
+  }
+
+  /** Haftalık sıradaki yeri: bir üstteki, kendisi, bir alttaki. */
+  private standing(): void {
+    const cx = VIEW.w / 2;
+    const y0 = 372;
+    const objs: Phaser.GameObjects.GameObject[] = [];
+    const say = (s: string): void => void objs.push(this.line(420, s, CSS.inkDim, 17));
+    const load = (): void => {
+      say(t('board.loading'));
+      void submitBest()
+        .then(() => loadBoard())
+        .then((v) => {
+          if (!this.scene.isActive()) return;
+          for (const o of objs.splice(0)) o.destroy();
+          const { list, at } = withMe(v?.week ?? [], myEntry('week'));
+          if (!v || at < 0) {
+            say(t('board.offline'));
+            return;
+          }
+          objs.push(this.line(y0 - 38, t('results.rank', { n: at + 1 }), CSS.gold, 20));
+          const from = Math.max(0, Math.min(at - 1, list.length - 3));
+          list.slice(from, from + 3).forEach((e, i) => {
+            const mine = from + i === at;
+            const y = y0 + i * 42;
+            const g = this.add.graphics();
+            g.fillStyle(mine ? 0x2c1a52 : 0x1a1424, 0.95);
+            g.fillRoundedRect(60, y - 18, VIEW.w - 120, 37, 9);
+            const c = mine ? CSS.shadowLight : CSS.inkDim;
+            objs.push(
+              g,
+              this.add.text(84, y, `${from + i + 1}.`, textStyle(18, c)).setOrigin(0, 0.5),
+              fit(this.add.text(130, y, e.nick || t('board.you'), textStyle(18, c)).setOrigin(0, 0.5), 190),
+              fit(
+                this.add
+                  .text(VIEW.w - 80, y, t('tower.floorN', { n: e.floor }), textStyle(18, CSS.gold))
+                  .setOrigin(1, 0.5),
+                120,
+              ),
+            );
+          });
+        });
+    };
+    if (save.nick) {
+      load();
+      return;
+    }
+    // Ad yazılmadan tabloya hiçbir şey gönderilmez
+    objs.push(this.line(362, t('board.nameNote'), CSS.inkDim, 15));
+    objs.push(
+      makeButton(
+        this,
+        cx,
+        424,
+        t('board.join'),
+        () => {
+          void askNick(this, '').then((n) => {
+            if (n === null || !this.scene.isActive() || !setNick(n)) return;
+            tele.boardJoin();
+            for (const o of objs.splice(0)) o.destroy();
+            load();
+          });
+        },
+        { w: 300, h: 62, fontSize: 22, tone: 'shadow' },
+      ),
     );
-    this.input.keyboard?.once('keydown-ENTER', () => this.scene.start('Run'));
-    const menu = makeButton(this, cx, 882, t('results.menu'), () => this.scene.start('Menu'), {
-      w: 300,
-      h: 56,
-      fontSize: 20,
-      tone: 'dim',
-    });
-    // Harcanacak bir şey varsa oyuncuyu menüye çağır
-    if (badge.talents(save) || badge.gear(save)) menu.add(addDot(this, 140, -20));
   }
 
   private rewards(r: RunReward, cx: number, y: number): void {
@@ -135,7 +285,8 @@ export class ResultsScene extends Phaser.Scene {
       this.add.text(row[1] - 10, y + 18, `+${r.souls}`, textStyle(28, CSS.shadowLight)).setOrigin(0, 0.5);
     }
     r.items.forEach((it, i) => {
-      const x = cx + (i - (r.items.length - 1) / 2) * 140;
+      const gap = Math.min(140, 432 / r.items.length);
+      const x = cx + (i - (r.items.length - 1) / 2) * gap;
       const im = this.add.image(x, y + 72, ATLAS, SLOT_ICON[it.slot]).setScale(0);
       this.tweens.add({
         targets: im,
@@ -149,7 +300,7 @@ export class ResultsScene extends Phaser.Scene {
         this.add
           .text(x, y + 118, `${t(`rarity.${it.rarity}`)} ${t(`gear.${it.slot}`)}`, textStyle(14, c))
           .setOrigin(0.5),
-        134,
+        gap - 6,
       );
     });
     if (r.unlocked >= 0) {

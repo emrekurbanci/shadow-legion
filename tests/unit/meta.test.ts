@@ -85,8 +85,8 @@ describe('ilerleme', () => {
     expect(a.items).toHaveLength(3);
     expect(a.souls).toBe(2);
     expect(a.unlocked).toBe(1);
-    expect(takeGeneral(s)).toBe(true);
-    expect(takeGeneral(s)).toBe(false);
+    expect(takeGeneral(s)).toBe(0);
+    expect(takeGeneral(s)).toBe(-1);
     const b = applyRun(s, WIN, T0);
     expect(b.souls).toBe(0);
     expect(b.unlocked).toBe(-1);

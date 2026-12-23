@@ -38,6 +38,32 @@ export class Enemy implements Poolable {
   charge = 0;
   cvx = 0;
   cvy = 0;
+  /** Kalan ek hücum */
+  chain = 0;
+  /** Özel saldırı: bekleme, süren sarmalın kalan süresi, atış sayacı, açı */
+  specT = 0;
+  specOn = 0;
+  specAcc = 0;
+  specA = 0;
+  /** Sis hâli: hasar almaz ve vermez */
+  mist = false;
+  phT = 0;
+}
+
+/** Yerdeki alan. kind: 0 ateş (içinde durana aralıklı hasar), 1 bomba (süre bitince patlar) */
+export class Zone implements Poolable {
+  slot = 0;
+  _i = 0;
+  active = false;
+  kind = 0;
+  x = 0;
+  y = 0;
+  r = 30;
+  t = 0;
+  max = 1;
+  dmg = 0;
+  tick = 0;
+  src = -1;
 }
 
 export class Shadow implements Poolable {

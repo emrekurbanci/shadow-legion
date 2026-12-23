@@ -31,6 +31,10 @@ export const FR = {
   aura0: 'aura_0',
   aura1: 'aura_1',
   aura2: 'aura_2',
+  fire0: 'fire_0',
+  fire1: 'fire_1',
+  fire2: 'fire_2',
+  mark: 'mark',
 } as const;
 
 export const WALK_FRAMES = 4;

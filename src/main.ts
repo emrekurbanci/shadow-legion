@@ -5,6 +5,7 @@ import { PALETTE, VIEW } from './config';
 import { initAudio } from './audio';
 import { initLang } from './i18n';
 import { initNative } from './native';
+import { BoardScene } from './scenes/Board';
 import { BootScene } from './scenes/Boot';
 import { HudScene } from './scenes/Hud';
 import { MenuScene } from './scenes/Menu';
@@ -33,7 +34,17 @@ const game = new Phaser.Game({
   audio: { noAudio: true }, // sesi src/audio.ts üretir
   input: { activePointers: 3 },
   fps: { target: 60, smoothStep: true },
-  scene: [BootScene, PreloadScene, MenuScene, MetaScene, SettingsScene, RunScene, HudScene, ResultsScene],
+  scene: [
+    BootScene,
+    PreloadScene,
+    MenuScene,
+    MetaScene,
+    BoardScene,
+    SettingsScene,
+    RunScene,
+    HudScene,
+    ResultsScene,
+  ],
 });
 
 window.addEventListener('resize', () => {

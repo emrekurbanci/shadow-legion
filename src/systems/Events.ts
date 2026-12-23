@@ -21,6 +21,10 @@ export const EV = {
   BOSS_CHARGE: 19,
   VICTORY: 20,
   LIGHTNING: 21,
+  /** Kulede yeni kata çıkıldı (v = kat) */
+  FLOOR: 22,
+  BOMB: 23,
+  BLINK: 24,
 } as const;
 
 export class EventBuf {

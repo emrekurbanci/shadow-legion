@@ -58,6 +58,7 @@ export const LIMITS = {
   gems: 300,
   fx: 400,
   texts: 20,
+  zones: 40,
 } as const;
 
 // ---------- Kahraman ----------
@@ -148,6 +149,11 @@ export interface BossDef {
   windup: number;
   chargeSec: number;
   chargeSpd: number;
+  /** Art arda ek hücum sayısı */
+  chain?: number;
+  /** Özel saldırı: yardımcı çağırır · çini bombası düşürür · dönen mermi sarmalı atıp ışınlanır */
+  special?: 'summon' | 'bombs' | 'spiral';
+  specialCd?: number;
 }
 
 export interface EnemyDef {
@@ -177,12 +183,18 @@ export interface EnemyDef {
   /** Aynı anda kaç tane doğar (sürü) */
   group?: number;
   split?: { child: string; n: number };
+  /** Sırayla katı ve sis hâli (sn): sisteyken hasar almaz ve vermez, hızlanır */
+  phase?: { solid: number; mist: number };
+  /** Ölünce yerde yanan alan bırakır */
+  fire?: { r: number; sec: number; dmg: number };
+  /** Ölünce çevreye saçtığı mermi sayısı */
+  burst?: number;
   boss?: BossDef;
   /** Zamanla can ölçeği uygulansın mı */
   noScale?: boolean;
 }
 
-/** Oyunda doğabilen 6 düşman tipi (ghoulet, bölünen düşmanın yavrusudur). */
+/** Her bölümde doğan 6 temel tip, yavru, son üç bölümün özel düşmanları ve boss'lar. */
 export const ENEMY_DEFS: EnemyDef[] = [
   {
     id: 'runner',
@@ -339,6 +351,141 @@ export const ENEMY_DEFS: EnemyDef[] = [
       chargeSpd: 340,
     },
   },
+  // Galata: sis hortlağı — sisteyken dokunulmaz
+  {
+    id: 'wraith',
+    spr: 'wraith',
+    scale: 2,
+    r: 12,
+    hp: 20,
+    spd: 72,
+    dmg: 10,
+    xp: 3,
+    ai: 'chase',
+    resurrect: 'normal',
+    shadow: 'soldier',
+    phase: { solid: 2.4, mist: 1.3 },
+  },
+  // Kütahya: köz cini — öldüğü yer bir süre yanar
+  {
+    id: 'ember',
+    spr: 'ember',
+    scale: 2,
+    r: 11,
+    hp: 18,
+    spd: 102,
+    dmg: 8,
+    xp: 2,
+    ai: 'chase',
+    resurrect: 'normal',
+    shadow: 'soldier',
+    fire: { r: 28, sec: 2.2, dmg: 7 },
+  },
+  // Astral: yıldız gözü — ölünce mermi saçar
+  {
+    id: 'star',
+    spr: 'star',
+    scale: 2,
+    r: 13,
+    hp: 28,
+    spd: 64,
+    dmg: 10,
+    xp: 3,
+    ai: 'chase',
+    resurrect: 'normal',
+    shadow: 'archer',
+    burst: 6,
+    projSpd: 115,
+    projDmg: 7,
+  },
+  // Sis Lordu: hortlak çağırır, art arda hücum eder
+  {
+    id: 'boss_fog',
+    spr: 'boss_fog',
+    scale: 3,
+    r: 42,
+    hp: 8200,
+    spd: 46,
+    dmg: 20,
+    xp: 60,
+    ai: 'boss',
+    resurrect: 'none',
+    shadow: 'general',
+    hitstop: true,
+    noScale: true,
+    boss: {
+      final: true,
+      volleyCd: 4.2,
+      volleyN: 12,
+      volleySpd: 135,
+      volleyDmg: 8,
+      chargeCd: 7,
+      windup: 0.85,
+      chargeSec: 0.6,
+      chargeSpd: 360,
+      chain: 1,
+      special: 'summon',
+      specialCd: 10,
+    },
+  },
+  // Köz Lordu: haber vererek çini bombası yağdırır
+  {
+    id: 'boss_ember',
+    spr: 'boss_ember',
+    scale: 3,
+    r: 44,
+    hp: 10000,
+    spd: 40,
+    dmg: 22,
+    xp: 60,
+    ai: 'boss',
+    resurrect: 'none',
+    shadow: 'general',
+    hitstop: true,
+    noScale: true,
+    boss: {
+      final: true,
+      volleyCd: 5,
+      volleyN: 12,
+      volleySpd: 130,
+      volleyDmg: 8,
+      chargeCd: 9,
+      windup: 1,
+      chargeSec: 0.7,
+      chargeSpd: 300,
+      special: 'bombs',
+      specialCd: 3.4,
+    },
+  },
+  // Boşluk Lordu: mermi sarmalı atar, ışınlanır
+  {
+    id: 'boss_void',
+    spr: 'boss_void',
+    scale: 3,
+    r: 40,
+    hp: 9500,
+    spd: 48,
+    dmg: 20,
+    xp: 60,
+    ai: 'boss',
+    resurrect: 'none',
+    shadow: 'general',
+    hitstop: true,
+    noScale: true,
+    boss: {
+      final: true,
+      volleyCd: 4.6,
+      volleyN: 14,
+      volleySpd: 125,
+      volleyDmg: 8,
+      chargeCd: 8,
+      windup: 0.9,
+      chargeSec: 0.6,
+      chargeSpd: 340,
+      special: 'spiral',
+      specialCd: 7.5,
+    },
+  },
 ];
 
 export const ENEMY_INDEX: Record<string, number> = Object.fromEntries(ENEMY_DEFS.map((d, i) => [d.id, i]));
@@ -360,6 +507,9 @@ export const SPAWN = {
   despawn: 1100,
   /** Zamanla can ölçeği: hp * (1 + t * hpPerSec) */
   hpPerSec: 1 / 130,
+  /** Zor bölümlerin can çarpanı ilk 90 sn'de yarıdan tama çıkar: 1. seviyede başlayan oyuncu boğulmasın */
+  rampFrom: 0.5,
+  rampSec: 180,
   /** Elit doğma aralığı */
   eliteFirst: 60,
   eliteEvery: 30,
@@ -541,6 +691,28 @@ export const QUALITY = {
   /** Kare süresi ortalaması bu değeri (ms) `windowSec` boyunca aşarsa düşük kaliteye geçilir */
   slowFrameMs: 20,
   windowSec: 2,
+} as const;
+
+/** Boss özel saldırılarının ortak sayıları */
+export const BOSS_FX = {
+  /** Çini bombası: uyarı süresi, yarıçap, adet, hasar */
+  bombWarn: 1.05,
+  bombR: 52,
+  bombN: 4,
+  bombDmg: 13,
+  /** Oyuncunun çevresinde en fazla bu uzaklığa düşer */
+  bombSpread: 190,
+  /** Mermi sarmalı: süre, atış aralığı, kol sayısı, dönüş hızı (rad/sn) */
+  spiralSec: 2.6,
+  spiralGap: 0.13,
+  spiralArms: 3,
+  spiralTurn: 1.9,
+  spiralSpd: 120,
+  spiralDmg: 7,
+  /** Işınlanınca oyuncuya uzaklık */
+  blinkDist: 250,
+  summonN: 4,
+  summonDist: 270,
 } as const;
 
 /** Elit/boss ölümündeki kısa donma (sn). Vuruşlarda YOK: ordu saniyede onlarca kez vurur, oyun kasıyor gibi görünür. */

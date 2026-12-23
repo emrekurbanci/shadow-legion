@@ -1,3 +1,5 @@
+import { weekOf } from '../board/codec';
+import { rankOf, sectionOf, TOWER } from './tower';
 import {
   AFK,
   CHAPTERS,
@@ -8,6 +10,7 @@ import {
   QUESTS,
   RARITIES,
   REWARD,
+  SEALS,
   SOUL_CHEST,
   TALENTS,
   talentCost,
@@ -51,14 +54,21 @@ export function gearValue(s: SaveData, slot: GearSlot): number {
   return r < 0 ? 0 : GEAR_BONUS[slot][r];
 }
 
+/** `kind` mühründen kaç bölümde kazanıldı */
+export function sealCount(s: SaveData, kind: number): number {
+  return s.seals.reduce((n, m) => n + ((m >> kind) & 1), 0);
+}
+const sealValue = (s: SaveData, bonus: (typeof SEALS)[number]['bonus']): number =>
+  SEALS.reduce((v, d, i) => (d.bonus === bonus ? v + d.per * sealCount(s, i) : v), 0);
+
 export function metaBonus(s: SaveData): MetaBonus {
   return {
-    hp: talentValue(s, 'hp') + gearValue(s, 'armor'),
-    dmgPct: (talentValue(s, 'dmg') + gearValue(s, 'weapon')) / 100,
+    hp: talentValue(s, 'hp') + gearValue(s, 'armor') + sealValue(s, 'hp'),
+    dmgPct: (talentValue(s, 'dmg') + gearValue(s, 'weapon') + sealValue(s, 'dmg')) / 100,
     spdPct: talentValue(s, 'spd') / 100,
     army: talentValue(s, 'army'),
     resChance: (talentValue(s, 'rise') + gearValue(s, 'ring')) / 100,
-    shadePct: talentValue(s, 'shade') / 100,
+    shadePct: (talentValue(s, 'shade') + sealValue(s, 'shade')) / 100,
     magnetPct: talentValue(s, 'magnet') / 100,
   };
 }
@@ -112,6 +122,18 @@ export interface RunSummary {
   raised: number;
   miniboss: boolean;
   won: boolean;
+  /** Mühürler için: son boss kaç sn'de yenildi, dövüşte yenen darbe, en büyük ordu */
+  bossSec?: number;
+  bossHits?: number;
+  army?: number;
+}
+/** Kule koşusu: düşülen kat ve o kata çıkılan saniye */
+export interface TowerSummary {
+  floor: number;
+  floorAt: number;
+  time: number;
+  kills: number;
+  raised: number;
 }
 export interface RunReward {
   gold: number;
@@ -119,6 +141,36 @@ export interface RunReward {
   souls: number;
   /** Bu koşuyla açılan bölüm (yoksa -1) */
   unlocked: number;
+  /** Yeni kazanılan mühürler (bit maskesi) */
+  seals: number;
+  /** Kule: yeni rekor mu, yeni rütbe (yoksa -1) */
+  record: boolean;
+  rank: number;
+}
+
+/** Sonraki bölümlerde ve üst katlarda nadir parça ihtimali artar. */
+function rollRarity(up: number, rnd: () => number): number {
+  if (rnd() >= up) return 0;
+  if (rnd() >= up * 0.4) return 1;
+  return rnd() < up - 0.7 ? 3 : 2;
+}
+
+function countRun(s: SaveData, kills: number, raised: number, now: number): void {
+  s.stats.runs++;
+  s.stats.kills += kills;
+  rollQuestDay(s, now);
+  s.daily.progress.kills += kills;
+  s.daily.progress.raised += raised;
+}
+
+/** Yenilen bir lordun mühür koşullarından tutanlar (bit maskesi). */
+export function sealsFor(chapter: number, r: Pick<RunSummary, 'bossSec' | 'bossHits' | 'army'>): number {
+  const g = CHAPTERS[chapter].seal;
+  return (
+    ((r.bossSec ?? Infinity) <= g.sec ? 1 : 0) |
+    ((r.bossHits ?? Infinity) <= g.hits ? 2 : 0) |
+    ((r.army ?? 0) >= g.army ? 4 : 0)
+  );
 }
 
 export function applyRun(
@@ -139,18 +191,19 @@ export function applyRun(
   const n = r.won ? REWARD.itemsWin : (r.time >= REWARD.itemMinSec ? 1 : 0) + (r.miniboss ? 1 : 0);
   const items: Item[] = [];
   for (let i = 0; i < n; i++) {
-    // Sonraki bölümlerde nadir parça ihtimali artar
-    const up = 0.12 + r.chapter * 0.2;
-    const rarity = rnd() < up ? (rnd() < up * 0.4 ? 2 : 1) : 0;
-    items.push(giveItem(s, rarity, rnd));
+    items.push(giveItem(s, rollRarity(0.12 + r.chapter * 0.2, rnd), rnd));
   }
 
   const c = s.chapters;
   c.best[r.chapter] = Math.max(c.best[r.chapter], Math.floor(r.time));
   let souls = 0;
   let unlocked = -1;
+  let seals = 0;
   if (r.won) {
+    seals = sealsFor(r.chapter, r) & ~s.seals[r.chapter];
+    s.seals[r.chapter] |= seals;
     s.general = true;
+    s.generalOf = r.chapter;
     s.stats.wins++;
     if (!c.cleared[r.chapter]) {
       c.cleared[r.chapter] = true;
@@ -163,22 +216,66 @@ export function applyRun(
       unlocked = r.chapter + 1;
     }
   }
-  s.stats.runs++;
-  s.stats.kills += r.kills;
-
-  rollQuestDay(s, now);
-  const p = s.daily.progress;
-  p.kills += r.kills;
-  p.raised += r.raised;
-  if (r.miniboss) p.minibosses++;
-  return { gold, items, souls, unlocked };
+  countRun(s, r.kills, r.raised, now);
+  if (r.miniboss) s.daily.progress.minibosses++;
+  return { gold, items, souls, unlocked, seals, record: false, rank: -1 };
 }
 
-/** Koşu başında: varsa General'i kullanır. */
-export function takeGeneral(s: SaveData): boolean {
+/** Kule koşusunun sonu: altın, yenilen lord başına parça, ilk kez ulaşılan her diyar için ruh taşı. */
+export function applyTower(
+  s: SaveData,
+  r: TowerSummary,
+  now = Date.now(),
+  rnd: () => number = Math.random,
+): RunReward {
+  const t = s.tower;
+  const lords = sectionOf(r.floor);
+  const base = r.kills * REWARD.goldPerKill + r.time * REWARD.goldPerSec;
+  const gold = Math.round(
+    base * (1 + r.floor * REWARD.towerGoldPerFloor) * (1 + talentValue(s, 'gold') / 100),
+  );
+  s.gold += gold;
+
+  const items: Item[] = [];
+  const n = lords > 0 ? Math.min(REWARD.towerItemsMax, lords) : r.time >= REWARD.itemMinSec ? 1 : 0;
+  for (let i = 0; i < n; i++) items.push(giveItem(s, rollRarity(0.12 + r.floor * 0.012, rnd), rnd));
+
+  const oldRank = rankOf(t.best);
+  const souls = Math.max(0, lords - (t.best > 0 ? sectionOf(t.best) : 0));
+  s.souls += souls;
+
+  const sec = Math.floor(r.floorAt);
+  const better = (floor: number, at: number): boolean => r.floor > floor || (r.floor === floor && sec < at);
+  const record = r.floor > t.best;
+  if (better(t.best, t.bestSec)) {
+    t.best = r.floor;
+    t.bestSec = sec;
+  }
+  const week = weekOf(now);
+  if (t.week !== week || better(t.weekBest, t.weekSec)) {
+    t.week = week;
+    t.weekBest = r.floor;
+    t.weekSec = sec;
+  }
+  t.runs++;
+  if (lords > 0) {
+    // Yenilen son lord bir sonraki koşuya General olarak gelir
+    s.general = true;
+    s.generalOf = (lords - 1) % CHAPTERS.length;
+  }
+  countRun(s, r.kills, r.raised, now);
+  const rank = rankOf(t.best);
+  return { gold, items, souls, unlocked: -1, seals: 0, record, rank: rank > oldRank ? rank : -1 };
+}
+
+/** Kulenin hedefi (100. kat) */
+export const TOWER_GOAL = TOWER.goal;
+
+/** Koşu başında: varsa General'i kullanır; hangi bölümün lordu olduğunu döndürür (yoksa -1). */
+export function takeGeneral(s: SaveData): number {
   const had = s.general;
   s.general = false;
-  return had;
+  return had ? s.generalOf : -1;
 }
 
 // ---------- Günlük ----------

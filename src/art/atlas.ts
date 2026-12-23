@@ -15,13 +15,16 @@ function parse(rows: string[], pal: Record<string, number>, mirror = false): Gri
   });
 }
 
+const luma = (c: number): number =>
+  (((c >> 16) & 255) * 0.35 + ((c >> 8) & 255) * 0.5 + (c & 255) * 0.15) / 255;
+
 function toShadow(g: Grid): Grid {
+  // Açık renkli düşmanın (hortlak, çini) gölgesi de mor kalsın: ortalama parlaklık sınırlanır
+  const all = g.flat().filter((c) => c >= 0);
+  const mean = all.reduce((a, c) => a + luma(c), 0) / Math.max(1, all.length);
+  const k = Math.min(1, 0.4 / mean);
   return g.map((row) =>
-    row.map((c) => {
-      if (c < 0) return -1;
-      const l = (((c >> 16) & 255) * 0.35 + ((c >> 8) & 255) * 0.5 + (c & 255) * 0.15) / 255;
-      return SHADOW_RAMP[Math.min(4, Math.floor(l * 5.4))];
-    }),
+    row.map((c) => (c < 0 ? -1 : SHADOW_RAMP[Math.min(4, Math.floor(luma(c) * k * 5.4))])),
   );
 }
 
@@ -69,7 +72,7 @@ function framesOf(def: SpriteDef): Grid[] {
 /** Tüm oyun dünyası sprite'ları TEK dokuda: 300+ karakter tek çizim çağrısında birleşir. */
 export function generateAtlas(scene: Phaser.Scene): void {
   const W = 1024;
-  const H = 512;
+  const H = 1024;
   const tex = scene.textures.createCanvas(ATLAS, W, H);
   if (!tex) return;
   const ctx = tex.getContext();
@@ -210,6 +213,49 @@ export function generateAtlas(scene: Phaser.Scene): void {
       }
       zig(arc, 1, '#9beaff');
     }
+  }
+
+  // Yanan alan: 40x40 (yarıçap 20) közlü daire, üç titreşim karesi
+  for (const name of [FR.fire0, FR.fire1, FR.fire2]) {
+    const [bx, by] = alloc(name, 40, 40);
+    for (let j = 0; j < 40; j++)
+      for (let i = 0; i < 40; i++) {
+        const d = Math.hypot(i + 0.5 - 20, j + 0.5 - 20);
+        if (d > 19) continue;
+        const k = rnd();
+        if (d > 16 && k < 0.45) continue;
+        ctx.fillStyle =
+          k < 0.1 ? 'rgba(255,214,90,0.95)' : k < 0.3 ? 'rgba(255,120,40,0.85)' : 'rgba(150,34,16,0.5)';
+        ctx.fillRect(bx + i, by + j, 1, 1);
+      }
+    // Birkaç dil alev
+    for (let m = 0; m < 7; m++) {
+      const fx = Math.round(20 + (rnd() - 0.5) * 24);
+      const fy = Math.round(20 + (rnd() - 0.5) * 22);
+      ctx.fillStyle = '#ff8a2a';
+      ctx.fillRect(bx + fx - 1, by + fy - 3, 3, 4);
+      ctx.fillStyle = '#ffe08a';
+      ctx.fillRect(bx + fx, by + fy - 5, 1, 5);
+    }
+  }
+
+  // Bomba uyarısı: yarıçapı 30 kesik halka + soluk dolgu + ortada çini yıldız
+  {
+    const [bx, by] = alloc(FR.mark, 64, 64);
+    for (let j = 0; j < 64; j++)
+      for (let i = 0; i < 64; i++) {
+        const dx = i + 0.5 - 32;
+        const dy = j + 0.5 - 32;
+        const d = Math.hypot(dx, dy);
+        const seg = Math.floor(((Math.atan2(dy, dx) + Math.PI) / (Math.PI * 2)) * 16) % 2 === 0;
+        const m = Math.max(Math.abs(dx), Math.abs(dy));
+        const q = Math.abs(dx) + Math.abs(dy);
+        if (d > 30) continue;
+        if (d > 27) ctx.fillStyle = seg ? 'rgba(255,255,255,1)' : 'rgba(255,255,255,0.45)';
+        else if ((m < 9 && q < 14 && !(m < 7 && q < 10)) || q < 3) ctx.fillStyle = 'rgba(255,255,255,0.8)';
+        else ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        ctx.fillRect(bx + i, by + j, 1, 1);
+      }
   }
 
   tex.refresh();

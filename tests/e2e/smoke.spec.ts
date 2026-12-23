@@ -7,6 +7,7 @@ interface SL {
     enemies: { count: number };
     shadows: { count: number };
     p: { lv: number };
+    floor: number;
   };
   run: { state: string };
 }
@@ -76,4 +77,13 @@ test('60 sn bot koşusu çökmeden ilerler', async ({ page }) => {
   // Canvas hâlâ çiziliyor mu (boş değil)?
   const shot = await page.screenshot();
   expect(shot.length).toBeGreaterThan(5_000);
+});
+
+test('Sonsuz Kule: bot kat atlar, hata çıkmaz', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => isRealError(m) && errors.push(m.text()));
+  await page.goto('./?bot=1&kule=1&seed=3&lang=tr');
+  await page.waitForFunction(() => (window.__SL?.world.floor ?? 0) >= 3, undefined, { timeout: 90_000 });
+  expect(errors).toEqual([]);
 });

@@ -1,6 +1,6 @@
 name: Oyuncu verileri
 
-# Oyunun anonim sayaçlarını saatte bir okur, raporu `stats` dalına yazar:
+# Oyunun anonim sayaçlarını ve Sonsuz Kule sıralamasını saatte bir okur, `stats` dalına yazar:
 # https://github.com/emrekurbanci/shadow-legion/tree/stats
 on:
   schedule:
@@ -10,7 +10,10 @@ on:
     branches: [main]
     paths:
       - 'scripts/stats.ts'
+      - 'scripts/board.ts'
+      - 'scripts/counter.ts'
       - 'src/telemetry/keys.ts'
+      - 'src/board/codec.ts'
       - '.github/workflows/stats.yml'
 
 permissions:
@@ -23,7 +26,7 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -34,6 +37,7 @@ jobs:
         with:
           node-version: 22
       - run: node --experimental-strip-types scripts/stats.ts data
+      - run: node --experimental-strip-types scripts/board.ts data
       - name: Raporu kaydet
         working-directory: data
         run: |
