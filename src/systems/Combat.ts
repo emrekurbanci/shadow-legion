@@ -1,7 +1,7 @@
 import { ENEMY_DEFS, ENEMY_INDEX, FX, GEMS, PLAYER, SPAWN } from '../config';
 import type { Enemy, Shadow } from './entities';
 import { EV } from './Events';
-import { addText, spawnRing, spawnSparks } from './FxSpawn';
+import { addText, spawnRing, spawnSparks, spawnSprite } from './FxSpawn';
 import { tryResurrect, hurtShadow } from './ShadowArmy';
 import { dropGems, dropHeal } from './XP';
 import { spawnEnemy } from './EnemySpawner';
@@ -35,7 +35,7 @@ export function damageEnemy(
   e.hp -= dmg;
   e.hit = 0.1;
   const def = ENEMY_DEFS[e.type];
-  if (!e.boss) {
+  if (!e.boss && (kx !== 0 || ky !== 0)) {
     e.kb = SPAWN.knockbackSec;
     e.kx = kx;
     e.ky = ky;
@@ -144,7 +144,62 @@ function deathColor(id: string): number {
   }
 }
 
-/** Kahraman silahları: dönen kılıçlar, hançerler, nova. */
+/** Ekrandaki rastgele bir düşman (yoksa null). Rastgele başlangıçtan tarar, allocation yok. */
+function randomVisibleEnemy(w: World): Enemy | null {
+  const en = w.enemies;
+  if (en.count === 0) return null;
+  const start = w.rng.int(en.count);
+  for (let k = 0; k < en.count; k++) {
+    const e = en.items[(start + k) % en.count];
+    if (Math.abs(e.x - w.p.x) < PLAYER.stormHalfW && Math.abs(e.y - w.p.y) < PLAYER.stormHalfH) return e;
+  }
+  return null;
+}
+
+/** Elektrik alanı ve yıldırım fırtınası. */
+function updateElectric(w: World, dt: number): void {
+  const p = w.p;
+  const st = w.st;
+  if (st.auraLv > 0) {
+    p.auraT -= dt;
+    if (p.auraT <= 0) {
+      p.auraT = PLAYER.auraTick;
+      const dmg = (PLAYER.auraBaseDmg + st.auraLv * PLAYER.auraPerLvDmg) * w.heroDmgMul;
+      const n = w.hashE.query(p.x, p.y, st.auraR + MAX_ENEMY_R, w.qa);
+      for (let i = 0; i < n; i++) {
+        const e = w.enemies.all[w.qa[i]];
+        if (!e.active) continue;
+        const dx = e.x - p.x;
+        const dy = e.y - p.y;
+        const m = st.auraR + e.r;
+        if (dx * dx + dy * dy > m * m) continue;
+        spawnSparks(w, e.x, e.y, 0x8fe9ff, 1, 60);
+        // Geri tepme yok: alan içeri gireni yakar, itmez
+        damageEnemy(w, e, dmg, 0, 0, false);
+      }
+    }
+  }
+  if (st.stormLv > 0) {
+    p.stormT -= dt;
+    if (p.stormT <= 0) {
+      p.stormT = PLAYER.stormCdBase - st.stormLv * PLAYER.stormCdPerLv;
+      const dmg = (PLAYER.stormBaseDmg + st.stormLv * PLAYER.stormPerLvDmg) * w.heroDmgMul;
+      for (let i = 0; i < st.stormLv; i++) {
+        const e = randomVisibleEnemy(w);
+        if (!e) break;
+        const x = e.x;
+        const y = e.y;
+        spawnSprite(w, 3, x, y + 8, 0.28, 2);
+        spawnRing(w, x, y, PLAYER.stormR, 0x8fe9ff, 0.3);
+        spawnSparks(w, x, y, 0xe8fbff, 6);
+        w.ev.push(EV.LIGHTNING, x, y);
+        aoeDamageEnemies(w, x, y, PLAYER.stormR, dmg, true);
+      }
+    }
+  }
+}
+
+/** Kahraman silahları: dönen kılıçlar, hançerler, nova, elektrik. */
 export function updateHero(w: World, dt: number): void {
   const p = w.p;
   const st = w.st;
@@ -205,6 +260,8 @@ export function updateHero(w: World, dt: number): void {
       p.daggerT = 0.1;
     }
   }
+
+  updateElectric(w, dt);
 
   // --- Nova ---
   if (st.novaLv > 0) {

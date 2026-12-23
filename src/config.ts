@@ -88,6 +88,21 @@ export const PLAYER = {
   novaCdBase: 4.5,
   novaCdPerLv: 0.5,
   novaCdMin: 1.6,
+  // Elektrik alanı: kahramanın çevresine sürekli hasar
+  auraBaseR: 74,
+  auraPerLvR: 13,
+  auraBaseDmg: 5,
+  auraPerLvDmg: 3,
+  auraTick: 0.4,
+  // Fırtına: ekrandaki rastgele düşmanlara yıldırım
+  stormCdBase: 2.6,
+  stormCdPerLv: 0.25,
+  stormBaseDmg: 26,
+  stormPerLvDmg: 10,
+  stormR: 46,
+  /** Yıldırım yalnızca ekranda görünen düşmanlara düşer (yarım genişlik/yükseklik) */
+  stormHalfW: 250,
+  stormHalfH: 420,
   gemFly: 380,
   gemHealAmount: 30,
   /** level başına gereken XP: base + perLevel*L + quad*L² */
@@ -306,7 +321,7 @@ export const ENEMY_DEFS: EnemyDef[] = [
     spr: 'boss',
     scale: 3,
     r: 42,
-    hp: 7000,
+    hp: 9500,
     spd: 50,
     dmg: 20,
     xp: 60,
@@ -438,10 +453,10 @@ export const ARMY = {
   legionThreshold: 30,
   arrowLife: 0.9,
   arrowPierce: 0,
-  explodeBaseR: 44,
-  explodePerLvR: 8,
-  explodeBaseDmg: 16,
-  explodePerLvDmg: 10,
+  explodeBaseR: 64,
+  explodePerLvR: 10,
+  explodeBaseDmg: 28,
+  explodePerLvDmg: 16,
 } as const;
 
 // ---------- Level-up kartları ----------
@@ -461,6 +476,8 @@ export type ModKey =
   | 'regen'
   | 'magnetPct'
   | 'nova'
+  | 'aura'
+  | 'storm'
   | 'resChance'
   | 'explode'
   | 'archerChance'
@@ -500,6 +517,8 @@ export const CARDS: CardDef[] = [
   { id: 'ancientblood', cat: 'hero', icon: '✚', max: 5, effects: { regen: 1 }, disp: 1 },
   { id: 'soulmagnet', cat: 'hero', icon: '◈', max: 5, effects: { magnetPct: 0.35 }, disp: 35 },
   { id: 'nova', cat: 'hero', icon: '✺', max: 5, effects: { nova: 1 }, disp: 1 },
+  { id: 'aura', cat: 'hero', icon: 'ϟ', max: 5, effects: { aura: 1 }, disp: 1, weight: 1.5 },
+  { id: 'storm', cat: 'hero', icon: '☇', max: 5, effects: { storm: 1 }, disp: 1, weight: 1.5 },
   // Ordu
   { id: 'rise', cat: 'army', icon: '☠', max: 5, effects: { resChance: 0.05 }, disp: 5, weight: 2 },
   { id: 'boom', cat: 'army', icon: '✹', max: 5, effects: { explode: 1 }, disp: 1 },

@@ -105,6 +105,8 @@ Simülasyon ile render ayrıdır: `World.step(dt, ix, iy)` verilen süre kadar i
 - **Mantıksal çözünürlük 540×960**, `Scale.FIT` ile ortalanır. Yatay tablette yanlarda boşluk kalır (oyun dikey tasarlandı).
 - **Cinzel fontu** Google Fonts yerine `@fontsource/cinzel` ile pakete gömüldü (APK çevrimdışı çalışmalı). Gövde metni sistem fontu.
 - **Görseller:** `src/art/sprites.ts` içindeki harf haritalarından üretilen özgün piksel sanat; tümü tek atlas dokusunda. Gölge asker = öldürülen düşmanın mor kopyası. Mor yalnızca orduya ayrılmıştır, düşmanlarda kullanma.
+- **Gölge ölümü mor değil:** beyaz ruh yükselir (Ölüm patlaması kartıyla turuncu patlama); mor duman yalnızca diriliştir.
+- **Vuruş/uyarı parlaması ADD tint:** FILL çizimi düz lekeye çeviriyordu.
 - **Hitstop yalnızca elit/boss ölümünde:** vuruşta da olunca ordu eliti her dövdüğünde oyun üst üste 40 ms donuyordu.
 - **Adım = gerçek kare süresi** (en fazla 1/40 sn'lik parçalar). Sabit 1/60 adım bazı karelerde 0, bazılarında 2 adım ilerleyip titretiyordu.
 - **Partiküller NORMAL karışım modunda:** ADD/NORMAL karışınca her geçiş yeni bir çizim çağrısıydı.
@@ -112,7 +114,7 @@ Simülasyon ile render ayrıdır: `World.step(dt, ix, iy)` verilen süre kadar i
 - **Zorluk (1. bölüm):** acemi oyuncu botlarının çoğu 5:00'e ulaşacak şekilde ayarlandı.
 - **y-sıralama yok:** katmanlar sabit derinlikte (gölge < düşman < kahraman); Phaser'ın her kare derinlik sıralaması pahalı olduğundan.
 - **Sabit katman çizimi:** her varlık havuzu için başlangıçta sabit sayıda `Image` yaratılır; aktif olmayanlar gizlenir (update döngüsünde `new` yok).
-- **Kart havuzu 19 kart** (11 kahraman + 8 ordu), hepsi 5 seviyeli. Üç karttan en az biri %70 ihtimalle ordu kartıdır; `weight` ile Lejyon çağrısı/Diriliş daha sık çıkar.
+- **Kart havuzu 21 kart** (13 kahraman + 8 ordu), hepsi 5 seviyeli. Üç karttan en az biri %70 ihtimalle ordu kartıdır; `weight` ile Lejyon çağrısı/Diriliş daha sık çıkar.
 - **Ordu limiti kartlarla 50'ye** çıkar (başlangıç 20, Lejyon çağrısı +6/seviye); yetenek ağacı (M5) 80'e tamamlar.
 - **Bölünen düşmanın yavrusu** (`ghoulet`) 6 tipin dışında, yalnızca bölünmeden doğan yardımcı bir tiptir.
 - **Kamikaze (yarasa)** dirilmez; temasta patlar ve oyuncu/gölgelere alan hasarı verir.

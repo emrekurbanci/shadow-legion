@@ -100,7 +100,7 @@ export class Gem implements Poolable {
   ph = 0;
 }
 
-/** Partikül / efekt. kind: 0 kıvılcım, 1 duman, 2 halka */
+/** Partikül / efekt. kind: 0 kıvılcım, 1 duman, 2 halka, 3 yıldırım, 4 uçan ruh, 5 patlama */
 export class Fx implements Poolable {
   slot = 0;
   _i = 0;
@@ -148,6 +148,8 @@ export class Player {
   swordAng = 0;
   daggerT = 0;
   novaT = 0;
+  auraT = 0;
+  stormT = 0;
   // Kılıç dünya pozisyonları (render için)
   swordN = 0;
   readonly sx = new Float32Array(12);

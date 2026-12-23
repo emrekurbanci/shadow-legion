@@ -15,7 +15,8 @@ export type RunState = 'play' | 'slow' | 'levelup' | 'paused' | 'dead' | 'victor
 
 const SHOT_FR = [FR.dagger, FR.arrow, FR.fireball];
 const GEM_FR = [FR.gem, FR.gemBig, FR.gemHeal];
-const FX_FR = [FR.spark, FR.puff, FR.ring];
+const FX_FR = [FR.spark, FR.puff, FR.ring, FR.bolt, FR.soul, FR.blast];
+const AURA_FR = [FR.aura0, FR.aura1, FR.aura2];
 /** Kare adları önceden kurulur: döngüde string birleştirme yok. */
 const frames = (prefix: string): string[] => Array.from({ length: WALK_FRAMES }, (_, i) => `${prefix}_${i}`);
 const E_FR = ENEMY_DEFS.map((d) => frames(d.spr));
@@ -50,6 +51,8 @@ export class RunScene extends Phaser.Scene {
   private ground!: Phaser.GameObjects.TileSprite;
   private heroSpr!: Phaser.GameObjects.Image;
   private heroF = 0;
+  private auraSpr!: Phaser.GameObjects.Image;
+  private auraF = 0;
   private eSpr: Phaser.GameObjects.Image[] = [];
   private eType!: Int8Array;
   private eFlash!: Uint8Array;
@@ -115,6 +118,7 @@ export class RunScene extends Phaser.Scene {
     for (let i = 0; i < LIMITS.enemies; i++) this.eSpr.push(mk('imp_0', D.enemy, 2));
     for (let i = 0; i < LIMITS.shots; i++) this.shSpr.push(mk(FR.dagger, D.shot, 2));
     for (let i = 0; i < 12; i++) this.swSpr.push(mk(FR.sword, D.sword, 2));
+    this.auraSpr = mk(FR.aura0, D.ground + 0.5, 2);
     this.heroSpr = this.add.image(0, 0, ATLAS, HERO_FR[0]).setDepth(D.hero).setScale(2.5);
     for (let i = 0; i < LIMITS.texts; i++) {
       this.tSpr.push(
@@ -349,6 +353,19 @@ export class RunScene extends Phaser.Scene {
     hs.flipX = p.face < 0;
     hs.alpha = p.inv > 0 && Math.floor(t * 20) % 2 ? 0.5 : 1;
 
+    // Elektrik alanı (kareler sabit 48 sanat pikseli yarıçaplı)
+    const as = this.auraSpr;
+    if (w.st.auraLv > 0) {
+      const af = Math.floor(t * 12) % 3;
+      if (af !== this.auraF) {
+        this.auraF = af;
+        as.setFrame(AURA_FR[af]);
+      }
+      as.setVisible(true).setPosition(p.x, p.y);
+      as.setScale(w.st.auraR / 48);
+      as.alpha = 0.75 + 0.25 * Math.sin(t * 9);
+    } else if (as.visible) as.setVisible(false);
+
     // Kılıçlar
     for (let i = 0; i < 12; i++) {
       const s = this.swSpr[i];
@@ -380,12 +397,13 @@ export class RunScene extends Phaser.Scene {
         s.y = e.y - def.scale;
         s.flipX = e.face < 0;
         // 0 normal, 1 vuruş (beyaz), 2 hücum uyarısı (kırmızı)
-        const fl = e.windup > 0 ? 2 : e.hit > 0.06 ? 1 : 0;
+        const fl = e.windup > 0 && Math.floor(t * 12) % 2 === 0 ? 2 : e.hit > 0.06 ? 1 : 0;
         const look = fl === 0 ? 10 + e.type : fl;
         if (look !== this.eFlash[i]) {
           this.eFlash[i] = look;
-          if (fl === 1) s.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
-          else if (fl === 2) s.setTint(0xff3040).setTintMode(Phaser.TintModes.FILL);
+          // ADD: parlar ama çizim (yüz, kanat) görünür kalır
+          if (fl === 1) s.setTint(0x808080).setTintMode(Phaser.TintModes.ADD);
+          else if (fl === 2) s.setTint(0xb00010).setTintMode(Phaser.TintModes.ADD);
           else s.setTint(def.tint ?? 0xffffff).setTintMode(Phaser.TintModes.MULTIPLY);
         }
       } else if (s.visible) {
@@ -468,6 +486,8 @@ export class RunScene extends Phaser.Scene {
         if (this.fKind[i] !== f.kind) {
           this.fKind[i] = f.kind;
           s.setFrame(FX_FR[f.kind]); // Karışım modu hep NORMAL: her değişim ayrı çizim çağrısı olurdu
+          s.setOrigin(0.5, f.kind === 3 ? 1 : 0.5); // yıldırım: alt ucu hedefte
+          s.flipX = f.kind === 3 && i % 2 === 0;
         }
         s.setVisible(true);
         s.x = f.x;
@@ -477,6 +497,15 @@ export class RunScene extends Phaser.Scene {
         if (f.kind === 2) {
           s.setScale((f.R / 31) * (1 - k * k) + 0.05);
           s.alpha = k;
+        } else if (f.kind === 3) {
+          s.setScale(f.size);
+          s.alpha = k > 0.45 && k < 0.6 ? 0.35 : Math.min(1, k * 2.5); // çakıp titrer
+        } else if (f.kind === 4) {
+          s.setScale(f.size);
+          s.alpha = Math.min(1, k * 1.6);
+        } else if (f.kind === 5) {
+          s.setScale(f.size * (1 - 0.6 * k * k));
+          s.alpha = Math.min(1, k * 2);
         } else if (f.kind === 1) {
           s.setScale(f.size * (2.4 - k));
           s.alpha = k * 0.7;

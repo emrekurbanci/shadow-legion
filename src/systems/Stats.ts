@@ -14,6 +14,8 @@ export class Mods {
   regen = 0;
   magnetPct = 0;
   nova = 0;
+  aura = 0;
+  storm = 0;
   resChance = 0;
   explode = 0;
   archerChance = 0;
@@ -26,7 +28,7 @@ export class Mods {
   reset(): void {
     this.swordCount = this.swordSpdPct = this.swordRadius = this.swordDmgFlat = 0;
     this.daggerCount = this.daggerRatePct = this.dmgPct = this.moveSpdPct = 0;
-    this.maxHpFlat = this.regen = this.magnetPct = this.nova = 0;
+    this.maxHpFlat = this.regen = this.magnetPct = this.nova = this.aura = this.storm = 0;
     this.resChance = this.explode = this.archerChance = this.legionBonusPct = 0;
     this.armyLimit = this.shadowHpPct = this.shadowDmgPct = this.shadowSpdPct = 0;
   }
@@ -45,6 +47,9 @@ export class Stats {
   regen = 0;
   magnet: number = PLAYER.magnet;
   novaLv = 0;
+  auraLv = 0;
+  auraR = 0;
+  stormLv = 0;
   resChance: number = ARMY.resChanceNormal;
   explodeLv = 0;
   archerChance = 0;
@@ -69,6 +74,9 @@ export class Stats {
     this.regen = m.regen;
     this.magnet = PLAYER.magnet * (1 + m.magnetPct);
     this.novaLv = m.nova;
+    this.auraLv = m.aura;
+    this.auraR = m.aura > 0 ? PLAYER.auraBaseR + m.aura * PLAYER.auraPerLvR : 0;
+    this.stormLv = m.storm;
     this.resChance = Math.min(0.9, ARMY.resChanceNormal + m.resChance + this.metaResChance);
     this.explodeLv = m.explode;
     this.archerChance = Math.min(0.9, m.archerChance);

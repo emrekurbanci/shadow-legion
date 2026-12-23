@@ -1,7 +1,7 @@
 import { ARMY, ENEMY_DEFS, LIMITS, PALETTE, SHADOW_DEFS, type ShadowKind } from '../config';
 import type { Enemy, Shadow } from './entities';
 import { EV } from './Events';
-import { spawnRing, spawnSmoke, spawnSparks } from './FxSpawn';
+import { spawnRing, spawnSmoke, spawnSparks, spawnSprite } from './FxSpawn';
 import { aoeDamageEnemies, damageEnemy, MAX_ENEMY_R, nearestEnemy } from './Combat';
 import type { World } from './World';
 
@@ -121,13 +121,16 @@ export function killShadow(w: World, s: Shadow): void {
   const y = s.y;
   w.formTaken[s.fid] = 0;
   w.lost++;
-  spawnSmoke(w, x, y, PALETTE.shadow, 5, 0.4);
+  // Dirilişten ayrılsın diye mor duman değil: beyaz ruh göğe yükselir
+  spawnSprite(w, 4, x, y - 8, 0.9, 2, -55);
+  spawnSparks(w, x, y, 0xffffff, 6, 110);
   w.ev.push(EV.SHADOW_DEATH, x, y, s.kind);
   w.shadows.release(s);
   const lv = w.st.explodeLv;
   if (lv > 0) {
     const R = ARMY.explodeBaseR + ARMY.explodePerLvR * lv;
-    spawnRing(w, x, y, R, PALETTE.shadowLight, 0.35);
+    spawnSprite(w, 5, x, y, 0.35, R / 24);
+    spawnRing(w, x, y, R, 0xff9a3d, 0.4);
     w.ev.push(EV.EXPLODE, x, y, R);
     aoeDamageEnemies(
       w,

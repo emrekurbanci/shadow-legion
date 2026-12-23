@@ -20,6 +20,7 @@ export const EV = {
   BOSS_SPAWN: 18,
   BOSS_CHARGE: 19,
   VICTORY: 20,
+  LIGHTNING: 21,
 } as const;
 
 export class EventBuf {

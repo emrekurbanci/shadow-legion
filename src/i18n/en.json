@@ -53,7 +53,7 @@
   "card.rise.name": "Rising",
   "card.rise.desc": "Fallen enemies rise as shadows +{v}% more often",
   "card.boom.name": "Death burst",
-  "card.boom.desc": "Shadows explode when they die, stronger with level",
+  "card.boom.desc": "Dying shadows explode and burn nearby enemies",
   "card.archers.name": "Shadow archers",
   "card.archers.desc": "{v}% more new shadows are archers",
   "card.legionpower.name": "Legion power",
@@ -76,5 +76,9 @@
   "results.won": "Victory",
   "results.general": "The Night Lord is now your General. He fights beside you next run.",
   "results.left": "The Night Lord was {t} away",
-  "results.bossLeft": "The Night Lord beat you. So close!"
+  "results.bossLeft": "The Night Lord beat you. So close!",
+  "card.aura.name": "Electric field",
+  "card.aura.desc": "Constantly shocks enemies around you, grows with level",
+  "card.storm.name": "Lightning storm",
+  "card.storm.desc": "Lightning strikes random enemies, +1 bolt per level"
 }

@@ -26,6 +26,12 @@ export const FR = {
   spark: 'spark',
   ring: 'ring',
   px: 'px',
+  bolt: 'bolt',
+  soul: 'soul',
+  blast: 'blast',
+  aura0: 'aura_0',
+  aura1: 'aura_1',
+  aura2: 'aura_2',
 } as const;
 
 export const WALK_FRAMES = 4;

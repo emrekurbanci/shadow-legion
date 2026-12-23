@@ -372,6 +372,22 @@ export const ITEMS: Record<string, { pal: Record<string, number>; rows: string[]
     rows: ['..ggg..', '.gfffg.', 'gffwwfg', 'gfwwwfg', 'gffwwfg', '.gfffg.', '..ggg..'],
     outline: 0x2f5a12,
   },
+  soul: {
+    pal: { w: 0xffffff, l: 0xe2d4ff, v: 0xb79cf5, k: 0x3a2468 },
+    rows: [
+      '..www..',
+      '.wwwww.',
+      'wwkwkww',
+      'wwkwkww',
+      'wwwwwww',
+      'lwwkwwl',
+      'llwwwll',
+      '.lllvl.',
+      '.vl.vl.',
+      '..v..v.',
+    ],
+    outline: 0x5b3fa8,
+  },
   gem: {
     pal: { c: 0x2fa6cf, l: 0x7fe6f7, w: 0xffffff, d: 0x1b6d94 },
     rows: ['..l..', '.lwc.', 'lwccd', 'lcccd', '.ccd.', '..d..'],

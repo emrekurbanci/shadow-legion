@@ -53,7 +53,7 @@
   "card.rise.name": "Diriliş",
   "card.rise.desc": "Düşmanın gölgeye dönüşme şansı +%{v}",
   "card.boom.name": "Ölüm patlaması",
-  "card.boom.desc": "Gölgeler ölünce patlar, seviyeyle güçlenir",
+  "card.boom.desc": "Ölen gölgeler patlar, etrafındaki düşmanları yakar",
   "card.archers.name": "Okçu gölge",
   "card.archers.desc": "Yeni gölgelerin %{v} daha fazlası okçu olur",
   "card.legionpower.name": "Lejyon gücü",
@@ -76,5 +76,9 @@
   "results.won": "Zafer",
   "results.general": "Gece Lordu artık senin Generalin. Bir sonraki koşuda yanında savaşacak.",
   "results.left": "Gece Lordu'na {t} kalmıştı",
-  "results.bossLeft": "Gece Lordu'na yenildin. Çok az kalmıştı!"
+  "results.bossLeft": "Gece Lordu'na yenildin. Çok az kalmıştı!",
+  "card.aura.name": "Elektrik alanı",
+  "card.aura.desc": "Çevrendeki düşmanları sürekli çarpar, seviyeyle büyür",
+  "card.storm.name": "Yıldırım fırtınası",
+  "card.storm.desc": "Rastgele düşmanlara yıldırım düşer, her seviyede +1"
 }

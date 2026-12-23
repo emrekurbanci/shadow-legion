@@ -68,7 +68,7 @@ function framesOf(def: SpriteDef): Grid[] {
 
 /** Tüm oyun dünyası sprite'ları TEK dokuda: 300+ karakter tek çizim çağrısında birleşir. */
 export function generateAtlas(scene: Phaser.Scene): void {
-  const W = 512;
+  const W = 1024;
   const H = 512;
   const tex = scene.textures.createCanvas(ATLAS, W, H);
   if (!tex) return;
@@ -120,6 +120,97 @@ export function generateAtlas(scene: Phaser.Scene): void {
   };
   disc(FR.puff, 7, 0);
   disc(FR.ring, 32, 29.5);
+
+  let seed = 11;
+  const rnd = (): number => {
+    seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
+    return seed / 0x7fffffff;
+  };
+  /** Kırık çizgi boyunca kalınlık t olan pikseller. */
+  const zig = (pts: [number, number][], t: number, c: string): void => {
+    ctx.fillStyle = c;
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, ay] = pts[i - 1];
+      const [bx, by] = pts[i];
+      const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay)));
+      for (let k = 0; k <= n; k++) {
+        const px = Math.round(ax + ((bx - ax) * k) / n);
+        const py = Math.round(ay + ((by - ay) * k) / n);
+        ctx.fillRect(px - (t >> 1), py - (t >> 1), t, t);
+      }
+    }
+  };
+
+  // Yıldırım: 40x170; alt ucu hedefe değer
+  {
+    const [bx, by] = alloc(FR.bolt, 40, 170);
+    const main: [number, number][] = [];
+    for (let k = 0; k <= 12; k++) {
+      main.push([bx + 20 + (k === 12 ? 0 : (rnd() - 0.5) * 18), by + 3 + (k * 163) / 12]);
+    }
+    const fork = (i: number, dir: number): [number, number][] => [
+      main[i],
+      [main[i][0] + dir * 5, main[i][1] + 9],
+      [main[i][0] + dir * 4, main[i][1] + 16],
+      [main[i][0] + dir * 9, main[i][1] + 25],
+    ];
+    const lines = [main, fork(4, 1), fork(7, -1)];
+    for (const l of lines) zig(l, 5, 'rgba(63,150,235,1)');
+    for (const l of lines) zig(l, 3, '#9beaff');
+    zig(main, 1, '#ffffff');
+  }
+
+  // Patlama: 48x48, turuncu-beyaz sivri yıldız
+  {
+    const [bx, by] = alloc(FR.blast, 52, 52);
+    const star = (r: number, c: string, phase: number): void => {
+      ctx.fillStyle = c;
+      for (let j = 0; j < 52; j++)
+        for (let i = 0; i < 52; i++) {
+          const dx = i + 0.5 - 26;
+          const dy = j + 0.5 - 26;
+          const a = Math.atan2(dy, dx);
+          if (Math.hypot(dx, dy) < r * (0.76 + 0.24 * Math.cos(a * 9 + phase)))
+            ctx.fillRect(bx + i, by + j, 1, 1);
+        }
+    };
+    star(25, '#7a3bd1', 0);
+    star(21, '#ff7a2e', 0.6);
+    star(15, '#ffd966', 0);
+    star(9, '#ffffff', 0.6);
+  }
+
+  // Elektrik alanı: yarıçapı 48 sanat pikseli olan 3 kare
+  for (const name of [FR.aura0, FR.aura1, FR.aura2]) {
+    const S = 108;
+    const [bx, by] = alloc(name, S, S);
+    const c = S / 2;
+    for (let j = 0; j < S; j++)
+      for (let i = 0; i < S; i++) {
+        const d = Math.hypot(i + 0.5 - c, j + 0.5 - c);
+        if (d < 48) {
+          ctx.fillStyle = `rgba(80,190,255,${d > 40 ? 0.2 : 0.09})`;
+          ctx.fillRect(bx + i, by + j, 1, 1);
+        }
+      }
+    const rim: [number, number][] = [];
+    for (let k = 0; k <= 34; k++) {
+      const a = (k / 34) * Math.PI * 2;
+      const r = k === 34 ? 0 : 45 + rnd() * 6;
+      rim.push(k === 34 ? rim[0] : [bx + c + Math.cos(a) * r, by + c + Math.sin(a) * r]);
+    }
+    zig(rim, 2, 'rgba(70,165,240,0.9)');
+    zig(rim, 1, '#c9f6ff');
+    for (let m = 0; m < 5; m++) {
+      let a = rnd() * Math.PI * 2;
+      const arc: [number, number][] = [];
+      for (let r = 20; r <= 46; r += 6) {
+        arc.push([bx + c + Math.cos(a) * r, by + c + Math.sin(a) * r]);
+        a += (rnd() - 0.5) * 0.6;
+      }
+      zig(arc, 1, '#9beaff');
+    }
+  }
 
   tex.refresh();
   tex.setFilter(Phaser.Textures.FilterMode.NEAREST);

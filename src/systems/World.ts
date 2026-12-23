@@ -136,6 +136,8 @@ export class World {
     p.swordAng = 0;
     p.daggerT = 0;
     p.novaT = 0;
+    p.auraT = 0;
+    p.stormT = 1;
     p.swordN = 0;
     this.heroDmgMul = 1;
   }

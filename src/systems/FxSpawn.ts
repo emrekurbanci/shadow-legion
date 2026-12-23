@@ -44,6 +44,28 @@ export function spawnSmoke(w: World, x: number, y: number, color: number, n: num
   }
 }
 
+/** Tek kareli efekt: 3 yıldırım (x,y = düştüğü yer), 4 uçan ruh, 5 patlama (size = ölçek). */
+export function spawnSprite(
+  w: World,
+  kind: 3 | 4 | 5,
+  x: number,
+  y: number,
+  life: number,
+  size: number,
+  vy = 0,
+): void {
+  const f = w.fx.acquire();
+  if (!f) return;
+  f.kind = kind;
+  f.x = x;
+  f.y = y;
+  f.vx = 0;
+  f.vy = vy;
+  f.max = f.t = life;
+  f.color = 0xffffff;
+  f.size = size;
+}
+
 /** Genişleyen halka (nova, patlama). */
 export function spawnRing(w: World, x: number, y: number, R: number, color: number, life = 0.4): void {
   const f = w.fx.acquire();
@@ -85,8 +107,10 @@ export function updateFx(w: World, dt: number): void {
       f.x += f.vx * dt;
       f.y += f.vy * dt;
       const damp = f.kind === 0 ? dampSpark : dampSmoke;
-      f.vx *= damp;
-      f.vy *= damp;
+      if (f.kind < 2) {
+        f.vx *= damp;
+        f.vy *= damp;
+      }
     }
   }
   const tx = w.texts;
