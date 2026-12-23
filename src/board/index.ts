@@ -1,6 +1,6 @@
 import { LIVE_HOST } from '../telemetry';
 import { COUNTER_API } from '../telemetry/keys';
-import { persist, save } from '../meta/save';
+import { persist, save, webStore } from '../meta/save';
 import {
   BOARD_FILE,
   BOARD_NS,
@@ -15,19 +15,22 @@ import {
   packNick,
   packScore,
   plausible,
+  readEntry,
   scoreKey,
   seqKey,
-  unpackNick,
-  unpackScore,
+  toRow,
   weekOf,
   type BoardData,
   type Entry,
+  type Row,
 } from './codec';
 
 /** GitHub'daki saatlik görevin yazdığı tablo (herkese açık) */
 const FILE_URL = `https://raw.githubusercontent.com/emrekurbanci/shadow-legion/stats/${BOARD_FILE}`;
-/** Dosyaya henüz girmemiş en yeni kaç sonuç doğrudan okunur (servisin istek sınırını aşmasın) */
-const TAIL = 6;
+/** Servisten okunan sonuçlar cihazda da durur: kayıtlar değişmez, bir daha sorulmaz. */
+const SEEN_KEY = 'sl_board';
+/** Bu kadar yenisi gelmişse yarım kalmış kayıt artık tamamlanmaz */
+const SETTLED = 3;
 
 const search = typeof location === 'undefined' ? '' : location.search;
 const host = typeof location === 'undefined' ? '' : location.hostname;
@@ -63,23 +66,46 @@ export interface BoardView {
   week: Entry[];
   all: Entry[];
   prev: Entry[];
+  /** Okunmamış eski sonuç kaldı: biraz sonra yeniden yüklenince tablo tamamlanır */
+  more: boolean;
 }
 
-const view = (d: BoardData, fresh: Entry[], week: number): BoardView => {
+const view = (d: BoardData, fresh: Entry[], week: number, more: boolean): BoardView => {
   // Dosya geçen haftadan kaldıysa (yeni haftada henüz güncellenmedi) onun birincileri "geçen hafta"dır
   const stale = d.week < week;
   return {
     week: mergeBest(stale ? [] : d.top.map(fromRow), fresh, 300),
     all: mergeBest(d.all.map(fromRow), fresh, 100),
     prev: (stale ? (d.week === week - 1 ? d.top.slice(0, 10) : []) : d.prev).map(fromRow),
+    more,
   };
 };
 
-/** Tabloyu getirir: GitHub'daki dosya + son bir saatte eklenen en yeni sonuçlar. Ulaşılamazsa null. */
-export async function loadBoard(now = Date.now()): Promise<BoardView | null> {
+/** Haftanın kayıt numarası → sonuç; 0: geçersiz ya da yarım kalmış */
+type Seen = Map<number, Row | 0>;
+
+/** Cihazda duran sonuçlar; dosyaya girmiş olanlar (`last` ve öncesi) atılır. */
+function readSeen(week: number, last: number): Seen {
+  try {
+    const old = JSON.parse(webStore.get(SEEN_KEY) ?? 'null') as { week: number; rows: [number, Row | 0][] };
+    if (old?.week === week)
+      return new Map(old.rows.filter(([n, r]) => n > last && (r === 0 || r.length === 4)));
+  } catch {
+    /* bozuk kayıt: baştan okunur */
+  }
+  return new Map();
+}
+
+/**
+ * Tabloyu getirir: GitHub görevinin yazdığı dosya + dosyaya henüz girmemiş sonuçlar. Ulaşılamazsa null.
+ * Görev saatlerce gecikebilir; bu yüzden her çağrı en yeni `max` yeni sonucu okuyup cihazda biriktirir
+ * (sonuç başına 2 istek, servisin sınırı 10 saniyede 30).
+ */
+export async function loadBoard(max = 8, now = Date.now()): Promise<BoardView | null> {
   const week = weekOf(now);
   const d: BoardData = { week, last: 0, top: [], prev: [], all: [] };
   let ok = false;
+  let more = false;
   try {
     // Deneme tablosu yalnızca yeni sonuçlardan oluşur
     if (!boardTest) Object.assign(d, (await get(FILE_URL)) as BoardData | null);
@@ -87,24 +113,38 @@ export async function loadBoard(now = Date.now()): Promise<BoardView | null> {
   } catch {
     /* dosyaya ulaşılamadı: yeni sonuçlar yine de denenir */
   }
-  const fresh: Entry[] = [];
+  const from = d.week === week ? d.last : 0;
+  const seen = readSeen(week, from);
   try {
     const seq = (await counter(`get/${ns}/${seqKey(week)}`)) ?? 0;
-    const from = d.week === week ? d.last : 0;
-    for (let n = seq; n > Math.max(from, seq - TAIL); n--) {
-      const [score, nick] = await Promise.all([
-        counter(`get/${ns}/${scoreKey(week, n)}`),
-        counter(`get/${ns}/${nickKey(week, n)}`),
-      ]);
-      if (score === null || nick === null) continue;
-      const e: Entry = { nick: cleanNick(unpackNick(nick)), ...unpackScore(score) };
-      if (plausible(e) && okNick(e.nick)) fresh.push(e);
-    }
+    const todo: number[] = [];
+    for (let n = seq; n > from && todo.length <= max; n--) if (!seen.has(n)) todo.push(n);
+    more = todo.length > max;
+    const read = todo.slice(0, max).map(async (n) => {
+      try {
+        const e = await readEntry((key) => counter(`get/${ns}/${key}`), week, n);
+        if (e) seen.set(n, toRow(e));
+        else if (n <= seq - SETTLED) seen.set(n, 0);
+      } catch {
+        more = true; // istek sınırı ya da kopan bağlantı: sonraki yüklemede yeniden
+      }
+    });
+    await Promise.all(read);
+    webStore.set(SEEN_KEY, JSON.stringify({ week, rows: [...seen] }));
     ok = true;
   } catch {
-    /* sayaç servisine ulaşılamadı: dosyadaki hâli gösterilir */
+    /* sayaç servisine ulaşılamadı: dosyadaki ve cihazdaki sonuçlar gösterilir */
   }
-  return ok ? view(d, fresh, week) : null;
+  const fresh = [...seen.values()].filter((r) => r !== 0).map(fromRow);
+  const ban = new Set(d.ban);
+  return ok || fresh.length > 0
+    ? view(
+        d,
+        fresh.filter((e) => !ban.has(e.tag)),
+        week,
+        more,
+      )
+    : null;
 }
 
 /** Oyuncunun bu haftaki sonucu (kuleye hiç çıkmadıysa null). Göndermemiş olsa da kendi listesinde görünür. */

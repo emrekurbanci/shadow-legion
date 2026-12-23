@@ -9,41 +9,24 @@ import { pathToFileURL } from 'node:url';
 import {
   BOARD_FILE,
   BOARD_NS,
-  cleanNick,
   fromRow,
   mergeBest,
-  nickKey,
-  okNick,
-  plausible,
-  scoreKey,
+  readEntry,
   seqKey,
   toRow,
-  unpackNick,
-  unpackScore,
   weekOf,
   type BoardData,
   type Entry,
+  type Read,
 } from '../src/board/codec.ts';
 import { readCounter, warn } from './counter.ts';
 
-export type Read = (key: string) => Promise<number | null>;
 /** Bir çalıştırmada en fazla işlenecek yeni sonuç (kalanı sonraki saate) */
 const BATCH = 150;
 const TOP_MAX = 300;
 const ALL_MAX = 100;
 
 export const emptyBoard = (week: number): BoardData => ({ week, last: 0, top: [], prev: [], all: [] });
-
-/** Uygunsuz adı yerine numaradan türetilmiş nötr bir ad koyar. */
-export const safeNick = (e: Entry): string => (okNick(e.nick) ? e.nick : `AVCI ${e.tag % 10_000}`);
-
-async function readEntry(read: Read, week: number, n: number): Promise<Entry | null> {
-  const score = await read(scoreKey(week, n));
-  const nick = score === null ? null : await read(nickKey(week, n));
-  if (score === null || nick === null) return null;
-  const e: Entry = { nick: cleanNick(unpackNick(nick)), ...unpackScore(score) };
-  return plausible(e) ? { ...e, nick: safeNick(e) } : null;
-}
 
 /** Haftanın yeni sonuçlarını ekler; değişiklik yoksa aynı nesneyi döndürür. */
 async function collect(b: BoardData, read: Read, bans: Set<number>): Promise<BoardData> {
@@ -89,7 +72,10 @@ async function main(dir: string): Promise<void> {
   const banFile = join(dir, 'engel.json');
   const old = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as BoardData) : null;
   const bans = existsSync(banFile) ? (JSON.parse(readFileSync(banFile, 'utf8')) as number[]) : [];
-  const next = await update(old, Date.now(), (k) => readCounter(BOARD_NS, k), bans);
+  const next: BoardData = {
+    ...(await update(old, Date.now(), (k) => readCounter(BOARD_NS, k), bans)),
+    ban: bans.length > 0 ? bans : undefined,
+  };
   const txt = `${JSON.stringify(next)}\n`;
   if (old && txt === readFileSync(file, 'utf8')) {
     console.log('Sıralamada yeni sonuç yok.');

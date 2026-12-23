@@ -24,16 +24,22 @@ const MEDAL = ['#ffd966', '#d3dcec', '#d08a4e'];
 export class BoardScene extends Phaser.Scene {
   private tab: Tab = 'week';
   private view: BoardView | null = null;
-  private state: 'loading' | 'ok' | 'fail' = 'loading';
+  private failed = false;
   private rows: Phaser.GameObjects.GameObject[] = [];
   private visit = 0;
+  /** Eksik kalan eski sonuçlar için kaç kez daha yüklenir */
+  private extra = 0;
+  private timer?: Phaser.Time.TimerEvent;
 
   constructor() {
     super('Board');
   }
 
   init(data: { fresh?: boolean }): void {
-    if (data.fresh) this.view = null;
+    if (!data.fresh) return;
+    this.view = null;
+    this.failed = false;
+    this.extra = 6;
   }
 
   create(): void {
@@ -89,21 +95,33 @@ export class BoardScene extends Phaser.Scene {
     });
 
     this.draw();
-    if (!this.view) this.refresh();
+    if (this.view) this.fillGaps();
+    else this.refresh();
   }
 
   private refresh(): void {
     const visit = ++this.visit;
-    this.state = 'loading';
     // Önce kendi rekorunu gönder, sonra tabloyu getir
     void submitBest()
       .then(() => loadBoard())
       .then((v) => {
         if (visit !== this.visit) return;
-        this.view = v;
-        this.state = v ? 'ok' : 'fail';
-        if (this.scene.isActive()) this.draw();
+        this.view = v ?? this.view;
+        this.failed = !this.view;
+        if (!this.scene.isActive()) return;
+        this.draw();
+        this.fillGaps();
       });
+  }
+
+  /** Bir seferde okunamayan eski sonuçlar, servisin istek sınırına takılmadan arka planda tamamlanır. */
+  private fillGaps(): void {
+    this.timer?.remove();
+    if (!this.view?.more || this.extra <= 0) return;
+    this.timer = this.time.delayedCall(11_000, () => {
+      this.extra--;
+      this.refresh();
+    });
   }
 
   private editNick(): void {
@@ -131,15 +149,16 @@ export class BoardScene extends Phaser.Scene {
       if (champ) this.note(t('board.prev', { name: champ.nick, n: champ.floor }), 190, CSS.gold, 15);
       else this.note(t('board.resets'), 190, CSS.inkDim, 15);
     }
-    if (this.state === 'loading') {
+    if (!this.view && !this.failed) {
       this.note(t('board.loading'), 460);
       return;
     }
     const me = myEntry(this.tab);
     const { list, at } = withMe(this.view?.[this.tab] ?? [], me);
-    if (this.state === 'fail') this.note(t('board.offline'), me ? 640 : 460);
+    if (this.view?.more && this.extra > 0) this.note(t('board.loading'), 742, CSS.inkDim, 15);
+    if (this.failed) this.note(t('board.offline'), me ? 640 : 460);
     if (list.length === 0) {
-      if (this.state === 'ok') this.note(t('board.empty'), 460, CSS.shadowLight, 22);
+      if (this.view) this.note(t('board.empty'), 460, CSS.shadowLight, 22);
       return;
     }
     // İlk 10; oyuncu daha aşağıdaysa son satırda kendi sırası

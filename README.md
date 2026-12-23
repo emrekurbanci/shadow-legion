@@ -55,7 +55,7 @@ Web sürümü (`emrekurbanci.github.io`) kimlik içermeyen sayaçlar artırır, 
 ## Sonsuz Kule ve sıralama
 
 - Kurallar `src/meta/tower.ts`: 10 katta bir diyar değişir ve lordu gelir; yenilen lord lejyona katılır. Hedef 100. kat, sonrası da sürer.
-- Sıralama `src/board/`: oyuncu takma ad yazarsa haftalık rekoru iki sayaçla saklanır (ad + kat/süre/oyuncu numarası). Saatlik görev (`scripts/board.ts`) bunları denetleyip `stats` dalındaki `liderlik.json`'a yazar; oyun bu dosyayı ve ondan sonra gelen en yeni sonuçları okur, yani tablo canlıdır.
+- Sıralama `src/board/`: oyuncu takma ad yazarsa haftalık rekoru iki sayaçla saklanır (ad + kat/süre/oyuncu numarası). Saatlik görev (`scripts/board.ts`) bunları denetleyip `stats` dalındaki `liderlik.json`'a yazar; oyun bu dosyayı ve dosyaya henüz girmemiş sonuçları okur, yani tablo canlıdır. Okunan sonuçlar cihazda birikir; GitHub'ın zamanlayıcısı saatlerce gecikse de (yeni depolarda oluyor) tablo eksik kalmaz.
 - Eşit katta o kata önce çıkan üsttedir. Tablo pazartesi 00:00 UTC'de sıfırlanır, genel sıralama durur.
 - Bir oyuncuyu çıkarmak için `stats` dalına `engel.json` ekle: `[oyuncu numarası]` (numara `liderlik.json`'da adın yanında).
 - `?siralama=1`: oyunu doğrudan sıralama ekranında açar.

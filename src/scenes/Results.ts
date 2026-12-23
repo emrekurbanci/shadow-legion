@@ -208,8 +208,9 @@ export class ResultsScene extends Phaser.Scene {
     const say = (s: string): void => void objs.push(this.line(420, s, CSS.inkDim, 17));
     const load = (): void => {
       say(t('board.loading'));
+      // Koşu sonu sayaçları da aynı anda gidiyor: burada az sonuç okunur
       void submitBest()
-        .then(() => loadBoard())
+        .then(() => loadBoard(5))
         .then((v) => {
           if (!here()) return;
           for (const o of objs.splice(0)) o.destroy();

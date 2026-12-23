@@ -147,7 +147,7 @@ export interface Store {
 
 /** `?sayac=test` denemeleri oyuncunun gerçek kaydına dokunmaz */
 const PRE = typeof location !== 'undefined' && /[?&]sayac=test\b/.test(location.search) ? 'test_' : '';
-const webStore: Store = {
+export const webStore: Store = {
   get(k) {
     try {
       return localStorage.getItem(PRE + k);

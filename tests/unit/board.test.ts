@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { emptyBoard, update, type Read } from '../../scripts/board';
-import { challengeUrl, readRival, setNick, withMe } from '../../src/board';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { emptyBoard, update } from '../../scripts/board';
+import { challengeUrl, loadBoard, readRival, setNick, withMe } from '../../src/board';
 import {
+  BOARD_NS,
   cleanNick,
   compare,
   mergeBest,
@@ -16,7 +17,9 @@ import {
   unpackNick,
   unpackScore,
   weekOf,
+  type BoardData,
   type Entry,
+  type Read,
 } from '../../src/board/codec';
 import { save } from '../../src/meta/save';
 
@@ -166,6 +169,109 @@ describe('GitHub görevi', () => {
 });
 
 describe('oyun tarafı', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** Tarayıcının taklidi: cihaz kaydı, GitHub'daki dosya ve sayaç servisi */
+  function browser(s: ReturnType<typeof service>) {
+    const env = {
+      file: null as BoardData | null,
+      limit: Infinity,
+      down: false,
+      disk: new Map<string, string>(),
+    };
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => env.disk.get(k) ?? null,
+      setItem: (k: string, v: string) => void env.disk.set(k, v),
+    });
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (env.down) throw new Error('bağlantı yok');
+      const json = (v: unknown, status = 200) => ({ ok: status < 400, status, json: async () => v });
+      if (url.includes('raw.githubusercontent.com')) return env.file ? json(env.file) : json({}, 404);
+      if (--env.limit < 0) return json({}, 429);
+      const key = url.split(`/get/${BOARD_NS}/`)[1];
+      const v = await s.read(key);
+      return v === null ? json({}, 404) : json({ value: v });
+    });
+    return env;
+  }
+
+  it('GitHub görevi hiç çalışmasa da tablo her açılışta tamamlanır; okunan kayıt bir daha sorulmaz', async () => {
+    const s = service();
+    for (let i = 1; i <= 20; i++) s.add(W, E(`P${i}`, i, 60 - i));
+    browser(s);
+    const a = await loadBoard(8, NOW);
+    expect(a?.week.map((e) => e.tag)).toEqual([13, 14, 15, 16, 17, 18, 19, 20]);
+    expect(a?.more).toBe(true);
+    await loadBoard(8, NOW);
+    s.reads.length = 0;
+    const c = await loadBoard(8, NOW);
+    expect(s.reads).toHaveLength(1 + 4 * 2); // sıra + kalan 4 sonuç
+    expect(c?.week).toHaveLength(20);
+    expect(c?.week[0].nick).toBe('P1');
+    expect(c?.more).toBe(false);
+    s.reads.length = 0;
+    await loadBoard(8, NOW);
+    expect(s.reads).toEqual([seqKey(W)]);
+  });
+
+  it('istek sınırına takılan kayıtlar eksik sayılır, sonra tamamlanır', async () => {
+    const s = service();
+    for (let i = 1; i <= 6; i++) s.add(W, E(`P${i}`, i, 10 + i));
+    const env = browser(s);
+    env.limit = 9;
+    const a = await loadBoard(8, NOW);
+    expect(a?.more).toBe(true);
+    expect(a?.week.length).toBeLessThan(6);
+    env.limit = Infinity;
+    const b = await loadBoard(8, NOW);
+    expect(b?.week).toHaveLength(6);
+    expect(b?.more).toBe(false);
+  });
+
+  it('dosyaya giren kayıt cihazdan silinir; yasaklı oyuncu yeni sonucuyla da görünmez', async () => {
+    const s = service();
+    s.add(W, E('KOTU', 66, 90));
+    s.add(W, E('IYI', 7, 20));
+    const env = browser(s);
+    await loadBoard(8, NOW);
+    env.file = { ...(await update(null, NOW, s.read, [66])), ban: [66] };
+    s.add(W, E('KOTU', 66, 95));
+    const b = await loadBoard(8, NOW);
+    expect(b?.week.map((e) => e.nick)).toEqual(['IYI']);
+    expect(JSON.parse(env.disk.get('sl_board') as string).rows.map((r: unknown[]) => r[0])).toEqual([3]);
+  });
+
+  it('yarım kalan yeni kayıt beklenir, eskisi bırakılır; bağlantı kopunca cihazdaki sonuçlar durur', async () => {
+    const s = service();
+    s.add(W, null);
+    for (let i = 2; i <= 5; i++) s.add(W, E(`P${i}`, i, 10 + i));
+    s.add(W, null);
+    const env = browser(s);
+    expect((await loadBoard(8, NOW))?.week).toHaveLength(4);
+    s.d.set(nickKey(W, 6), packNick('GEC'));
+    s.d.set(scoreKey(W, 6), packScore(E('GEC', 6, 50)));
+    s.reads.length = 0;
+    expect((await loadBoard(8, NOW))?.week[0].nick).toBe('GEC');
+    expect(s.reads).toEqual([seqKey(W), scoreKey(W, 6), nickKey(W, 6)]); // 1 numara bir daha sorulmaz
+    env.down = true;
+    expect((await loadBoard(8, NOW))?.week).toHaveLength(5);
+    env.disk.set('sl_board', '{"week":');
+    expect(await loadBoard(8, NOW)).toBeNull();
+    // Yeni haftada eski haftanın kayıtları karışmaz
+    env.down = false;
+    expect((await loadBoard(8, NOW + WEEK_MS))?.week).toEqual([]);
+  });
+
+  it('sahte sıra sayısı oyunu kilitlemez', async () => {
+    const s = service();
+    s.add(W, E('A1', 1, 10));
+    s.d.set(seqKey(W), 9e15);
+    browser(s);
+    const v = await loadBoard(8, NOW);
+    expect(v?.week).toEqual([]);
+    expect(s.reads.length).toBeLessThan(10);
+  });
+
   it('kendi satırım listeye bir kez, güncel hâliyle girer', () => {
     const me = E('BEN', 9, 25);
     const { list, at } = withMe([E('A1', 1, 40), E('BEN', 9, 12), E('C1', 3, 11)], me);

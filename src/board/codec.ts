@@ -26,7 +26,11 @@ export interface BoardData {
   prev: Row[];
   /** Tüm zamanların ilk 100'ü */
   all: Row[];
+  /** Tablodan çıkarılan oyuncu numaraları (engel.json) */
+  ban?: number[];
 }
+/** Sayaç okur; hiç oluşturulmadıysa null. */
+export type Read = (key: string) => Promise<number | null>;
 
 /** Pazartesi 00:00 UTC'de değişen hafta numarası. */
 export const weekOf = (ms: number): number => Math.floor((ms / 86_400_000 + 3) / 7);
@@ -110,6 +114,18 @@ export const plausible = (e: Entry): boolean =>
   e.sec >= (e.floor - 1) * 2.5 &&
   e.tag > 0 &&
   e.nick.length >= NICK_MIN;
+
+/** Uygunsuz adın yerine numaradan türetilmiş nötr bir ad koyar. */
+export const safeNick = (e: Entry): string => (okNick(e.nick) ? e.nick : `AVCI ${e.tag % 10_000}`);
+
+/** Kaydı iki sayacından kurar. null: yarım kalmış, hâlâ yazılıyor ya da oynanarak olamayacak bir sonuç. */
+export async function readEntry(read: Read, week: number, n: number): Promise<Entry | null> {
+  const score = await read(scoreKey(week, n));
+  const nick = score === null ? null : await read(nickKey(week, n));
+  if (score === null || nick === null) return null;
+  const e: Entry = { nick: cleanNick(unpackNick(nick)), ...unpackScore(score) };
+  return plausible(e) ? { ...e, nick: safeNick(e) } : null;
+}
 
 export const compare = (a: Entry, b: Entry): number => b.floor - a.floor || a.sec - b.sec;
 export const fromRow = ([nick, tag, floor, sec]: Row): Entry => ({ nick, tag, floor, sec });
