@@ -12,6 +12,7 @@ export function askNick(scene: Phaser.Scene, current: string): Promise<string | 
     scene.input.enabled = false;
     scene.input.keyboard?.disableGlobalCapture();
 
+    const openedAt = performance.now();
     const wrap = document.createElement('div');
     wrap.style.cssText =
       'position:fixed;inset:0;z-index:10;background:rgba(7,5,11,.82);display:flex;justify-content:center;align-items:flex-start;padding:14vh 16px 0;';
@@ -68,6 +69,8 @@ export function askNick(scene: Phaser.Scene, current: string): Promise<string | 
     });
     card.addEventListener('submit', (ev) => {
       ev.preventDefault();
+      // Pencereyi açan Enter basışı formu da göndermesin
+      if (performance.now() - openedAt < 300) return;
       const n = cleanNick(input.value);
       if (okNick(n)) {
         close(n);

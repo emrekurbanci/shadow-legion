@@ -16,7 +16,7 @@ export const LIVE_HOST = 'emrekurbanci.github.io';
 const STORE_KEY = 'sl_sayac';
 const GAP_MS = 400;
 /** Bir cihazın bir günde gönderebileceği en fazla +1 */
-export const DAILY_CAP = 200;
+export const DAILY_CAP = 300;
 const TICK_SEC = 5;
 /** Bu kadar süre dokunulmazsa ekran açık olsa da oynanmıyor sayılır */
 const IDLE_MS = 60_000;
