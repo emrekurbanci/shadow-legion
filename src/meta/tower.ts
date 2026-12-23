@@ -5,8 +5,6 @@
 export const TOWER = {
   /** Bir diyar kaç kat sürer; son katında o diyarın lordu bekler */
   section: 10,
-  /** Kulenin büyük hedefi; sonrası da devam eder */
-  goal: 100,
   /** Kat geçince ve lord yenince dolan can (azami canın oranı) */
   healFloor: 0.03,
   healBoss: 0.35,

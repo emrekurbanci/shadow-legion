@@ -13,7 +13,7 @@ import {
 } from '../config';
 import { ATLAS, FONT_KEY, FR, groundKey, WALK_FRAMES } from '../art';
 import { play, playEvents, setMood } from '../audio';
-import { submitBest } from '../board';
+import { boardTest, submitBest } from '../board';
 import { CHAPTERS } from '../meta/data';
 import { applyRun, applyTower, metaBonus, takeGeneral } from '../meta/progress';
 import { TOWER } from '../meta/tower';
@@ -113,7 +113,7 @@ export class RunScene extends Phaser.Scene {
   }
 
   init(data: { tower?: boolean }): void {
-    this.tower = data.tower === true || params.tower;
+    this.tower = data.tower === true;
   }
 
   create(): void {
@@ -278,6 +278,8 @@ export class RunScene extends Phaser.Scene {
         time: w.t,
         kills: w.kills,
         raised: w.raised,
+        // Botun ya da hata ayıklama ekranının sonucu sıralamaya girmez (deneme tablosu hariç)
+        ranked: boardTest || !(params.bot || params.debug),
       });
       persist();
       void submitBest();

@@ -32,11 +32,15 @@ export interface ResultsData {
 }
 
 export class ResultsScene extends Phaser.Scene {
+  /** Ekrana kaçıncı giriş: geç gelen ağ cevabı sonraki ekrana çizilmesin */
+  private visit = 0;
+
   constructor() {
     super('Results');
   }
 
   create(data: ResultsData): void {
+    this.visit++;
     setMood('menu');
     backdrop(this, groundKey(data.theme), 0.55);
     if (data.tower) this.towerTop(data);
@@ -196,6 +200,8 @@ export class ResultsScene extends Phaser.Scene {
 
   /** Haftalık sıradaki yeri: bir üstteki, kendisi, bir alttaki. */
   private standing(): void {
+    const visit = this.visit;
+    const here = (): boolean => this.scene.isActive() && this.visit === visit;
     const cx = VIEW.w / 2;
     const y0 = 372;
     const objs: Phaser.GameObjects.GameObject[] = [];
@@ -205,7 +211,7 @@ export class ResultsScene extends Phaser.Scene {
       void submitBest()
         .then(() => loadBoard())
         .then((v) => {
-          if (!this.scene.isActive()) return;
+          if (!here()) return;
           for (const o of objs.splice(0)) o.destroy();
           const { list, at } = withMe(v?.week ?? [], myEntry('week'));
           if (!v || at < 0) {
@@ -249,7 +255,7 @@ export class ResultsScene extends Phaser.Scene {
         t('board.join'),
         () => {
           void askNick(this, '').then((n) => {
-            if (n === null || !this.scene.isActive() || !setNick(n)) return;
+            if (n === null || !here() || !setNick(n)) return;
             tele.boardJoin();
             for (const o of objs.splice(0)) o.destroy();
             load();

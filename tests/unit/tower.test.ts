@@ -83,6 +83,21 @@ describe('Sonsuz Kule', () => {
     expect(w.enemies.count).toBeGreaterThan(0);
   });
 
+  it('saha tıka basa doluyken de lord gelir (yer açılınca)', () => {
+    const w = tower(9);
+    while (w.floor < 10) passFloor(w);
+    while (spawnEnemy(w, 0, 400, 400));
+    expect(w.enemies.full).toBe(true);
+    w.bossDone = false;
+    w.boss = null;
+    run(w, SIM.step);
+    expect(w.boss).toBeNull();
+    expect(w.bossDone).toBe(false);
+    w.enemies.release(w.enemies.items[0]);
+    run(w, SIM.step * 2);
+    expect(boss(w).final).toBe(true);
+  });
+
   it('altı diyarın lordu sırayla gelir, 61. katta baştan başlar', () => {
     const w = tower(3);
     const lords: string[] = [];
@@ -223,7 +238,7 @@ describe('mühürler ve kule ödülleri', () => {
 
   it('kule: rekor, haftalık rekor, rütbe, ruh taşı ve son lord General olur', () => {
     const s = newSave();
-    const run1 = { floor: 24, floorAt: 170.6, time: 190, kills: 1100, raised: 60 };
+    const run1 = { floor: 24, floorAt: 170.6, time: 190, kills: 1100, raised: 60, ranked: true };
     const a = applyTower(s, run1, T0);
     expect(a).toMatchObject({ record: true, rank: 2, souls: 2 });
     expect(a.items).toHaveLength(2);
@@ -238,6 +253,14 @@ describe('mühürler ve kule ödülleri', () => {
     // Yeni hafta: haftalık rekor sıfırdan, genel rekor durur
     applyTower(s, { ...run1, floor: 9, floorAt: 40 }, T0 + 8 * 86_400_000);
     expect(s.tower).toMatchObject({ best: 24, weekBest: 9, weekSec: 40 });
+  });
+
+  it('test botunun koşusu altın verir ama rekor ve rütbe saymaz', () => {
+    const s = newSave();
+    const run0 = { floor: 44, floorAt: 300, time: 320, kills: 3000, raised: 60, ranked: false };
+    expect(applyTower(s, run0, T0)).toMatchObject({ record: false, rank: -1, souls: 0 });
+    expect(s.gold).toBeGreaterThan(0);
+    expect(s.tower).toMatchObject({ best: 0, weekBest: 0, runs: 0 });
   });
 
   it('eski kayıt: üç bölümü bitirmiş oyuncuya dördüncü bölüm açılır, yeni alanlar dolar', () => {

@@ -31,10 +31,10 @@ const TAIL = 6;
 
 const search = typeof location === 'undefined' ? '' : location.search;
 const host = typeof location === 'undefined' ? '' : location.hostname;
-const test = new URLSearchParams(search).get('sayac') === 'test';
+export const boardTest = new URLSearchParams(search).get('sayac') === 'test';
 /** Tablo yalnızca oyunun kendi web adresinde çalışır; portallarda ve Android'de gizlidir. */
-export const boardOn = host === LIVE_HOST || (test && host === 'localhost');
-const ns = test ? BOARD_NS_TEST : BOARD_NS;
+export const boardOn = host === LIVE_HOST || (boardTest && host === 'localhost');
+const ns = boardTest ? BOARD_NS_TEST : BOARD_NS;
 
 async function get(url: string): Promise<unknown> {
   const c = new AbortController();
@@ -82,7 +82,7 @@ export async function loadBoard(now = Date.now()): Promise<BoardView | null> {
   let ok = false;
   try {
     // Deneme tablosu yalnızca yeni sonuçlardan oluşur
-    if (!test) Object.assign(d, (await get(FILE_URL)) as BoardData | null);
+    if (!boardTest) Object.assign(d, (await get(FILE_URL)) as BoardData | null);
     ok = true;
   } catch {
     /* dosyaya ulaşılamadı: yeni sonuçlar yine de denenir */
@@ -176,6 +176,8 @@ export function readRival(q = search): void {
   const floor = Number(m[2]);
   // Kendi linklerimiz adı zaten sade yazar; başka biçimde gelen link uydurmadır
   if (nick !== m[1] || !okNick(nick) || floor < 1 || floor > MAX_FLOOR || nick === save.nick) return;
+  // Zaten geçilmişse (link yenilenince) yeniden sorma
+  if (floor < save.tower.best) return;
   save.rival = { nick, floor };
   persist();
 }

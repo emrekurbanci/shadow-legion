@@ -145,17 +145,19 @@ export interface Store {
   set(key: string, val: string): void;
 }
 
+/** `?sayac=test` denemeleri oyuncunun gerçek kaydına dokunmaz */
+const PRE = typeof location !== 'undefined' && /[?&]sayac=test\b/.test(location.search) ? 'test_' : '';
 const webStore: Store = {
   get(k) {
     try {
-      return localStorage.getItem(k);
+      return localStorage.getItem(PRE + k);
     } catch {
       return null;
     }
   },
   set(k, v) {
     try {
-      localStorage.setItem(k, v);
+      localStorage.setItem(PRE + k, v);
     } catch {
       /* depolama kapalı/dolu: oyun kayıtsız devam eder */
     }

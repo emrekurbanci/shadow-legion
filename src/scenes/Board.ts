@@ -26,6 +26,7 @@ export class BoardScene extends Phaser.Scene {
   private view: BoardView | null = null;
   private state: 'loading' | 'ok' | 'fail' = 'loading';
   private rows: Phaser.GameObjects.GameObject[] = [];
+  private visit = 0;
 
   constructor() {
     super('Board');
@@ -92,11 +93,13 @@ export class BoardScene extends Phaser.Scene {
   }
 
   private refresh(): void {
+    const visit = ++this.visit;
     this.state = 'loading';
     // Önce kendi rekorunu gönder, sonra tabloyu getir
     void submitBest()
       .then(() => loadBoard())
       .then((v) => {
+        if (visit !== this.visit) return;
         this.view = v;
         this.state = v ? 'ok' : 'fail';
         if (this.scene.isActive()) this.draw();

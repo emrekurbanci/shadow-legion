@@ -20,7 +20,7 @@ export function askNick(scene: Phaser.Scene, current: string): Promise<string | 
     card.style.cssText =
       'width:100%;max-width:340px;box-sizing:border-box;background:#1a1424;border:2px solid #8b5cf6;border-radius:16px;padding:20px;color:#efe6d6;font:500 15px system-ui,sans-serif;';
     const title = document.createElement('div');
-    title.textContent = t('board.join');
+    title.textContent = t(current ? 'board.rename' : 'board.join');
     title.style.cssText = 'font-size:20px;font-weight:800;color:#c4a8ff;margin-bottom:12px;';
     const input = document.createElement('input');
     input.type = 'text';

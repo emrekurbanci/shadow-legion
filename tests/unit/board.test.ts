@@ -186,6 +186,12 @@ describe('oyun tarafı', () => {
     save.nick = 'BASKASI';
     readRival(url.search);
     expect(save.rival).toEqual({ nick: 'EMRE 06', floor: 27 });
+    save.tower.best = 28;
+    save.rival = { nick: '', floor: 0 };
+    readRival(url.search); // çoktan geçilmiş
+    expect(save.rival.floor).toBe(0);
+    save.tower.best = 0;
+    readRival(url.search);
     for (const q of ['?rakip=', '?rakip=A.999', '?rakip=<b>x</b>.5', '?rakip=SIKTIR.5', '?rakip=EMRE'])
       readRival(q);
     expect(save.rival).toEqual({ nick: 'EMRE 06', floor: 27 });

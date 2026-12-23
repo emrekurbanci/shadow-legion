@@ -135,14 +135,16 @@ function spawnAtRing(w: World, typeIdx: number, hpMul = 1): void {
   }
 }
 
-function spawnBoss(w: World, id: string, hpMul = 1): void {
+/** Boss gelebildiyse true. Havuz doluysa (300 düşman) sonraki adımda yeniden denenir. */
+function spawnBoss(w: World, id: string, hpMul = 1): boolean {
   // Ekranın hemen üstünden iner: oyuncu gelişini görsün
   const e = spawnEnemy(w, ENEMY_INDEX[id], w.p.x, w.p.y - w.viewHH + 20, hpMul);
-  if (!e) return;
+  if (!e) return false;
   w.boss = e;
   w.bossFrom = w.t;
   w.bossHits = 0;
   w.ev.push(EV.BOSS_SPAWN, e.x, e.y, e.final ? 1 : 0);
+  return true;
 }
 
 export function updateSpawner(w: World, dt: number): void {
@@ -153,19 +155,16 @@ export function updateSpawner(w: World, dt: number): void {
       return;
     }
     if (isBossFloor(w.floor) && !w.bossDone) {
-      w.bossDone = true;
-      spawnBoss(w, w.ch.boss, towerBossHp(w.floor) / towerHp(w.floor));
+      w.bossDone = spawnBoss(w, w.ch.boss, towerBossHp(w.floor) / towerHp(w.floor));
     }
     rate *= 1 + (TOWER.rushMax - 1) * Math.max(0, 1 - w.enemies.count / TOWER.rushBelow);
   } else {
     if (!w.minibossDone && w.t >= RUN.minibossAt) {
-      w.minibossDone = true;
-      spawnBoss(w, 'miniboss');
+      w.minibossDone = spawnBoss(w, 'miniboss');
     }
     // Mini-boss hâlâ hayattaysa final boss onu bekler
     if (!w.bossDone && w.t >= RUN.bossAt && !w.boss) {
-      w.bossDone = true;
-      spawnBoss(w, w.ch.boss);
+      w.bossDone = spawnBoss(w, w.ch.boss);
     }
   }
   const wave = currentWave(w.theme, w.tower ? floorTime(w.floor) : w.t);

@@ -1,5 +1,5 @@
 import { weekOf } from '../board/codec';
-import { rankOf, sectionOf, TOWER } from './tower';
+import { rankOf, sectionOf } from './tower';
 import {
   AFK,
   CHAPTERS,
@@ -134,6 +134,8 @@ export interface TowerSummary {
   time: number;
   kills: number;
   raised: number;
+  /** false: test botu/hata ayıklama koşusu; altın verir ama rekor ve sıralama sayılmaz */
+  ranked: boolean;
 }
 export interface RunReward {
   gold: number;
@@ -240,6 +242,9 @@ export function applyTower(
   const n = lords > 0 ? Math.min(REWARD.towerItemsMax, lords) : r.time >= REWARD.itemMinSec ? 1 : 0;
   for (let i = 0; i < n; i++) items.push(giveItem(s, rollRarity(0.12 + r.floor * 0.012, rnd), rnd));
 
+  countRun(s, r.kills, r.raised, now);
+  if (!r.ranked) return { gold, items, souls: 0, unlocked: -1, seals: 0, record: false, rank: -1 };
+
   const oldRank = rankOf(t.best);
   const souls = Math.max(0, lords - (t.best > 0 ? sectionOf(t.best) : 0));
   s.souls += souls;
@@ -263,13 +268,9 @@ export function applyTower(
     s.general = true;
     s.generalOf = (lords - 1) % CHAPTERS.length;
   }
-  countRun(s, r.kills, r.raised, now);
   const rank = rankOf(t.best);
   return { gold, items, souls, unlocked: -1, seals: 0, record, rank: rank > oldRank ? rank : -1 };
 }
-
-/** Kulenin hedefi (100. kat) */
-export const TOWER_GOAL = TOWER.goal;
 
 /** Koşu başında: varsa General'i kullanır; hangi bölümün lordu olduğunu döndürür (yoksa -1). */
 export function takeGeneral(s: SaveData): number {
