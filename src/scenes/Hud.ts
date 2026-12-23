@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { CARDS, CSS, FONT, PALETTE, RUN, VIEW } from '../config';
+import { isBossFloor } from '../meta/tower';
 import { ATLAS, FONT_KEY, FR, TEX } from '../art';
 import { play, setAudio } from '../audio';
 import { persist, save } from '../meta/save';
@@ -32,6 +33,9 @@ export class HudScene extends Phaser.Scene {
   private textT = 0;
   private lvText!: Phaser.GameObjects.BitmapText;
   private timeText!: Phaser.GameObjects.BitmapText;
+  /** Kule: kat etiketi ve kat ilerleme çubuğu */
+  private floorLabel: Phaser.GameObjects.Text | null = null;
+  private floorBar: Phaser.GameObjects.Image[] = [];
   private killText!: Phaser.GameObjects.BitmapText;
   private killLabel!: Phaser.GameObjects.Text;
   private armyText!: Phaser.GameObjects.BitmapText;
@@ -100,6 +104,20 @@ export class HudScene extends Phaser.Scene {
     this.timeText = bt(cx, top + 32, 22, PALETTE.ink, 0.5);
     this.killText = bt(VIEW.w - PAD, top + 32, 19, PALETTE.ink, 1);
     this.armyText = bt(PAD + l2.width + 6, top + 60, 19, PALETTE.shadowLight, 0);
+    this.floorLabel = null;
+    this.floorBar = [];
+    if (this.run.world.tower) {
+      this.floorLabel = lab(cx, ly, t('hud.floor'), 18, CSS.ink).setOrigin(1, 0.5);
+      this.timeText.setOrigin(0, 0).setFontSize(26).setTint(PALETTE.gold);
+      this.timeText.y = top + 29;
+      const bw = 150;
+      this.floorBar = [
+        bar(cx - bw / 2 - 2, top + 62, bw + 4, 10, 0x000000, 0.75),
+        bar(cx - bw / 2, top + 64, bw, 6, 0x2a1a4a),
+        bar(cx - bw / 2, top + 64, 0, 6, PALETTE.shadow),
+      ];
+      this.setFloor(this.run.world.floor);
+    }
     this.dbg = params.debug ? bt(PAD, VIEW.h - 90, 15, 0x9dff9d, 0) : null;
 
     // Boss can barı
@@ -132,6 +150,9 @@ export class HudScene extends Phaser.Scene {
     pb.setInteractive({ useHandCursor: true });
     pb.on('pointerup', () => this.run.togglePause());
 
+    if (this.run.world.tower && save.tower.runs === 0)
+      this.showBanner(t('tower.hint'), CSS.shadowLight, 4, 24);
+
     this.joyBase = this.add.image(0, 0, TEX.joyBase).setVisible(false).setAlpha(0.8);
     this.joyKnob = this.add.image(0, 0, TEX.joyKnob).setVisible(false);
 
@@ -143,6 +164,7 @@ export class HudScene extends Phaser.Scene {
     this.run.events.on('player-hit', this.onHit, this);
     this.run.events.on('boss', this.onBoss, this);
     this.run.events.on('victory', this.onVictory, this);
+    this.run.events.on('floor', this.onFloor, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.run.events.off('levelup-open', this.openLevelUp, this);
       this.run.events.off('levelup-close', this.closeOverlay, this);
@@ -152,6 +174,7 @@ export class HudScene extends Phaser.Scene {
       this.run.events.off('player-hit', this.onHit, this);
       this.run.events.off('boss', this.onBoss, this);
       this.run.events.off('victory', this.onVictory, this);
+      this.run.events.off('floor', this.onFloor, this);
     });
   }
 
@@ -173,7 +196,11 @@ export class HudScene extends Phaser.Scene {
         this.lvText.setText(String(p.lv));
       }
       const sec = Math.floor(w.t);
-      if (sec !== L.t) {
+      if (w.tower) {
+        const need = w.floorNeed;
+        for (const b of this.floorBar) b.setVisible(need > 0);
+        if (need > 0) this.floorBar[2].displayWidth = 150 * Math.min(1, w.floorKills / need);
+      } else if (sec !== L.t) {
         L.t = sec;
         this.timeText.setText(sec < RUN.bossAt ? `${fmtTime(sec)} / ${fmtTime(RUN.bossAt)}` : fmtTime(sec));
       }
@@ -225,9 +252,30 @@ export class HudScene extends Phaser.Scene {
     this.legionGlow.setAlpha(0.9);
   }
 
-  private showBanner(s: string, color: string, hold: number): void {
-    this.banner.setText(s).setColor(color).setAlpha(1);
+  private showBanner(s: string, color: string, hold: number, size = 38): void {
+    this.banner.setFontSize(size).setText(s).setColor(color).setAlpha(1);
     this.bannerHold = hold;
+  }
+
+  /** Etiket ve sayı birlikte ortalanır. */
+  private setFloor(n: number): void {
+    this.timeText.setText(String(n));
+    const lw = this.floorLabel?.width ?? 0;
+    const x = VIEW.w / 2 - (lw + 8 + this.timeText.width) / 2;
+    this.floorLabel?.setX(x + lw);
+    this.timeText.x = x + lw + 8;
+  }
+
+  private onFloor(n: number, realm: boolean, passed: string): void {
+    this.setFloor(n);
+    this.tweens.add({ targets: this.timeText, scale: { from: 1.7, to: 1 }, duration: 260, ease: 'Back.out' });
+    if (passed) {
+      this.showBanner(t('hud.rival', { name: passed }), CSS.gold, 2);
+      this.legionGlow.setAlpha(1);
+    } else if (realm) {
+      this.showBanner(t(`chapter.${this.run.world.ch.id}`), CSS.shadowLight, 1.6);
+      this.legionGlow.setAlpha(1);
+    } else if (isBossFloor(n)) this.lowHp.setAlpha(0.4);
   }
 
   private onBoss(final: boolean): void {

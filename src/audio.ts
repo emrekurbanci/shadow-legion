@@ -152,6 +152,15 @@ const SFX = {
     },
   ],
   charge: [0.4, () => tone('sawtooth', 70, 240, 0.75, 0.16)],
+  floor: [0.1, () => [523, 698].forEach((f, i) => tone('triangle', f, f, 0.16, 0.12, i * 0.07))],
+  bomb: [0.3, () => tone('sine', 1250, 260, 0.9, 0.12)],
+  blink: [
+    0.2,
+    () => {
+      tone('sine', 180, 900, 0.22, 0.12);
+      tone('sine', 900, 240, 0.3, 0.1, 0.16);
+    },
+  ],
   legion: [0.5, () => [220, 277, 330, 440].forEach((f, i) => tone('sawtooth', f, f, 0.5, 0.08, i * 0.07))],
   victory: [
     1,
@@ -203,6 +212,9 @@ const EV_SFX: Partial<Record<number, Sfx>> = {
   [EV.BOSS_CHARGE]: 'charge',
   [EV.VICTORY]: 'victory',
   [EV.LIGHTNING]: 'bolt',
+  [EV.FLOOR]: 'floor',
+  [EV.BOMB]: 'bomb',
+  [EV.BLINK]: 'blink',
 };
 
 /** Simülasyonun bu karedeki olaylarını seslendirir. */

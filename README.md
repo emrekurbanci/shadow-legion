@@ -21,6 +21,7 @@ Dikey ekranda, tek başparmakla oynanan, hibrit-casual survivor-like. Düşmanla
 | M5 Meta + kayıt (altın, ekipman, yetenek, bölümler, günlük, SaveService)           | ✅ Bitti                                                                              |
 | M6 Reklam (AdService, 6 placement)                                                 | ⏳                                                                                    |
 | M7 Juice + ses + i18n                                                              | ✅ Bitti (9 dil, kodla üretilen ses ve müzik)                                         |
+| M7.5 Sonsuz Kule, 6 bölüm, çini mühürleri, sıralama tablosu                        | ✅ Bitti                                                                              |
 | M8 Performans (havuzlar ✅, otomatik kalite, `?debug=1`)                           | ⏳ Otomatik kalite, atlas, BitmapText, `?debug=1` hazır; gerçek cihaz ölçümü bekliyor |
 | M9 Mağaza hazırlığı                                                                | ⏳                                                                                    |
 
@@ -36,7 +37,7 @@ npm run build        # dist/ (Pages base: /shadow-legion/)
 npm run test:e2e     # Playwright smoke (önce build gerekir; headless Chromium)
 ```
 
-URL parametreleri: `?bot=1` (otomatik oynayan test botu) · `?debug=1` (FPS, kare süresi, varlık sayıları) · `?start=SN` (koşuyu o saniyeden başlat) · `?seed=N` (sabit RNG) · `?lang=tr` (en, tr, es, it, fr, zh, ja, ko, hi) · `?autostart=1` (menüyü atla) · `?devads=1` (M6'da sahte reklam).
+URL parametreleri: `?bot=1` (otomatik oynayan test botu) · `?debug=1` (FPS, kare süresi, varlık sayıları) · `?start=SN` (koşuyu o saniyeden başlat) · `?seed=N` (sabit RNG) · `?lang=tr` (en, tr, es, it, fr, zh, ja, ko, hi) · `?autostart=1` (menüyü atla) · `?kule=1` (bot/autostart ile: Sonsuz Kule'den başla) · `?devads=1` (M6'da sahte reklam).
 
 Kontrol: ekranın alt %60'ına dokun ve sürükle (yüzen joystick); klavyede WASD / oklar, `Esc` duraklatır.
 
@@ -50,6 +51,21 @@ Web sürümü (`emrekurbanci.github.io`) kimlik içermeyen sayaçlar artırır, 
 - Sayaç adları `src/telemetry/keys.ts`, gönderim `src/telemetry/index.ts`, rapor `scripts/stats.ts`. Yeni sayaç eklenince `public/privacy.html` de güncellenmeli.
 - Sayaçlar ücretsiz [Abacus](https://abacus.jasoncameron.dev) servisindedir ve herkese açıktır; kötü niyetli biri sayıları şişirebilir. Günde birkaç yüz oyuncu aşılırsa kendi servisimize geçilmeli.
 - Portal paketi (`npm run build:portal`), Android sürümü, `?bot=1` ve `?debug=1` hiçbir şey göndermez.
+
+## Sonsuz Kule ve sıralama
+
+- Kurallar `src/meta/tower.ts`: 10 katta bir diyar değişir ve lordu gelir; yenilen lord lejyona katılır. Hedef 100. kat, sonrası da sürer.
+- Sıralama `src/board/`: oyuncu takma ad yazarsa haftalık rekoru iki sayaçla saklanır (ad + kat/süre/oyuncu numarası). Saatlik görev (`scripts/board.ts`) bunları denetleyip `stats` dalındaki `liderlik.json`'a yazar; oyun bu dosyayı ve ondan sonra gelen en yeni sonuçları okur, yani tablo canlıdır.
+- Eşit katta o kata önce çıkan üsttedir. Tablo pazartesi 00:00 UTC'de sıfırlanır, genel sıralama durur.
+- Bir oyuncuyu çıkarmak için `stats` dalına `engel.json` ekle: `[oyuncu numarası]` (numara `liderlik.json`'da adın yanında).
+- `?siralama=1`: oyunu doğrudan sıralama ekranında açar.
+- `?rakip=EMRE.17`: "Meydan oku" düğmesinin ürettiği link; menüde ve kulede geçilecek hedef olarak görünür.
+- Skoru tarayıcı gönderdiği için kararlı biri hile yapabilir; olanaksız hızlar ve uygunsuz adlar otomatik elenir.
+- CrazyGames'in kendi sıralaması davetle açılıyor; açılırsa oraya aynı kat değeri gönderilecek.
+
+### Sıradaki fikirler
+
+İzmir, Ankara ve Eskişehir kapıları · silahın kademe atladıkça görünümünün değişmesi · haftalık "kapı taşması" etkinliği · başka oyuncuların gölgesiyle karşılaşma
 
 ## Android (Capacitor)
 

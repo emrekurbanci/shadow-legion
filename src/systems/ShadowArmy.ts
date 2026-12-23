@@ -261,7 +261,7 @@ export function updateShadows(w: World, dt: number): void {
     let dmgTaken = 0;
     for (let k = 0; k < cn; k++) {
       const e = w.enemies.all[w.qa[k]];
-      if (!e.active) continue;
+      if (!e.active || e.mist) continue;
       const ex = e.x - s.x;
       const ey = e.y - s.y;
       const m = e.r + s.r;

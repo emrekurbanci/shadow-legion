@@ -8,7 +8,6 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   CHAPTER_COUNT,
-  COUNTER_API,
   DEATH_BUCKETS,
   DETAIL_KEYS,
   GATE_KEYS,
@@ -19,7 +18,9 @@ import {
   NS_LIVE,
   RUN_STEPS,
   SOURCE_IDS,
+  TOWER_STEPS,
 } from '../src/telemetry/keys.ts';
+import { readCounter, warn } from './counter.ts';
 
 export type Values = Record<string, number>;
 export interface Snapshot {
@@ -41,7 +42,14 @@ const GAME = 'https://emrekurbanci.github.io/shadow-legion/';
 /** Bunun altında oyuncu varken yüzdeler yanıltıcıdır */
 const FEW = 20;
 
-const CHAPTER_NAMES = ['Karanlık Zindan', 'Lanetli Bataklık', 'Buz Mezarlığı'];
+const CHAPTER_NAMES = [
+  'Karanlık Zindan',
+  'Lanetli Bataklık',
+  'Buz Mezarlığı',
+  'Galata Kapısı',
+  'Kütahya Ocağı',
+  'Astral Çekirdek',
+];
 const KILLER_NAMES: Record<(typeof KILLER_IDS)[number], string> = {
   runner: 'İblis',
   tank: 'Dev',
@@ -51,7 +59,13 @@ const KILLER_NAMES: Record<(typeof KILLER_IDS)[number], string> = {
   kamikaze: 'Yarasa',
   ghoulet: 'Küçük zombi',
   miniboss: 'Mezar Bekçisi',
-  boss: 'Bölüm lordu',
+  boss: 'Gece/Bataklık/Buz Lordu',
+  wraith: 'Sis hortlağı',
+  ember: 'Köz cini',
+  star: 'Yıldız gözü',
+  boss_fog: 'Sis Lordu',
+  boss_ember: 'Köz Lordu',
+  boss_void: 'Boşluk Lordu',
 };
 const LANG_NAMES: Record<(typeof LANG_IDS)[number], string> = {
   en: 'İngilizce',
@@ -90,7 +104,8 @@ export function report(data: Data, now: number): string {
   const players = n(K.player);
   const sessions = n(K.session);
   const chapters = Array.from({ length: CHAPTER_COUNT }, (_, c) => c);
-  const runs = chapters.reduce((a, c) => a + n(K.start(c)), 0);
+  const climbs = n(K.towerStart);
+  const runs = chapters.reduce((a, c) => a + n(K.start(c)), climbs);
   const today = dayOf(now);
   // Ertesi gün dönebilecek olanlar: bugünden önce gelmiş oyuncular
   const eligible = data.days.filter((d) => d.day < today).at(-1)?.v[K.player] ?? 0;
@@ -142,6 +157,7 @@ export function report(data: Data, now: number): string {
     '| :-- | --: | --: | --: | --: | --: |',
   );
   for (const c of chapters) {
+    if (c > 0 && n(K.start(c)) === 0) continue;
     const [s, w, d, q] = [K.start(c), K.win(c), K.death(c), K.quit(c)].map(n);
     out.push(
       `| ${c + 1}. ${CHAPTER_NAMES[c]} | ${s} | ${w} (${pct(w, s)}) | ${d} (${pct(d, s)}) | ${q} | ${Math.max(0, s - w - d - q)} |`,
@@ -159,6 +175,22 @@ export function report(data: Data, now: number): string {
           n(K.deathMin(c, m)),
         ]),
         n(K.death(c)),
+      ),
+      '',
+    );
+  }
+  if (climbs > 0) {
+    out.push(
+      '## Sonsuz Kule',
+      '',
+      `${climbs} tırmanış, ${n(K.towerDeath)} ölüm, ${n(K.towerQuit)} yarıda çıkış. ` +
+        `Tabloya adını yazan: ${n(K.boardJoin)}. Arkadaşına meydan okuyan: ${n(K.challenge)}.`,
+      '',
+      'Her satır, o kata ulaşan tırmanışların oranı.',
+      '',
+      bars(
+        TOWER_STEPS.map((f) => [`${f}. kat`, n(K.towerStep(f))]),
+        climbs,
       ),
       '',
     );
@@ -206,7 +238,7 @@ export function report(data: Data, now: number): string {
     const diff = (k: string): number => (a.v[k] ?? 0) - (b[k] ?? 0);
     out.push(
       `| ${a.day} | ${diff(K.player)} | ${diff(K.session)} | ${duration(diff(K.minute))} | ` +
-        `${chapters.reduce((x, c) => x + diff(K.start(c)), 0)} |`,
+        `${chapters.reduce((x, c) => x + diff(K.start(c)), diff(K.towerStart))} |`,
     );
   }
   out.push(
@@ -231,30 +263,7 @@ export function merge(data: Data, v: Values, now: number): Data | null {
   return { dirty: true, days: [...data.days.filter((d) => d.day !== day), { day, at: now, v }] };
 }
 
-const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
-
-/** Sayacın değeri; hiç artmadıysa 0; okunamadıysa hata fırlatır. */
-async function read(key: string): Promise<number> {
-  let why = '';
-  for (let i = 0; i < 4; i++) {
-    await sleep(380 + i * 4000); // sınır: 10 saniyede 30 istek
-    try {
-      const r = await fetch(`${COUNTER_API}/get/${NS_LIVE}/${key}`, { signal: AbortSignal.timeout(15_000) });
-      if (r.status === 404) return 0;
-      if (r.ok) {
-        const n = Number(((await r.json()) as { value?: unknown }).value);
-        if (Number.isSafeInteger(n) && n >= 0) return n;
-        why = 'geçersiz değer';
-      } else {
-        why = `HTTP ${r.status}`;
-        if (r.status === 429) await sleep(10_000);
-      }
-    } catch (e) {
-      why = String(e);
-    }
-  }
-  throw new Error(`${key} okunamadı: ${why}`);
-}
+const read = async (key: string): Promise<number> => (await readCounter(NS_LIVE, key)) ?? 0;
 
 async function main(dir: string): Promise<void> {
   const file = join(dir, 'veri.json');
@@ -278,7 +287,5 @@ async function main(dir: string): Promise<void> {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main(process.argv[2] ?? '.').catch((e: unknown) => {
-    console.log(`::warning::Sayaçlar okunamadı, bir sonraki saatte tekrar denenecek. ${String(e)}`);
-  });
+  main(process.argv[2] ?? '.').catch((e: unknown) => warn('Sayaçlar okunamadı', e));
 }

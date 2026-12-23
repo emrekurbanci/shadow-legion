@@ -1,10 +1,11 @@
-import { ENEMY_DEFS, ENEMY_INDEX, FX, GEMS, PLAYER, SPAWN } from '../config';
+import { ENEMY_DEFS, ENEMY_INDEX, FX, GEMS, LIMITS, PLAYER, SPAWN } from '../config';
 import type { Enemy, Shadow } from './entities';
 import { EV } from './Events';
 import { addText, spawnRing, spawnSparks, spawnSprite } from './FxSpawn';
 import { tryResurrect, hurtShadow } from './ShadowArmy';
 import { dropGems, dropHeal } from './XP';
-import { spawnEnemy } from './EnemySpawner';
+import { hostileShot, spawnEnemy } from './EnemySpawner';
+import { spawnFire } from './Zones';
 import type { World } from './World';
 
 const TAU = Math.PI * 2;
@@ -17,6 +18,7 @@ export function hurtPlayer(w: World, dmg: number, src: number): void {
   if (p.inv > 0 || w.over || w.won) return;
   p.hp -= dmg;
   w.killer = src;
+  if (w.boss?.final) w.bossHits++;
   p.inv = PLAYER.invSec;
   w.ev.push(EV.PLAYER_HIT, p.x, p.y, dmg);
 }
@@ -33,7 +35,7 @@ export function damageEnemy(
   ky: number,
   showText: boolean,
 ): void {
-  if (!e.active) return;
+  if (!e.active || e.mist) return;
   e.hp -= dmg;
   e.hit = 0.1;
   const def = ENEMY_DEFS[e.type];
@@ -51,6 +53,7 @@ export function killEnemy(w: World, e: Enemy): void {
   if (!e.active) return;
   const def = ENEMY_DEFS[e.type];
   w.kills++;
+  w.floorKills++;
   w.ev.push(def.hitstop ? EV.KILL_ELITE : EV.KILL, e.x, e.y, e.r);
   if (e.boss) {
     w.boss = null;
@@ -58,6 +61,8 @@ export function killEnemy(w: World, e: Enemy): void {
       w.finalKilled = true;
       w.finalX = e.x;
       w.finalY = e.y;
+      w.finalType = e.type;
+      w.bossSec = w.t - w.bossFrom;
     } else w.minibossKilled = true;
     dropGems(w, e, 12, PLAYER.gemBigValue, true);
     dropHeal(w, e.x, e.y);
@@ -81,7 +86,18 @@ export function killEnemy(w: World, e: Enemy): void {
       }
     }
   }
-  if (!w.won) tryResurrect(w, e);
+  if (!w.won) {
+    if (def.fire) spawnFire(w, e.x, e.y, def.fire.r, def.fire.sec, def.fire.dmg * w.ch.dmg, e.type);
+    // Havuzda kahramanın hançerlerine yer kalsın
+    if (def.burst && w.shots.count < LIMITS.shots * 0.6) {
+      const off = w.rng.next() * TAU;
+      for (let k = 0; k < def.burst; k++) {
+        const a = off + (k * TAU) / def.burst;
+        hostileShot(w, e.x, e.y, a, def.projSpd ?? 120, (def.projDmg ?? def.dmg) * w.ch.dmg, 1.5, e.type);
+      }
+    }
+    tryResurrect(w, e);
+  }
   w.enemies.release(e);
 }
 
@@ -141,6 +157,12 @@ function deathColor(id: string): number {
       return 0x8a5a2f;
     case 'ranged':
       return 0x38908a;
+    case 'wraith':
+      return 0x9fd6cf;
+    case 'ember':
+      return 0xff8a2a;
+    case 'star':
+      return 0x8a74ff;
     default:
       return 0x8a1a3a;
   }
@@ -153,6 +175,7 @@ function randomVisibleEnemy(w: World): Enemy | null {
   const start = w.rng.int(en.count);
   for (let k = 0; k < en.count; k++) {
     const e = en.items[(start + k) % en.count];
+    if (e.mist) continue;
     if (Math.abs(e.x - w.p.x) < w.viewHW - 20 && Math.abs(e.y - w.p.y) < w.viewHH - 60) return e;
   }
   return null;
@@ -220,7 +243,7 @@ export function updateHero(w: World, dt: number): void {
     const cnt = w.hashE.query(sx, sy, PLAYER.swordHitR + MAX_ENEMY_R, w.qa);
     for (let k = 0; k < cnt; k++) {
       const e = w.enemies.all[w.qa[k]];
-      if (!e.active || e.swordCd > 0) continue;
+      if (!e.active || e.mist || e.swordCd > 0) continue;
       const dx = e.x - sx;
       const dy = e.y - sy;
       if (dx * dx + dy * dy < (e.r + PLAYER.swordHitR) * (e.r + PLAYER.swordHitR)) {
@@ -292,7 +315,7 @@ export function nearestEnemy(w: World, x: number, y: number, maxR: number): Enem
   let bd = Infinity;
   for (let i = 0; i < n; i++) {
     const e = w.enemies.all[w.qa[i]];
-    if (!e.active) continue;
+    if (!e.active || e.mist) continue;
     const dx = e.x - x;
     const dy = e.y - y;
     const d = dx * dx + dy * dy;
@@ -324,7 +347,7 @@ export function updateShots(w: World, dt: number): void {
         const id = w.qa[k];
         if (id === s.last0 || id === s.last1) continue;
         const e = w.enemies.all[id];
-        if (!e.active) continue;
+        if (!e.active || e.mist) continue;
         const dx = e.x - s.x;
         const dy = e.y - s.y;
         if (dx * dx + dy * dy < (e.r + 6) * (e.r + 6)) {

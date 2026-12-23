@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { setAudio } from '../audio';
+import { readRival, submitBest } from '../board';
 import { getLang, initLang } from '../i18n';
 import { initSave, save } from '../meta/save';
 import { readNativeSave, writeNativeSave } from '../native';
@@ -21,6 +22,9 @@ export class BootScene extends Phaser.Scene {
         initLang(save.settings.lang);
         setAudio(save.settings.sfx, save.settings.music);
         startTelemetry(getLang());
+        readRival();
+        // Geçen sefer bağlantı yoktuysa rekor şimdi tabloya gider
+        void submitBest();
         this.scene.start('Preload');
       });
     };
