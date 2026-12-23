@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
+import { play, type Sfx } from '../audio';
 import { CSS, FONT, PALETTE } from '../config';
+import { latin, noSpaces } from '../i18n';
 
 export interface ButtonOpts {
   w?: number;
@@ -8,6 +10,19 @@ export interface ButtonOpts {
   /** 'gold' (varsayılan) | 'dim' */
   tone?: 'gold' | 'dim' | 'shadow';
   depth?: number;
+  sfx?: Sfx;
+}
+
+/** Satır kaydırma: Çince/Japoncada boşluk olmadığı için harf harf böler. */
+export function wrap(width: number): Phaser.Types.GameObjects.Text.TextWordWrap {
+  return { width, useAdvancedWrap: noSpaces() };
+}
+
+/** Çeviri uzun gelirse yazıyı sığacak kadar küçültür. */
+export function fit<T extends Phaser.GameObjects.Text>(o: T, maxW: number): T {
+  o.setScale(1);
+  if (o.width > maxW) o.setScale(maxW / o.width);
+  return o;
 }
 
 export function textStyle(
@@ -21,6 +36,8 @@ export function textStyle(
     fontStyle: title ? '800' : '700',
     color,
     resolution: 2,
+    // Latin dışı yazılarda üst/alt işaretler kesilmesin
+    ...(latin() ? {} : { padding: { top: 4, bottom: 4 } }),
   } as Phaser.Types.GameObjects.Text.TextStyle;
 }
 
@@ -45,7 +62,7 @@ export function makeButton(
   g.fillRoundedRect(-w / 2, -h / 2, w, h, 14);
   g.lineStyle(2, edge, 1);
   g.strokeRoundedRect(-w / 2, -h / 2, w, h, 14);
-  const t = scene.add.text(0, 0, label, textStyle(opts.fontSize ?? 22, txt)).setOrigin(0.5);
+  const t = fit(scene.add.text(0, 0, label, textStyle(opts.fontSize ?? 22, txt)).setOrigin(0.5), w - 18);
   const c = scene.add.container(x, y, [g, t]);
   c.setSize(w, h);
   c.setInteractive({ useHandCursor: true });
@@ -53,6 +70,7 @@ export function makeButton(
   c.on('pointerout', () => c.setScale(1));
   c.on('pointerup', () => {
     c.setScale(1);
+    play(opts.sfx ?? 'click');
     onClick();
   });
   if (opts.depth !== undefined) c.setDepth(opts.depth);

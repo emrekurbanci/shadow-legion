@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { ATLAS, groundKey, TEX } from '../art';
+import { ATLAS, groundKey } from '../art';
+import { play, type Sfx } from '../audio';
 import { CSS, PALETTE, VIEW } from '../config';
 import { t } from '../i18n';
 import {
@@ -32,7 +33,8 @@ import {
   type Item,
 } from '../meta/progress';
 import { persist, save } from '../meta/save';
-import { makeButton, textStyle } from '../ui/Button';
+import { fit, makeButton, textStyle, wrap } from '../ui/Button';
+import { backdrop } from '../ui/screen';
 import { addDot, currencyBar, SLOT_ICON } from '../ui/widgets';
 
 export type MetaTab = 'talents' | 'gear' | 'rewards';
@@ -55,9 +57,7 @@ export class MetaScene extends Phaser.Scene {
 
   create(): void {
     const cx = VIEW.w / 2;
-    this.add.tileSprite(0, 0, VIEW.w, VIEW.h, groundKey(save.chapters.selected)).setOrigin(0);
-    this.add.rectangle(cx, VIEW.h / 2, VIEW.w, VIEW.h, 0x07050b, 0.62);
-    this.add.image(cx, VIEW.h / 2, TEX.vignette).setDisplaySize(VIEW.w, VIEW.h);
+    backdrop(this, groundKey(save.chapters.selected), 0.62);
     currencyBar(this);
     const now = Date.now();
     rollQuestDay(save, now);
@@ -108,7 +108,8 @@ export class MetaScene extends Phaser.Scene {
     }
   }
 
-  private done(toast?: string): void {
+  private done(toast?: string, sfx: Sfx = 'coin'): void {
+    play(sfx);
     persist();
     this.scene.restart({ tab: this.tab, toast });
   }
@@ -136,12 +137,15 @@ export class MetaScene extends Phaser.Scene {
       const max = lv >= d.max;
       this.panel(x, y, w, h, max ? PALETTE.gold : PALETTE.panelEdge);
       this.add.text(x + 30, y + 30, d.icon, textStyle(30, CSS.gold)).setOrigin(0.5);
-      this.add.text(x + 56, y + 14, t(`talent.${d.id}.name`), textStyle(18, CSS.ink));
-      this.add.text(
-        x + 56,
-        y + 40,
-        t(`talent.${d.id}.desc`, { v: lv * d.per }),
-        textStyle(15, CSS.shadowLight),
+      fit(this.add.text(x + 56, y + 14, t(`talent.${d.id}.name`), textStyle(18, CSS.ink)), w - 66);
+      fit(
+        this.add.text(
+          x + 56,
+          y + 40,
+          t(`talent.${d.id}.desc`, { v: lv * d.per }),
+          textStyle(15, CSS.shadowLight),
+        ),
+        w - 66,
       );
       const g = this.add.graphics();
       for (let k = 0; k < d.max; k++) {
@@ -159,7 +163,7 @@ export class MetaScene extends Phaser.Scene {
         y + 124,
         '',
         () => {
-          if (buyTalent(save, d.id)) this.done();
+          if (buyTalent(save, d.id)) this.done(undefined, 'merge');
         },
         { w: w - 32, h: 54, tone: ok ? 'gold' : 'dim' },
       );
@@ -179,7 +183,7 @@ export class MetaScene extends Phaser.Scene {
       .text(VIEW.w / 2, 150, t('gear.hint'), {
         ...textStyle(15, CSS.inkDim),
         align: 'center',
-        wordWrap: { width: VIEW.w - 50 },
+        wordWrap: wrap(VIEW.w - 50),
       })
       .setOrigin(0.5);
     GEAR_SLOTS.forEach((slot, si) => {
@@ -188,13 +192,16 @@ export class MetaScene extends Phaser.Scene {
       this.panel(14, y, VIEW.w - 28, 176, best >= 0 ? RARITY_COLORS[best] : PALETTE.panelEdge);
       this.add.image(52, y + 40, ATLAS, SLOT_ICON[slot]).setScale(slot === 'weapon' ? 3 : 4);
       this.add.text(92, y + 14, t(`gear.${slot}`), textStyle(20, CSS.ink));
-      this.add.text(
-        92,
-        y + 40,
-        best < 0
-          ? t('gear.none')
-          : `${t(`rarity.${best}`)} · ${t(`gear.${slot}.v`, { v: GEAR_BONUS[slot][best] })}`,
-        textStyle(16, best < 0 ? CSS.inkDim : hex(RARITY_COLORS[best])),
+      fit(
+        this.add.text(
+          92,
+          y + 40,
+          best < 0
+            ? t('gear.none')
+            : `${t(`rarity.${best}`)} · ${t(`gear.${slot}.v`, { v: GEAR_BONUS[slot][best] })}`,
+          textStyle(16, best < 0 ? CSS.inkDim : hex(RARITY_COLORS[best])),
+        ),
+        410,
       );
       RARITY_COLORS.forEach((c, r) => {
         const n = save.gear[slot][r];
@@ -205,7 +212,7 @@ export class MetaScene extends Phaser.Scene {
         cell.fillRoundedRect(x - 44, y + 74, 88, 90, 10);
         cell.lineStyle(can ? 3 : 2, c, n > 0 ? 1 : 0.3);
         cell.strokeRoundedRect(x - 44, y + 74, 88, 90, 10);
-        this.add.text(x, y + 90, t(`rarity.${r}`), textStyle(13, hex(c))).setOrigin(0.5);
+        fit(this.add.text(x, y + 90, t(`rarity.${r}`), textStyle(13, hex(c))).setOrigin(0.5), 82);
         this.add
           .text(
             x,
@@ -215,22 +222,22 @@ export class MetaScene extends Phaser.Scene {
           )
           .setOrigin(0.5);
         if (!can) return;
-        this.add.text(x, y + 145, t('gear.merge'), textStyle(14, CSS.gold)).setOrigin(0.5);
+        fit(this.add.text(x, y + 145, t('gear.merge'), textStyle(14, CSS.gold)).setOrigin(0.5), 82);
         this.add
           .zone(x, y + 119, 96, 94)
           .setInteractive({ useHandCursor: true })
           .on('pointerup', () => {
-            if (merge(save, slot, r)) this.done(this.itemName({ slot, rarity: r + 1 }));
+            if (merge(save, slot, r)) this.done(this.itemName({ slot, rarity: r + 1 }), 'merge');
           });
       });
     });
     const y = 752;
     this.panel(14, y, VIEW.w - 28, 92, PALETTE.shadow);
     this.add.image(56, y + 46, ATLAS, 'chest').setScale(4);
-    this.add.text(98, y + 18, t('gear.soulChest'), textStyle(19, CSS.ink));
+    fit(this.add.text(98, y + 18, t('gear.soulChest'), textStyle(19, CSS.ink)), 270);
     this.add.text(98, y + 46, t('gear.soulDesc', { n: SOUL_CHEST.cost }), {
       ...textStyle(14, CSS.inkDim),
-      wordWrap: { width: 270 },
+      wordWrap: wrap(270),
     });
     const ok = save.souls >= SOUL_CHEST.cost;
     const b = makeButton(
@@ -240,7 +247,7 @@ export class MetaScene extends Phaser.Scene {
       t('gear.open'),
       () => {
         const it = openSoulChest(save);
-        if (it) this.done(this.itemName(it));
+        if (it) this.done(this.itemName(it), 'merge');
       },
       { w: 112, h: 60, tone: ok ? 'shadow' : 'dim' },
     );
@@ -264,11 +271,11 @@ export class MetaScene extends Phaser.Scene {
       g.fillRoundedRect(x - 32, 188, 64, 108, 10);
       g.lineStyle(today ? 3 : 2, today ? PALETTE.gold : 0x3a2f48, 1);
       g.strokeRoundedRect(x - 32, 188, 64, 108, 10);
-      this.add.text(x, 203, t('rew.day', { n: i + 1 }), textStyle(12, CSS.inkDim)).setOrigin(0.5);
+      fit(this.add.text(x, 203, t('rew.day', { n: i + 1 }), textStyle(12, CSS.inkDim)).setOrigin(0.5), 58);
       const icon = r.gold ? 'coin' : r.souls ? 'soulstone' : 'armor';
       const im = this.add.image(x, 238, ATLAS, icon).setScale(3.4);
       const label = r.gold ? String(r.gold) : r.souls ? `×${r.souls}` : t(`rarity.${r.rarity}`);
-      const tx = this.add.text(x, 278, label, textStyle(14, CSS.gold)).setOrigin(0.5);
+      const tx = fit(this.add.text(x, 278, label, textStyle(14, CSS.gold)).setOrigin(0.5), 58);
       if (got) {
         im.setAlpha(0.25);
         tx.setText('✓').setColor('#7bd88f');
@@ -297,7 +304,10 @@ export class MetaScene extends Phaser.Scene {
       const p = Math.min(q.n, save.daily.progress[q.stat]);
       const claimed = save.daily.claimed[i];
       const can = questReady(save, i);
-      this.add.text(32, y, t(`rew.q.${q.stat}`, { n: q.n }), textStyle(16, claimed ? CSS.inkDim : CSS.ink));
+      fit(
+        this.add.text(32, y, t(`rew.q.${q.stat}`, { n: q.n }), textStyle(16, claimed ? CSS.inkDim : CSS.ink)),
+        375,
+      );
       const g = this.add.graphics();
       g.fillStyle(0x3a2f48, 1);
       g.fillRect(32, y + 30, 300, 12);
@@ -320,10 +330,10 @@ export class MetaScene extends Phaser.Scene {
     // AFK
     this.panel(14, 702, VIEW.w - 28, 140, PALETTE.gold);
     this.add.image(66, 772, ATLAS, 'chest').setScale(5);
-    this.add.text(116, 720, t('rew.afk'), textStyle(20, CSS.ink));
+    fit(this.add.text(116, 720, t('rew.afk'), textStyle(20, CSS.ink)), 250);
     this.add.text(116, 750, t('rew.afkDesc', { n: AFK.maxHours }), {
       ...textStyle(14, CSS.inkDim),
-      wordWrap: { width: 250 },
+      wordWrap: wrap(250),
     });
     const gold = afkGold(save, now);
     if (gold === 0) this.add.text(116, 806, t('rew.afkEmpty'), textStyle(13, CSS.shadowLight));

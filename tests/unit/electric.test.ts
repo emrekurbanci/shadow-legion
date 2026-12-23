@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CARDS, ENEMY_INDEX, PLAYER, SIM } from '../../src/config';
+import { CARDS, ENEMY_INDEX, SIM } from '../../src/config';
 import { spawnEnemy } from '../../src/systems/EnemySpawner';
 import { applyCard } from '../../src/systems/LevelUp';
 import { killShadow, spawnShadow } from '../../src/systems/ShadowArmy';
@@ -26,7 +26,7 @@ describe('elektrik güçleri', () => {
     const w = new World(1);
     applyCard(w, card('storm'));
     w.p.daggerT = 99;
-    const off = spawnEnemy(w, ENEMY_INDEX.tank, PLAYER.stormHalfW + 80, 0)!;
+    const off = spawnEnemy(w, ENEMY_INDEX.tank, w.viewHW + 80, 0)!;
     w.p.stormT = 0;
     w.step(SIM.step, 0, 0);
     expect(off.hp).toBe(off.maxHp);

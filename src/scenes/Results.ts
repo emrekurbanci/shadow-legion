@@ -1,13 +1,15 @@
 import Phaser from 'phaser';
 import { CSS, RUN, VIEW } from '../config';
 import { ATLAS, groundKey, TEX } from '../art';
+import { play, setMood } from '../audio';
 import { t } from '../i18n';
 import { CHAPTERS, RARITY_COLORS } from '../meta/data';
 import { badge, type RunReward } from '../meta/progress';
 import { save } from '../meta/save';
 import { fmtTime } from '../meta/time';
+import { backdrop } from '../ui/screen';
 import { addDot, SLOT_ICON } from '../ui/widgets';
-import { makeButton, textStyle } from '../ui/Button';
+import { fit, makeButton, textStyle, wrap } from '../ui/Button';
 
 export interface ResultsData {
   chapter: number;
@@ -28,17 +30,19 @@ export class ResultsScene extends Phaser.Scene {
     const best = save.chapters.best[data.chapter];
     const boss = t(`boss.final.${CHAPTERS[data.chapter].id}`);
     const cx = VIEW.w / 2;
-    this.add.tileSprite(0, 0, VIEW.w, VIEW.h, groundKey(data.chapter)).setOrigin(0);
-    this.add.image(cx, VIEW.h / 2, TEX.vignette).setDisplaySize(VIEW.w, VIEW.h);
-    this.add.rectangle(cx, VIEW.h / 2, VIEW.w, VIEW.h, 0x07050b, 0.55);
+    setMood('menu');
+    backdrop(this, groundKey(data.chapter), 0.55);
 
-    this.add
-      .text(cx, 105, t(data.won ? 'results.won' : 'results.title'), {
-        ...textStyle(58, data.won ? CSS.gold : CSS.blood, true),
-        stroke: '#000000',
-        strokeThickness: 6,
-      })
-      .setOrigin(0.5);
+    fit(
+      this.add
+        .text(cx, 105, t(data.won ? 'results.won' : 'results.title'), {
+          ...textStyle(58, data.won ? CSS.gold : CSS.blood, true),
+          stroke: '#000000',
+          strokeThickness: 6,
+        })
+        .setOrigin(0.5),
+      VIEW.w - 40,
+    );
 
     const items: [string, string][] = [
       [fmtTime(data.time), t('results.time')],
@@ -49,7 +53,10 @@ export class ResultsScene extends Phaser.Scene {
     items.forEach(([val, label], i) => {
       const x = 90 + i * 120;
       this.add.text(x, 205, val, textStyle(34, i === 3 ? CSS.shadowLight : CSS.gold, true)).setOrigin(0.5);
-      this.add.text(x, 243, label, { ...textStyle(15, CSS.inkDim), fontStyle: '500' }).setOrigin(0.5);
+      fit(
+        this.add.text(x, 243, label, { ...textStyle(15, CSS.inkDim), fontStyle: '500' }).setOrigin(0.5),
+        112,
+      );
     });
     this.add
       .text(cx, 285, t('results.best', { t: fmtTime(best) }), {
@@ -74,7 +81,7 @@ export class ResultsScene extends Phaser.Scene {
       .text(cx, data.won ? 490 : 370, msg, {
         ...textStyle(19, CSS.shadowLight),
         align: 'center',
-        wordWrap: { width: VIEW.w - 80 },
+        wordWrap: wrap(VIEW.w - 80),
       })
       .setOrigin(0.5);
 
@@ -92,6 +99,7 @@ export class ResultsScene extends Phaser.Scene {
         fontSize: 26,
       },
     );
+    this.input.keyboard?.once('keydown-ENTER', () => this.scene.start('Run'));
     const menu = makeButton(this, cx, 882, t('results.menu'), () => this.scene.start('Menu'), {
       w: 300,
       h: 56,
@@ -110,6 +118,7 @@ export class ResultsScene extends Phaser.Scene {
     bg.strokeRoundedRect(40, y - 48, VIEW.w - 80, 186, 16);
     this.add.text(cx, y - 24, t('results.earned'), textStyle(16, CSS.inkDim)).setOrigin(0.5);
 
+    this.time.delayedCall(250, () => play('coin'));
     // Altın sayarak artar
     const row = r.souls > 0 ? [cx - 80, cx + 110] : [cx - 20];
     this.add.image(row[0] - 45, y + 18, ATLAS, 'coin').setScale(4);
@@ -136,18 +145,24 @@ export class ResultsScene extends Phaser.Scene {
         ease: 'Back.out',
       });
       const c = `#${RARITY_COLORS[it.rarity].toString(16)}`;
-      this.add
-        .text(x, y + 118, `${t(`rarity.${it.rarity}`)} ${t(`gear.${it.slot}`)}`, textStyle(14, c))
-        .setOrigin(0.5);
+      fit(
+        this.add
+          .text(x, y + 118, `${t(`rarity.${it.rarity}`)} ${t(`gear.${it.slot}`)}`, textStyle(14, c))
+          .setOrigin(0.5),
+        134,
+      );
     });
     if (r.unlocked >= 0) {
-      this.add
-        .text(cx, y + 160, t('results.unlocked', { name: t(`chapter.${CHAPTERS[r.unlocked].id}`) }), {
-          ...textStyle(17, CSS.gold),
-          stroke: '#000',
-          strokeThickness: 4,
-        })
-        .setOrigin(0.5);
+      fit(
+        this.add
+          .text(cx, y + 160, t('results.unlocked', { name: t(`chapter.${CHAPTERS[r.unlocked].id}`) }), {
+            ...textStyle(17, CSS.gold),
+            stroke: '#000',
+            strokeThickness: 4,
+          })
+          .setOrigin(0.5),
+        VIEW.w - 30,
+      );
     }
   }
 }

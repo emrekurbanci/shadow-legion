@@ -1,9 +1,11 @@
 import Phaser from 'phaser';
-import { initSave } from '../meta/save';
+import { setAudio } from '../audio';
+import { initLang } from '../i18n';
+import { initSave, save } from '../meta/save';
 import { readNativeSave, writeNativeSave } from '../native';
 
 /** Türkçe harfler fontun ayrı (latin-ext) parçasındadır; adıyla istenmezse yüklenmeden çizilir. */
-const GLYPHS = 'AaĞğŞşİıÇçÖöÜü';
+const GLYPHS = 'AaĞğŞşİıÇçÖöÜüÉéÈèÀàÊêÎîŒœÑñÁáÍíÓóÚúÙùÌìÒò¡';
 
 /** Fontları bekler (Cinzel yerel paketlenmiştir; ağ gerekmez), sonra Preload'a geçer. */
 export class BootScene extends Phaser.Scene {
@@ -15,6 +17,8 @@ export class BootScene extends Phaser.Scene {
     const go = (): void => {
       void readNativeSave().then((txt) => {
         initSave(txt, writeNativeSave);
+        initLang(save.settings.lang);
+        setAudio(save.settings.sfx, save.settings.music);
         this.scene.start('Preload');
       });
     };

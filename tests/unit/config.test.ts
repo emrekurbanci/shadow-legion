@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CARDS, ENEMY_DEFS, ENEMY_INDEX, LIMITS, WAVES, SHADOW_DEFS } from '../../src/config';
-import { dictionaries, detectLang, t, setLang } from '../../src/i18n';
+import { dictionaries, detectLang, LANGS, setLang, t } from '../../src/i18n';
 import { parseParams } from '../../src/params';
 
 describe('config tutarlılığı', () => {
@@ -37,32 +37,38 @@ describe('config tutarlılığı', () => {
 });
 
 describe('i18n', () => {
-  it('tr ve en sözlüklerinin anahtarları birebir aynı', () => {
-    expect(Object.keys(dictionaries.tr).sort()).toEqual(Object.keys(dictionaries.en).sort());
-  });
+  const ph = (x: string): string[] => (x.match(/\{\w+\}/g) ?? []).sort();
 
-  it('her kartın ad ve açıklaması iki dilde de var', () => {
-    for (const c of CARDS) {
-      for (const lang of ['tr', 'en'] as const) {
-        expect(dictionaries[lang][`card.${c.id}.name`], `${lang} ${c.id} name`).toBeTruthy();
-        expect(dictionaries[lang][`card.${c.id}.desc`], `${lang} ${c.id} desc`).toBeTruthy();
-      }
+  it.each(LANGS)('%s: tüm anahtarlar ve {parametreler} İngilizceyle aynı', (l) => {
+    const d = dictionaries[l];
+    expect(Object.keys(d).sort()).toEqual(Object.keys(dictionaries.en).sort());
+    for (const [k, v] of Object.entries(dictionaries.en)) {
+      expect(d[k], `${l} ${k}`).toBeTruthy();
+      expect(ph(d[k]), `${l} ${k}`).toEqual(ph(v));
     }
   });
 
-  it('cihaz dili TR ise Türkçe, değilse İngilizce; ?lang ile zorlanır', () => {
+  it('her kartın adı ve açıklaması var', () => {
+    for (const c of CARDS) {
+      expect(dictionaries.en[`card.${c.id}.name`]).toBeTruthy();
+      expect(dictionaries.en[`card.${c.id}.desc`]).toBeTruthy();
+    }
+  });
+
+  it('dil önceliği: ?lang, oyuncu seçimi, cihaz dili, İngilizce', () => {
     expect(detectLang('', 'tr-TR')).toBe('tr');
-    expect(detectLang('', 'en-US')).toBe('en');
+    expect(detectLang('', 'zh-CN')).toBe('zh');
     expect(detectLang('', 'de')).toBe('en');
-    expect(detectLang('?lang=en', 'tr-TR')).toBe('en');
-    expect(detectLang('?x=1&lang=tr', 'en-US')).toBe('tr');
+    expect(detectLang('', 'tr-TR', 'ja')).toBe('ja');
+    expect(detectLang('?lang=ko', 'tr-TR', 'ja')).toBe('ko');
+    expect(detectLang('?lang=xx', 'hi-IN')).toBe('hi');
   });
 
   it('t() parametre değiştirir', () => {
     setLang('en');
     expect(t('menu.best', { t: '1:23' })).toBe('Best time: 1:23');
     setLang('tr');
-    expect(t('hud.army', { n: 5, max: 20 })).toBe('Ordu 5/20');
+    expect(t('hud.legion', { n: 50 })).toBe('LEJYON 50!');
     expect(t('olmayan.anahtar')).toBe('olmayan.anahtar');
   });
 });

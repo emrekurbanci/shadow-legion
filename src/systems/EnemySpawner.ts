@@ -79,7 +79,13 @@ function pickType(w: World, wave: CompiledWave): number {
 
 function spawnAtRing(w: World, typeIdx: number, hpMul = 1): void {
   const a = w.rng.next() * TAU;
-  const d = SPAWN.ring + w.rng.next() * 40;
+  // Telefonda çember; geniş ekranda görüş dikdörtgeninin hemen dışı
+  const wide = w.viewHW > w.viewHH;
+  const edge = Math.min(
+    (w.viewHW + 50) / Math.max(1e-6, Math.abs(Math.cos(a))),
+    (w.viewHH + 50) / Math.max(1e-6, Math.abs(Math.sin(a))),
+  );
+  const d = (wide ? edge : SPAWN.ring) + w.rng.next() * 40;
   const def = ENEMY_DEFS[typeIdx];
   const n = def.group ?? 1;
   const cx = w.p.x + Math.cos(a) * d;
@@ -92,7 +98,7 @@ function spawnAtRing(w: World, typeIdx: number, hpMul = 1): void {
 
 function spawnBoss(w: World, id: string): void {
   // Ekranın hemen üstünden iner: oyuncu gelişini görsün
-  const e = spawnEnemy(w, ENEMY_INDEX[id], w.p.x, w.p.y - 460);
+  const e = spawnEnemy(w, ENEMY_INDEX[id], w.p.x, w.p.y - w.viewHH + 20);
   if (!e) return;
   w.boss = e;
   w.ev.push(EV.BOSS_SPAWN, e.x, e.y, e.final ? 1 : 0);

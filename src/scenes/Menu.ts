@@ -1,12 +1,14 @@
 import Phaser from 'phaser';
 import { CSS, VIEW } from '../config';
 import { ATLAS, groundKey, TEX, WALK_FRAMES } from '../art';
+import { setMood } from '../audio';
 import { t } from '../i18n';
 import { CHAPTERS } from '../meta/data';
 import { badge } from '../meta/progress';
 import { persist, save } from '../meta/save';
 import { fmtTime } from '../meta/time';
-import { makeButton, textStyle } from '../ui/Button';
+import { fit, makeButton, textStyle, wrap } from '../ui/Button';
+import { backdrop, isTouch } from '../ui/screen';
 import { addDot, currencyBar } from '../ui/widgets';
 import type { MetaTab } from './Meta';
 
@@ -19,8 +21,8 @@ export class MenuScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.ground = this.add.tileSprite(0, 0, VIEW.w, VIEW.h, groundKey(save.chapters.selected)).setOrigin(0);
-    this.add.image(VIEW.w / 2, VIEW.h / 2, TEX.vignette).setDisplaySize(VIEW.w, VIEW.h);
+    setMood('menu');
+    this.ground = backdrop(this, groundKey(save.chapters.selected));
 
     // Süs: muhafız ve etrafında gölge ordusu
     const cx = VIEW.w / 2;
@@ -74,15 +76,25 @@ export class MenuScene extends Phaser.Scene {
       .setDepth(1);
 
     currencyBar(this);
-    this.add
-      .text(cx, 128, t('game.title'), {
-        ...textStyle(52, CSS.gold, true),
-        stroke: '#000000',
-        strokeThickness: 6,
-        align: 'center',
-      })
-      .setOrigin(0.5)
-      .setDepth(10);
+    makeButton(this, cx, 34, t('set.title'), () => this.scene.start('Settings'), {
+      w: 130,
+      h: 48,
+      fontSize: 17,
+      tone: 'dim',
+      depth: 20,
+    });
+    fit(
+      this.add
+        .text(cx, 128, t('game.title'), {
+          ...textStyle(52, CSS.gold, true),
+          stroke: '#000000',
+          strokeThickness: 6,
+          align: 'center',
+        })
+        .setOrigin(0.5)
+        .setDepth(10),
+      VIEW.w - 30,
+    );
 
     this.chapterPicker(cx, 212);
 
@@ -93,7 +105,7 @@ export class MenuScene extends Phaser.Scene {
           stroke: '#000',
           strokeThickness: 4,
           align: 'center',
-          wordWrap: { width: VIEW.w - 60 },
+          wordWrap: wrap(VIEW.w - 60),
         })
         .setOrigin(0.5)
         .setDepth(10);
@@ -111,7 +123,9 @@ export class MenuScene extends Phaser.Scene {
     const best = save.chapters.best[save.chapters.selected];
     label(
       832,
-      save.stats.runs === 0 || best === 0 ? t('menu.hint') : t('menu.best', { t: fmtTime(best) }),
+      save.stats.runs === 0 || best === 0
+        ? t(isTouch() ? 'menu.hint' : 'menu.hintKeys')
+        : t('menu.best', { t: fmtTime(best) }),
       CSS.inkDim,
     );
 
@@ -130,7 +144,7 @@ export class MenuScene extends Phaser.Scene {
         depth: 10,
       });
       b.add(this.add.image(0, -14, ATLAS, icon).setScale(3));
-      b.add(this.add.text(0, 25, t(`nav.${tab}`), textStyle(16, CSS.ink)).setOrigin(0.5));
+      b.add(fit(this.add.text(0, 25, t(`nav.${tab}`), textStyle(16, CSS.ink)).setOrigin(0.5), 140));
       if (dot) b.add(addDot(this, 68, -32));
     });
 
@@ -146,10 +160,13 @@ export class MenuScene extends Phaser.Scene {
       .text(cx, y - 14, t('menu.chapter', { n: i + 1 }), { ...textStyle(16, CSS.inkDim), ...outline })
       .setOrigin(0.5)
       .setDepth(10);
-    this.add
-      .text(cx, y + 14, t(`chapter.${CHAPTERS[i].id}`), { ...textStyle(26, CSS.ink, true), ...outline })
-      .setOrigin(0.5)
-      .setDepth(10);
+    fit(
+      this.add
+        .text(cx, y + 14, t(`chapter.${CHAPTERS[i].id}`), { ...textStyle(26, CSS.ink, true), ...outline })
+        .setOrigin(0.5)
+        .setDepth(10),
+      350,
+    );
     const step = (d: number): void => {
       c.selected = i + d;
       persist();

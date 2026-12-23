@@ -110,6 +110,10 @@ Simülasyon ile render ayrıdır: `World.step(dt, ix, iy)` verilen süre kadar i
 - **Hitstop yalnızca elit/boss ölümünde:** vuruşta da olunca ordu eliti her dövdüğünde oyun üst üste 40 ms donuyordu.
 - **Adım = gerçek kare süresi** (en fazla 1/40 sn'lik parçalar). Sabit 1/60 adım bazı karelerde 0, bazılarında 2 adım ilerleyip titretiyordu.
 - **Partiküller NORMAL karışım modunda:** ADD/NORMAL karışınca her geçiş yeni bir çizim çağrısıydı.
+- **Önce CrazyGames (ücretsiz), sonra Play Store.** Portal paketi: `npm run build:portal` → `dist-portal/` (göreli yollar). Kapaklar ve İngilizce tanıtım `store/` içinde. Yeni başvurular 10 Ocak 2027'de açılıyor.
+- **9 dil** (`src/i18n/*.json`): anahtar ve `{parametre}` eşitliği testte. Yeni metni 9 dosyaya da ekle. Uzun çeviriler `fit()` ile küçülür, satır kaydırma için `wrap()` kullan. HUD'da yalnızca sayılar bitmap font.
+- **Ses/müzik** `src/audio.ts`: tamamı WebAudio ile üretilir. Olay → ses eşlemesi `EV_SFX`.
+- **Geniş ekran:** yükseklik sabit 960, genişlik 540–1707. Arayüz ortadaki 540'lık sütunda (`centerColumn`), dünya 1.3x yakın. Düşmanlar görüş dikdörtgeninin dışında doğar.
 - **Kalıcı ilerleme sayıları `src/meta/data.ts`'te.** `progress.ts` saf fonksiyonlardır (test edilir), `save.ts` şema + `migrate()` + yedek slot. Yeni alan eklerken `newSave()`'e varsayılanını koymak yeter; eksik/bozuk alanlar varsayılana döner.
 - **Ekipmanda kuşanma yok:** en iyi parça kendiliğinden kuşanılır, oyuncu yalnızca birleştirir.
 - **8. yetenek "Komutan"** (gölge hasarı): planda "revive sonrası kalkan"dı ama revive M6'da geliyor.

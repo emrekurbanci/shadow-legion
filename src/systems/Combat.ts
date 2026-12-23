@@ -151,7 +151,7 @@ function randomVisibleEnemy(w: World): Enemy | null {
   const start = w.rng.int(en.count);
   for (let k = 0; k < en.count; k++) {
     const e = en.items[(start + k) % en.count];
-    if (Math.abs(e.x - w.p.x) < PLAYER.stormHalfW && Math.abs(e.y - w.p.y) < PLAYER.stormHalfH) return e;
+    if (Math.abs(e.x - w.p.x) < w.viewHW - 20 && Math.abs(e.y - w.p.y) < w.viewHH - 60) return e;
   }
   return null;
 }

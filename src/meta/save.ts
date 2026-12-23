@@ -29,6 +29,8 @@ export interface SaveData {
   afkSince: number;
   general: boolean;
   stats: { runs: number; wins: number; kills: number };
+  /** lang boşsa cihaz dili */
+  settings: { lang: string; sfx: boolean; music: boolean };
 }
 
 export function newSave(now = Date.now()): SaveData {
@@ -54,6 +56,7 @@ export function newSave(now = Date.now()): SaveData {
     afkSince: now,
     general: false,
     stats: { runs: 0, wins: 0, kills: 0 },
+    settings: { lang: '', sfx: true, music: true },
   };
 }
 

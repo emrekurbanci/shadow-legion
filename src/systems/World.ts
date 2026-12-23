@@ -27,6 +27,9 @@ export class World {
   enemyCap: number = LIMITS.enemies;
   /** Final boss yenildi: koşu kazanıldı, dövüş bitti */
   won = false;
+  /** Ekranda görünen alanın yarısı (geniş ekranda büyür) */
+  viewHW = 270;
+  viewHH = 480;
   /** Sahnedeki boss (yoksa null) */
   boss: Enemy | null = null;
   minibossDone = false;

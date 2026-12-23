@@ -1,11 +1,14 @@
 import Phaser from 'phaser';
 import { CARDS, CSS, FONT, PALETTE, RUN, VIEW } from '../config';
 import { ATLAS, FONT_KEY, FR, TEX } from '../art';
+import { play, setAudio } from '../audio';
+import { persist, save } from '../meta/save';
 import { params } from '../params';
+import { centerColumn, MAX_W } from '../ui/screen';
 import { t } from '../i18n';
 import { fmtTime } from '../meta/time';
 import { HEAL_CARD } from '../systems/LevelUp';
-import { makeButton, textStyle } from '../ui/Button';
+import { fit, makeButton, textStyle, wrap } from '../ui/Button';
 import { safeTopGame } from '../ui/safeArea';
 import type { RunScene } from './Run';
 
@@ -23,13 +26,14 @@ export class HudScene extends Phaser.Scene {
   private hpFill!: Phaser.GameObjects.Image;
   private xpFill!: Phaser.GameObjects.Image;
   private bossFill!: Phaser.GameObjects.Image;
-  private bossUi: (Phaser.GameObjects.Image | Phaser.GameObjects.BitmapText)[] = [];
-  private bossName!: Phaser.GameObjects.BitmapText;
+  private bossUi: (Phaser.GameObjects.Image | Phaser.GameObjects.Text)[] = [];
+  private bossName!: Phaser.GameObjects.Text;
   private dbg: Phaser.GameObjects.BitmapText | null = null;
   private textT = 0;
   private lvText!: Phaser.GameObjects.BitmapText;
   private timeText!: Phaser.GameObjects.BitmapText;
   private killText!: Phaser.GameObjects.BitmapText;
+  private killLabel!: Phaser.GameObjects.Text;
   private armyText!: Phaser.GameObjects.BitmapText;
   private banner!: Phaser.GameObjects.Text;
   private bannerHold = 0;
@@ -66,6 +70,10 @@ export class HudScene extends Phaser.Scene {
       .setAlpha(0)
       .setBlendMode(Phaser.BlendModes.ADD);
 
+    centerColumn(this, (w) => {
+      this.lowHp.setDisplaySize(w, VIEW.h);
+      this.legionGlow.setDisplaySize(w, VIEW.h);
+    });
     this.oy = safeTopGame();
     const top = 22 + this.oy;
     this.textT = 0;
@@ -81,16 +89,23 @@ export class HudScene extends Phaser.Scene {
 
     const bt = (x: number, y: number, size: number, c: number, ox: number): Phaser.GameObjects.BitmapText =>
       this.add.bitmapText(x, y, FONT_KEY, '', size).setOrigin(ox, 0).setTint(c);
-    this.lvText = bt(PAD, top + 32, 19, PALETTE.gold, 0);
+    // Etiketler sabit yazı (her dil/alfabe), sayılar bitmap font (sık değişir)
+    const lab = (x: number, y: number, s: string, size: number, c: string): Phaser.GameObjects.Text =>
+      this.add.text(x, y, s, { ...textStyle(size, c), stroke: '#000', strokeThickness: 4 }).setOrigin(0, 0.5);
+    const ly = top + 45;
+    const l1 = lab(PAD, ly, t('hud.level'), 18, CSS.gold);
+    const l2 = lab(PAD, ly + 28, t('hud.army'), 18, CSS.shadowLight);
+    this.killLabel = lab(0, ly, t('hud.kills'), 18, CSS.ink).setOrigin(1, 0.5);
+    this.lvText = bt(PAD + l1.width + 6, top + 32, 19, PALETTE.gold, 0);
     this.timeText = bt(cx, top + 32, 22, PALETTE.ink, 0.5);
     this.killText = bt(VIEW.w - PAD, top + 32, 19, PALETTE.ink, 1);
-    this.armyText = bt(PAD, top + 60, 19, PALETTE.shadowLight, 0);
+    this.armyText = bt(PAD + l2.width + 6, top + 60, 19, PALETTE.shadowLight, 0);
     this.dbg = params.debug ? bt(PAD, VIEW.h - 90, 15, 0x9dff9d, 0) : null;
 
     // Boss can barı
     const by = top + 100;
     const bx = cx - BOSS_W / 2;
-    this.bossName = bt(cx, by - 30, 20, 0xff8a9a, 0.5);
+    this.bossName = lab(cx, by - 17, '', 19, '#ff8a9a').setOrigin(0.5);
     this.bossFill = bar(bx, by, BOSS_W, 12, 0xff2e63);
     this.bossUi = [
       bar(bx - 3, by - 3, BOSS_W + 6, 18, 0x000000, 0.85),
@@ -107,7 +122,7 @@ export class HudScene extends Phaser.Scene {
         stroke: '#1a0c33',
         strokeThickness: 7,
         align: 'center',
-        wordWrap: { width: VIEW.w - 60 },
+        wordWrap: wrap(VIEW.w - 60),
       })
       .setOrigin(0.5)
       .setAlpha(0);
@@ -155,7 +170,7 @@ export class HudScene extends Phaser.Scene {
       this.textT = TEXT_EVERY;
       if (p.lv !== L.lv) {
         L.lv = p.lv;
-        this.lvText.setText(t('hud.level', { n: p.lv }));
+        this.lvText.setText(String(p.lv));
       }
       const sec = Math.floor(w.t);
       if (sec !== L.t) {
@@ -164,12 +179,13 @@ export class HudScene extends Phaser.Scene {
       }
       if (w.kills !== L.kills) {
         L.kills = w.kills;
-        this.killText.setText(t('hud.kills', { n: w.kills }));
+        this.killText.setText(String(w.kills));
+        this.killLabel.x = VIEW.w - PAD - this.killText.width - 6;
       }
       if (w.army !== L.army || w.st.armyLimit !== L.limit) {
         L.army = w.army;
         L.limit = w.st.armyLimit;
-        this.armyText.setText(t('hud.army', { n: w.army, max: w.st.armyLimit }));
+        this.armyText.setText(`${w.army}/${w.st.armyLimit}`);
       }
       if (this.dbg) {
         const f = this.run.perf;
@@ -190,13 +206,14 @@ export class HudScene extends Phaser.Scene {
 
     // Joystick görseli
     const j = this.run.joy;
+    const sx = this.cameras.main.scrollX;
     if (j.active) {
       const dx = j.px - j.ox;
       const dy = j.py - j.oy;
       const m = Math.sqrt(dx * dx + dy * dy);
       const k = m > 60 ? 60 / m : 1;
-      this.joyBase.setVisible(true).setPosition(j.ox, j.oy);
-      this.joyKnob.setVisible(true).setPosition(j.ox + dx * k, j.oy + dy * k);
+      this.joyBase.setVisible(true).setPosition(j.ox + sx, j.oy);
+      this.joyKnob.setVisible(true).setPosition(j.ox + sx + dx * k, j.oy + dy * k);
     } else {
       this.joyBase.setVisible(false);
       this.joyKnob.setVisible(false);
@@ -236,7 +253,7 @@ export class HudScene extends Phaser.Scene {
   }
 
   private dim(): void {
-    const r = this.add.rectangle(VIEW.w / 2, VIEW.h / 2, VIEW.w, VIEW.h, 0x07050b, 0.82).setInteractive();
+    const r = this.add.rectangle(VIEW.w / 2, VIEW.h / 2, MAX_W, VIEW.h, 0x07050b, 0.82).setInteractive();
     this.overlay.push(r);
   }
 
@@ -246,7 +263,7 @@ export class HudScene extends Phaser.Scene {
     s: string,
     style: Phaser.Types.GameObjects.Text.TextStyle,
   ): Phaser.GameObjects.Text {
-    const o = this.add.text(x, y, s, style).setOrigin(0.5);
+    const o = fit(this.add.text(x, y, s, style).setOrigin(0.5), VIEW.w - 30);
     this.overlay.push(o);
     return o;
   }
@@ -311,7 +328,7 @@ export class HudScene extends Phaser.Scene {
     const desc = this.add.text(-w / 2 + 108, -h / 2 + 52, t(`card.${key}.desc`, { v: card?.disp ?? 0 }), {
       ...textStyle(16, CSS.inkDim),
       fontStyle: '500',
-      wordWrap: { width: w - 128 },
+      wordWrap: wrap(w - 128),
     });
     // seviye noktaları
     const dots = this.add.graphics();
@@ -339,7 +356,11 @@ export class HudScene extends Phaser.Scene {
     cont.setInteractive({ useHandCursor: true });
     cont.on('pointerdown', () => cont.setScale(0.97));
     cont.on('pointerout', () => cont.setScale(1));
-    cont.on('pointerup', () => this.run.pickChoice(i));
+    fit(name, w - 108 - 24 - tag.width);
+    cont.on('pointerup', () => {
+      play('click');
+      this.run.pickChoice(i);
+    });
     return cont;
   }
 
@@ -364,7 +385,7 @@ export class HudScene extends Phaser.Scene {
       ...textStyle(16, CSS.ink),
       fontStyle: '500',
       align: 'center',
-      wordWrap: { width: VIEW.w - 80 },
+      wordWrap: wrap(VIEW.w - 80),
     });
 
     this.overlay.push(
@@ -390,5 +411,24 @@ export class HudScene extends Phaser.Scene {
         tone: 'dim',
       }),
     );
+    // Ses / müzik
+    const st = save.settings;
+    (['sfx', 'music'] as const).forEach((k, i) => {
+      const label = (): string => `${t(k === 'sfx' ? 'set.sound' : 'set.music')} ${st[k] ? '✓' : '✕'}`;
+      const b = makeButton(
+        this,
+        cx + (i === 0 ? -77 : 77),
+        800,
+        label(),
+        () => {
+          st[k] = !st[k];
+          setAudio(st.sfx, st.music);
+          persist();
+          this.openPause();
+        },
+        { w: 146, h: 54, fontSize: 18, tone: st[k] ? 'shadow' : 'dim' },
+      );
+      this.overlay.push(b);
+    });
   }
 }

@@ -16,7 +16,8 @@
     "test:e2e": "playwright test",
     "check": "npm run lint && npm run typecheck && npm run test",
     "cap:sync": "npm run build && cap sync android",
-    "resources": "node scripts/gen-resources.mjs && capacitor-assets generate --android --iconBackgroundColor '#1a1424' --splashBackgroundColor '#0d0a14'"
+    "resources": "node scripts/gen-resources.mjs && capacitor-assets generate --android --iconBackgroundColor '#1a1424' --splashBackgroundColor '#0d0a14'",
+    "build:portal": "vite build --base ./ --outDir dist-portal"
   },
   "dependencies": {
     "@capacitor/app": "~8.1.2",

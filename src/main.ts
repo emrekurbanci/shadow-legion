@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import '@fontsource/cinzel/600.css';
 import '@fontsource/cinzel/800.css';
 import { PALETTE, VIEW } from './config';
+import { initAudio } from './audio';
 import { initLang } from './i18n';
 import { initNative } from './native';
 import { BootScene } from './scenes/Boot';
@@ -11,13 +12,16 @@ import { MetaScene } from './scenes/Meta';
 import { PreloadScene } from './scenes/Preload';
 import { ResultsScene } from './scenes/Results';
 import { RunScene } from './scenes/Run';
+import { SettingsScene } from './scenes/Settings';
+import { screenWidth } from './ui/screen';
 
 initLang();
+initAudio();
 
 const game = new Phaser.Game({
   type: Phaser.AUTO, // WebGL; desteklenmezse Canvas'a düşer
   parent: 'game',
-  width: VIEW.w,
+  width: screenWidth(window.innerWidth, window.innerHeight),
   height: VIEW.h,
   backgroundColor: PALETTE.bg,
   scale: {
@@ -26,9 +30,15 @@ const game = new Phaser.Game({
   },
   // antialiasGL (MSAA) kapalı: 2B sprite'larda kazancı yok, mobil GPU'da maliyeti var
   render: { antialias: true, antialiasGL: false, powerPreference: 'high-performance' },
+  audio: { noAudio: true }, // sesi src/audio.ts üretir
   input: { activePointers: 3 },
   fps: { target: 60, smoothStep: true },
-  scene: [BootScene, PreloadScene, MenuScene, MetaScene, RunScene, HudScene, ResultsScene],
+  scene: [BootScene, PreloadScene, MenuScene, MetaScene, SettingsScene, RunScene, HudScene, ResultsScene],
+});
+
+window.addEventListener('resize', () => {
+  const w = screenWidth(window.innerWidth, window.innerHeight);
+  if (w !== game.scale.gameSize.width) game.scale.setGameSize(w, VIEW.h);
 });
 
 initNative(game);

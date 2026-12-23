@@ -100,9 +100,6 @@ export const PLAYER = {
   stormBaseDmg: 26,
   stormPerLvDmg: 10,
   stormR: 46,
-  /** Yıldırım yalnızca ekranda görünen düşmanlara düşer (yarım genişlik/yükseklik) */
-  stormHalfW: 250,
-  stormHalfH: 420,
   gemFly: 380,
   gemHealAmount: 30,
   /** level başına gereken XP: base + perLevel*L + quad*L² */

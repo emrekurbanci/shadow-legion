@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { ENEMY_DEFS, FX, HITSTOP_KILL, LIMITS, QUALITY, RUN, SHADOW_SCALE, SIM, VIEW } from '../config';
 import { ATLAS, FONT_KEY, FR, groundKey, WALK_FRAMES } from '../art';
+import { play, playEvents, setMood } from '../audio';
 import { applyRun, metaBonus, takeGeneral } from '../meta/progress';
 import { persist, save } from '../meta/save';
 import { params } from '../params';
@@ -9,6 +10,7 @@ import { EV } from '../systems/Events';
 import { applyCard, rollChoices } from '../systems/LevelUp';
 import { GENERAL_KIND } from '../systems/ShadowArmy';
 import { World } from '../systems/World';
+import { MAX_W } from '../ui/screen';
 import { Joystick } from '../ui/Joystick';
 import type { ResultsData } from './Results';
 
@@ -118,8 +120,7 @@ export class RunScene extends Phaser.Scene {
     cam.fadeIn(250);
 
     this.ground = this.add
-      .tileSprite(0, 0, VIEW.w, VIEW.h, groundKey(this.world.chapter))
-      .setOrigin(0)
+      .tileSprite(0, VIEW.h / 2, MAX_W, VIEW.h, groundKey(this.world.chapter))
       .setScrollFactor(0)
       .setDepth(D.ground);
 
@@ -158,10 +159,37 @@ export class RunScene extends Phaser.Scene {
     if (params.bot || params.debug) {
       (window as unknown as { __SL: unknown }).__SL = { run: this, world: this.world };
     }
+    setMood('run');
+    this.fitView();
+    this.scale.on('resize', this.fitView, this);
+    this.input.keyboard?.on('keydown', this.onKey);
     this.render(0);
   }
 
+  /** Geniş ekranda dünya biraz yakınlaşır: karakterler küçük kalmasın. */
+  private fitView(): void {
+    const cam = this.cameras.main;
+    const w = this.scale.gameSize.width;
+    cam.setSize(w, VIEW.h);
+    cam.setZoom(w > VIEW.h ? 1.3 : 1);
+    this.world.viewHW = w / 2 / cam.zoom;
+    this.world.viewHH = VIEW.h / 2 / cam.zoom;
+  }
+
+  /** Klavye: 1-2-3 kart seçer, P duraklatır. */
+  private onKey = (e: KeyboardEvent): void => {
+    if (this.state === 'levelup') {
+      const i = Number(e.key) - 1;
+      if (i >= 0 && i < this.choices.length) {
+        play('click');
+        this.pickChoice(i);
+      }
+    } else if (e.key === 'p' || e.key === 'P') this.togglePause();
+  };
+
   private cleanup(): void {
+    this.scale.off('resize', this.fitView, this);
+    this.input.keyboard?.off('keydown', this.onKey);
     this.input.keyboard?.off('keydown-ESC', this.onBack);
     this.game.events.off('back-button', this.onBack);
     this.game.events.off('app-pause', this.onAppPause);
@@ -320,6 +348,7 @@ export class RunScene extends Phaser.Scene {
 
   private onDeath(): void {
     this.state = 'dead';
+    setMood('off');
     this.joy.setEnabled(false);
     this.cameras.main.shake(300, 0.012);
     this.finish(1100);
@@ -336,18 +365,22 @@ export class RunScene extends Phaser.Scene {
 
   private drainEvents(): void {
     const ev = this.world.ev;
+    playEvents(ev);
     const cam = this.cameras.main;
     for (let i = 0; i < ev.count; i++) {
       switch (ev.kind[i]) {
         case EV.KILL_ELITE:
           this.hitstop = HITSTOP_KILL;
+          if (!this.world.boss) setMood('run');
           cam.shake(140, 0.004);
           break;
         case EV.BOSS_SPAWN:
           cam.shake(500, 0.006);
+          setMood('boss');
           this.events.emit('boss', ev.v[i] === 1);
           break;
         case EV.VICTORY:
+          setMood('off');
           cam.shake(600, 0.01);
           cam.flash(400, 200, 170, 255);
           this.events.emit('victory');
@@ -371,9 +404,10 @@ export class RunScene extends Phaser.Scene {
     const w = this.world;
     const p = w.p;
     const cam = this.cameras.main;
-    cam.scrollX = p.x - VIEW.w / 2;
+    cam.scrollX = p.x - cam.width / 2;
     cam.scrollY = p.y - VIEW.h / 2;
-    this.ground.tilePositionX = cam.scrollX;
+    this.ground.x = cam.width / 2;
+    this.ground.tilePositionX = p.x - MAX_W / 2;
     this.ground.tilePositionY = cam.scrollY;
     const t = w.t;
 
