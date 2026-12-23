@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { ENEMY_DEFS, FX, HITSTOP_KILL, LIMITS, QUALITY, RUN, SHADOW_SCALE, SIM, VIEW } from '../config';
-import { ATLAS, FONT_KEY, FR, TEX, WALK_FRAMES } from '../art';
-import { saveGeneral, takeGeneral } from '../meta/general';
+import { ATLAS, FONT_KEY, FR, groundKey, WALK_FRAMES } from '../art';
+import { applyRun, metaBonus, takeGeneral } from '../meta/progress';
+import { persist, save } from '../meta/save';
 import { params } from '../params';
 import { Bot } from '../systems/Bot';
 import { EV } from '../systems/Events';
@@ -25,6 +26,11 @@ const ARCHER_FR = frames('s_archer');
 const HERO_FR = frames('hero');
 const RANGED = ENEMY_DEFS.findIndex((d) => d.ai === 'ranged');
 
+const mulColor = (a: number, b: number): number =>
+  (Math.round((((a >> 16) & 255) * ((b >> 16) & 255)) / 255) << 16) |
+  (Math.round((((a >> 8) & 255) * ((b >> 8) & 255)) / 255) << 8) |
+  Math.round(((a & 255) * (b & 255)) / 255);
+
 /** Bir kez düşük kaliteye düşen cihaz, oturum boyunca orada kalır. */
 let lowQuality = false;
 
@@ -40,6 +46,9 @@ export class RunScene extends Phaser.Scene {
 
   private bot: Bot | null = null;
   private endT = 0;
+  private settled = false;
+  /** Bölüme göre düşman renk tonları */
+  private tints: number[] = [];
   /** Performans ölçümü (?debug=1 ve otomatik kalite) */
   readonly perf = { avg: 16.7, worst: 0, low: false };
   private winMs = 0;
@@ -82,7 +91,11 @@ export class RunScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.world = new World(params.seed, takeGeneral());
+    this.settled = false;
+    this.world = new World(params.seed, takeGeneral(save), save.chapters.selected, metaBonus(save));
+    persist();
+    const ch = this.world.ch;
+    this.tints = ENEMY_DEFS.map((d) => (d.boss?.final ? ch.bossTint : mulColor(ch.tint, d.tint ?? 0xffffff)));
     if (params.start > 0) this.world.t = params.start;
     if (lowQuality) this.applyLowQuality();
     this.bot = params.bot ? new Bot() : null;
@@ -105,7 +118,7 @@ export class RunScene extends Phaser.Scene {
     cam.fadeIn(250);
 
     this.ground = this.add
-      .tileSprite(0, 0, VIEW.w, VIEW.h, TEX.ground)
+      .tileSprite(0, 0, VIEW.w, VIEW.h, groundKey(this.world.chapter))
       .setOrigin(0)
       .setScrollFactor(0)
       .setDepth(D.ground);
@@ -171,11 +184,43 @@ export class RunScene extends Phaser.Scene {
   }
 
   restart(): void {
+    this.settle();
     this.scene.restart();
   }
 
+  /** Yarıda bırakılan koşunun kazancı da verilir; sonuç ekranına gider. */
   toMenu(): void {
-    this.scene.start('Menu');
+    this.scene.start('Results', this.results());
+  }
+
+  /** Koşunun ödülünü kayda işler (bir koşu için yalnızca bir kez). */
+  private settle(): ResultsData['reward'] {
+    const w = this.world;
+    if (this.settled) return null;
+    this.settled = true;
+    const r = applyRun(save, {
+      chapter: w.chapter,
+      time: w.t,
+      kills: w.kills,
+      raised: w.raised,
+      miniboss: w.minibossKilled,
+      won: w.won,
+    });
+    persist();
+    return r;
+  }
+
+  private results(): ResultsData {
+    const w = this.world;
+    return {
+      chapter: w.chapter,
+      time: w.t,
+      kills: w.kills,
+      level: w.p.lv,
+      peakArmy: w.peakArmy,
+      won: w.won,
+      reward: this.settle(),
+    };
   }
 
   private openLevelUp(): void {
@@ -266,7 +311,6 @@ export class RunScene extends Phaser.Scene {
       } else if (this.state === 'victory' && this.endT > 0) {
         this.endT -= dtReal;
         if (this.endT <= 0) {
-          saveGeneral();
           this.finish(700);
         }
       }
@@ -284,18 +328,10 @@ export class RunScene extends Phaser.Scene {
   private finish(ms: number): void {
     const cam = this.cameras.main;
     this.joy.setEnabled(false);
+    // Ödül hemen kaydedilir: oyuncu kararma sırasında uygulamayı kapatsa da kazancı durur
+    const data = this.results();
     cam.fadeOut(ms, 13, 10, 20);
-    cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
-      const w = this.world;
-      const data: ResultsData = {
-        time: w.t,
-        kills: w.kills,
-        level: w.p.lv,
-        peakArmy: w.peakArmy,
-        won: w.won,
-      };
-      this.scene.start('Results', data);
-    });
+    cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('Results', data));
   }
 
   private drainEvents(): void {
@@ -404,7 +440,7 @@ export class RunScene extends Phaser.Scene {
           // ADD: parlar ama çizim (yüz, kanat) görünür kalır
           if (fl === 1) s.setTint(0x808080).setTintMode(Phaser.TintModes.ADD);
           else if (fl === 2) s.setTint(0xb00010).setTintMode(Phaser.TintModes.ADD);
-          else s.setTint(def.tint ?? 0xffffff).setTintMode(Phaser.TintModes.MULTIPLY);
+          else s.setTint(this.tints[e.type]).setTintMode(Phaser.TintModes.MULTIPLY);
         }
       } else if (s.visible) {
         s.setVisible(false);

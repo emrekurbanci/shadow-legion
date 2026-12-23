@@ -127,7 +127,7 @@ describe('Bot simülasyonu (headless, 5 dk)', () => {
 
   it('300 düşman + 80 gölge adımı 16 ms bütçesinin çok altında', () => {
     const w = new World(5);
-    w.st.metaArmyLimit = 60;
+    w.st.meta = { ...w.st.meta, army: 60 };
     w.st.derive(w.mods);
     // 300 düşman ve 80 gölgeyi doldur
     for (let i = 0; i < 80; i++) {

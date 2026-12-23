@@ -1,10 +1,27 @@
 import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
+import { Preferences } from '@capacitor/preferences';
 import type Phaser from 'phaser';
 
 /** Capacitor (Android) altında mıyız? Web'de (GitHub Pages) false. */
 export function isNative(): boolean {
   return Capacitor.isNativePlatform();
+}
+
+const SAVE_KEY = 'sl_save';
+
+/** Android'de kayıt ayrıca Preferences'ta durur: WebView verisi temizlense de ilerleme kaybolmaz. */
+export async function readNativeSave(): Promise<string | null> {
+  if (!isNative()) return null;
+  try {
+    return (await Preferences.get({ key: SAVE_KEY })).value;
+  } catch {
+    return null;
+  }
+}
+
+export function writeNativeSave(txt: string): void {
+  if (isNative()) void Preferences.set({ key: SAVE_KEY, value: txt }).catch(() => undefined);
 }
 
 /**

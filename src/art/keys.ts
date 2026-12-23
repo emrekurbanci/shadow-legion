@@ -10,7 +10,6 @@ export const TEX = {
   joyBase: 'joy_base',
   joyKnob: 'joy_knob',
   pause: 'pause_btn',
-  ground: 'ground_0',
 } as const;
 
 /** Atlas kareleri. Karakterler: `${id}_${kare}`; gölge kopyaları: `s_${id}_${kare}`. */

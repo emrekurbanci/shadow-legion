@@ -56,7 +56,7 @@ export function killEnemy(w: World, e: Enemy): void {
       w.finalKilled = true;
       w.finalX = e.x;
       w.finalY = e.y;
-    }
+    } else w.minibossKilled = true;
     dropGems(w, e, 12, PLAYER.gemBigValue, true);
     dropHeal(w, e.x, e.y);
   } else {
@@ -90,14 +90,14 @@ export function killSelfDestruct(w: World, e: Enemy): void {
   const p = w.p;
   const dx = p.x - e.x;
   const dy = p.y - e.y;
-  if (dx * dx + dy * dy < (R + p.r) * (R + p.r)) hurtPlayer(w, def.dmg);
+  if (dx * dx + dy * dy < (R + p.r) * (R + p.r)) hurtPlayer(w, e.dmg);
   const n = w.hashS.query(e.x, e.y, R + 20, w.qb);
   for (let i = 0; i < n; i++) {
     const s = w.shadows.all[w.qb[i]];
     if (!s.active) continue;
     const sx = s.x - e.x;
     const sy = s.y - e.y;
-    if (sx * sx + sy * sy < (R + s.r) * (R + s.r)) hurtShadow(w, s, def.dmg * 1.5);
+    if (sx * sx + sy * sy < (R + s.r) * (R + s.r)) hurtShadow(w, s, e.dmg * 1.5);
   }
   spawnRing(w, e.x, e.y, R, 0xff6a3d, 0.3);
   spawnSparks(w, e.x, e.y, 0xff8a3d, 8);

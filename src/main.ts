@@ -7,6 +7,7 @@ import { initNative } from './native';
 import { BootScene } from './scenes/Boot';
 import { HudScene } from './scenes/Hud';
 import { MenuScene } from './scenes/Menu';
+import { MetaScene } from './scenes/Meta';
 import { PreloadScene } from './scenes/Preload';
 import { ResultsScene } from './scenes/Results';
 import { RunScene } from './scenes/Run';
@@ -27,7 +28,7 @@ const game = new Phaser.Game({
   render: { antialias: true, antialiasGL: false, powerPreference: 'high-performance' },
   input: { activePointers: 3 },
   fps: { target: 60, smoothStep: true },
-  scene: [BootScene, PreloadScene, MenuScene, RunScene, HudScene, ResultsScene],
+  scene: [BootScene, PreloadScene, MenuScene, MetaScene, RunScene, HudScene, ResultsScene],
 });
 
 initNative(game);

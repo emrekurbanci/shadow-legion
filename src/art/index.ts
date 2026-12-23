@@ -4,6 +4,7 @@ import { generateFont } from './font';
 import { generateGround } from './ground';
 import { generateUi } from './ui';
 
+export { groundKey } from './ground';
 export { ATLAS, FONT_KEY, FR, TEX, WALK_FRAMES } from './keys';
 
 /** Tüm görseller açılışta kodla üretilir. Dış asset yok. */

@@ -30,8 +30,8 @@ test('menü açılır ve Başla ile koşu başlar', async ({ page }) => {
   await page.goto('./?debug=1&lang=tr');
   await expect(page.locator('canvas')).toBeVisible();
   await page.waitForTimeout(1500);
-  // "Başla" butonu (540x960 görünümde ~ (270, 800))
-  await page.mouse.click(270, 800);
+  // "Başla" butonu (540x960 görünümde ~ (270, 772))
+  await page.mouse.click(270, 772);
   await page.waitForFunction(() => window.__SL?.world !== undefined, undefined, { timeout: 10_000 });
   await page.waitForTimeout(1500);
   const t = await page.evaluate(() => window.__SL!.world.t);

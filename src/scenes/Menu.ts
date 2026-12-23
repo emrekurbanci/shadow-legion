@@ -1,10 +1,14 @@
 import Phaser from 'phaser';
-import { CSS, FONT, VIEW } from '../config';
-import { ATLAS, TEX, WALK_FRAMES } from '../art';
-import { hasGeneral } from '../meta/general';
+import { CSS, VIEW } from '../config';
+import { ATLAS, groundKey, TEX, WALK_FRAMES } from '../art';
 import { t } from '../i18n';
-import { fmtTime, loadBest } from '../meta/bestTime';
+import { CHAPTERS } from '../meta/data';
+import { badge } from '../meta/progress';
+import { persist, save } from '../meta/save';
+import { fmtTime } from '../meta/time';
 import { makeButton, textStyle } from '../ui/Button';
+import { addDot, currencyBar } from '../ui/widgets';
+import type { MetaTab } from './Meta';
 
 export class MenuScene extends Phaser.Scene {
   private ground!: Phaser.GameObjects.TileSprite;
@@ -15,12 +19,12 @@ export class MenuScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.ground = this.add.tileSprite(0, 0, VIEW.w, VIEW.h, TEX.ground).setOrigin(0);
+    this.ground = this.add.tileSprite(0, 0, VIEW.w, VIEW.h, groundKey(save.chapters.selected)).setOrigin(0);
     this.add.image(VIEW.w / 2, VIEW.h / 2, TEX.vignette).setDisplaySize(VIEW.w, VIEW.h);
 
     // Süs: muhafız ve etrafında gölge ordusu
     const cx = VIEW.w / 2;
-    const cy = 560;
+    const cy = 530;
     this.figures = [];
     const boss = this.add
       .image(cx, cy - 150, ATLAS, 's_boss_0')
@@ -69,63 +73,110 @@ export class MenuScene extends Phaser.Scene {
       .setBlendMode(Phaser.BlendModes.ADD)
       .setDepth(1);
 
+    currencyBar(this);
     this.add
-      .text(cx, 150, t('game.title'), {
-        ...textStyle(54, CSS.gold, true),
+      .text(cx, 128, t('game.title'), {
+        ...textStyle(52, CSS.gold, true),
         stroke: '#000000',
         strokeThickness: 6,
         align: 'center',
       })
       .setOrigin(0.5)
       .setDepth(10);
-    this.add
-      .text(cx, 235, t('game.subtitle'), {
-        ...textStyle(18, CSS.shadowLight),
-        fontStyle: '500',
-        align: 'center',
-        wordWrap: { width: VIEW.w - 80 },
-      })
-      .setOrigin(0.5)
-      .setDepth(10);
 
-    makeButton(this, cx, 800, t('menu.start'), () => this.start(), {
-      w: 300,
-      h: 68,
-      fontSize: 28,
-      depth: 10,
-    });
-    this.add
-      .text(cx, 880, t('menu.hint'), {
-        ...textStyle(14, CSS.inkDim),
-        fontStyle: '500',
-        align: 'center',
-        wordWrap: { width: VIEW.w - 80 },
-      })
-      .setOrigin(0.5)
-      .setDepth(10);
-    if (hasGeneral()) {
+    this.chapterPicker(cx, 212);
+
+    const label = (y: number, s: string, color: string): Phaser.GameObjects.Text =>
       this.add
-        .text(cx, 748, t('menu.general'), {
-          ...textStyle(16, CSS.shadowLight),
+        .text(cx, y, s, {
+          ...textStyle(16, color),
           stroke: '#000',
           strokeThickness: 4,
+          align: 'center',
+          wordWrap: { width: VIEW.w - 60 },
         })
         .setOrigin(0.5)
         .setDepth(10);
-    }
-    const best = loadBest();
-    if (best > 0) {
-      this.add
-        .text(cx, 925, t('menu.best', { t: fmtTime(best) }), {
-          ...textStyle(15, CSS.gold),
-          fontFamily: FONT.body,
-        })
-        .setOrigin(0.5)
-        .setDepth(10);
-    }
+    if (save.general) label(718, t('menu.general'), CSS.shadowLight);
+
+    const go = makeButton(this, cx, 772, t('menu.start'), () => this.start(), {
+      w: 320,
+      h: 70,
+      fontSize: 30,
+      depth: 10,
+    });
+    this.tweens.add({ targets: go, scale: 1.03, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+
+    // Yeni oyuncuya kontrol, eskisine rekor
+    const best = save.chapters.best[save.chapters.selected];
+    label(
+      832,
+      save.stats.runs === 0 || best === 0 ? t('menu.hint') : t('menu.best', { t: fmtTime(best) }),
+      CSS.inkDim,
+    );
+
+    const now = Date.now();
+    const nav: [MetaTab, string, boolean][] = [
+      ['talents', 'gem_big', badge.talents(save)],
+      ['gear', 'armor', badge.gear(save)],
+      ['rewards', 'chest', badge.rewards(save, now)],
+    ];
+    nav.forEach(([tab, icon, dot], i) => {
+      const x = cx + (i - 1) * 168;
+      const b = makeButton(this, x, 902, '', () => this.scene.start('Meta', { tab }), {
+        w: 156,
+        h: 84,
+        tone: 'dim',
+        depth: 10,
+      });
+      b.add(this.add.image(0, -14, ATLAS, icon).setScale(3));
+      b.add(this.add.text(0, 25, t(`nav.${tab}`), textStyle(16, CSS.ink)).setOrigin(0.5));
+      if (dot) b.add(addDot(this, 68, -32));
+    });
 
     this.input.keyboard?.once('keydown-ENTER', () => this.start());
     this.input.keyboard?.once('keydown-SPACE', () => this.start());
+  }
+
+  private chapterPicker(cx: number, y: number): void {
+    const c = save.chapters;
+    const i = c.selected;
+    const outline = { stroke: '#000000', strokeThickness: 5 };
+    this.add
+      .text(cx, y - 14, t('menu.chapter', { n: i + 1 }), { ...textStyle(16, CSS.inkDim), ...outline })
+      .setOrigin(0.5)
+      .setDepth(10);
+    this.add
+      .text(cx, y + 14, t(`chapter.${CHAPTERS[i].id}`), { ...textStyle(26, CSS.ink, true), ...outline })
+      .setOrigin(0.5)
+      .setDepth(10);
+    const step = (d: number): void => {
+      c.selected = i + d;
+      persist();
+      this.scene.restart();
+    };
+    if (i > 0) makeButton(this, 50, y, '‹', () => step(-1), { w: 60, h: 60, fontSize: 34, depth: 10 });
+    if (i + 1 < CHAPTERS.length) {
+      const open = i + 1 < c.unlocked;
+      const b = makeButton(this, VIEW.w - 50, y, '›', () => open && step(1), {
+        w: 60,
+        h: 60,
+        fontSize: 34,
+        depth: 10,
+        tone: open ? 'gold' : 'dim',
+      });
+      if (!open) {
+        b.setAlpha(0.45);
+        this.add
+          .text(cx, y + 44, t('menu.locked', { name: t(`chapter.${CHAPTERS[i].id}`) }), {
+            ...textStyle(14, CSS.inkDim),
+            ...outline,
+            strokeThickness: 4,
+          })
+          .setOrigin(0.5)
+          .setDepth(10);
+      }
+    }
   }
 
   private start(): void {

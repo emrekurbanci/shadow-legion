@@ -3,7 +3,7 @@ import { CARDS, CSS, FONT, PALETTE, RUN, VIEW } from '../config';
 import { ATLAS, FONT_KEY, FR, TEX } from '../art';
 import { params } from '../params';
 import { t } from '../i18n';
-import { fmtTime } from '../meta/bestTime';
+import { fmtTime } from '../meta/time';
 import { HEAL_CARD } from '../systems/LevelUp';
 import { makeButton, textStyle } from '../ui/Button';
 import { safeTopGame } from '../ui/safeArea';
@@ -214,7 +214,7 @@ export class HudScene extends Phaser.Scene {
   }
 
   private onBoss(final: boolean): void {
-    const name = t(final ? 'boss.final' : 'boss.mini');
+    const name = t(final ? `boss.final.${this.run.world.ch.id}` : 'boss.mini');
     this.bossName.setText(name);
     this.showBanner(t('hud.bossComes', { name }), '#ff6a80', 1.8);
     this.lowHp.setAlpha(0.8);

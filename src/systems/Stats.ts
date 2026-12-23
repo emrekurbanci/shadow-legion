@@ -1,4 +1,5 @@
 import { ARMY, CARDS, PLAYER, type ModKey } from '../config';
+import { NO_META, type MetaBonus } from '../meta/progress';
 
 /** Kartlardan toplanan ham bonuslar. */
 export class Mods {
@@ -58,9 +59,8 @@ export class Stats {
   shadowHpMul = 1;
   shadowDmgMul = 1;
   shadowSpdMul = 1;
-  /** Meta (yetenek ağacı) bonusları — M5'te doldurulur. */
-  metaArmyLimit = 0;
-  metaResChance = 0;
+  /** Kalıcı bonuslar (yetenek + ekipman) */
+  meta: MetaBonus = NO_META;
 
   derive(m: Mods): void {
     this.swordCount = Math.min(12, PLAYER.swordCount + m.swordCount);
@@ -69,21 +69,21 @@ export class Stats {
     this.swordDmg = PLAYER.swordDmg + m.swordDmgFlat;
     this.daggerN = PLAYER.daggerCount + m.daggerCount;
     this.daggerCd = PLAYER.daggerCd / (1 + m.daggerRatePct);
-    this.moveSpd = PLAYER.spd * (1 + m.moveSpdPct);
-    this.maxHp = PLAYER.hp + m.maxHpFlat;
+    this.moveSpd = PLAYER.spd * (1 + m.moveSpdPct + this.meta.spdPct);
+    this.maxHp = PLAYER.hp + m.maxHpFlat + this.meta.hp;
     this.regen = m.regen;
-    this.magnet = PLAYER.magnet * (1 + m.magnetPct);
+    this.magnet = PLAYER.magnet * (1 + m.magnetPct + this.meta.magnetPct);
     this.novaLv = m.nova;
     this.auraLv = m.aura;
     this.auraR = m.aura > 0 ? PLAYER.auraBaseR + m.aura * PLAYER.auraPerLvR : 0;
     this.stormLv = m.storm;
-    this.resChance = Math.min(0.9, ARMY.resChanceNormal + m.resChance + this.metaResChance);
+    this.resChance = Math.min(0.9, ARMY.resChanceNormal + m.resChance + this.meta.resChance);
     this.explodeLv = m.explode;
     this.archerChance = Math.min(0.9, m.archerChance);
     this.legionBonusPct = m.legionBonusPct;
-    this.armyLimit = Math.min(ARMY.limitMax, ARMY.limitStart + m.armyLimit + this.metaArmyLimit);
+    this.armyLimit = Math.min(ARMY.limitMax, ARMY.limitStart + m.armyLimit + this.meta.army);
     this.shadowHpMul = 1 + m.shadowHpPct;
-    this.shadowDmgMul = 1 + m.shadowDmgPct;
+    this.shadowDmgMul = 1 + m.shadowDmgPct + this.meta.shadePct;
     this.shadowSpdMul = 1 + m.shadowSpdPct;
   }
 }

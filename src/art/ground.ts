@@ -1,30 +1,12 @@
 import Phaser from 'phaser';
-import { TEX } from './keys';
+import { CHAPTERS, type ChapterDef } from '../meta/data';
 
-export interface GroundPalette {
-  stones: string[];
-  gap: string;
-  light: string;
-  dark: string;
-  moss: string;
-  bone: string;
-}
+type GroundPalette = ChapterDef['ground'];
 
-export const GROUND_DEFAULT: GroundPalette = {
-  stones: ['#231c33', '#272038', '#20192e', '#2a223d'],
-  gap: '#130e1d',
-  light: '#342b4a',
-  dark: '#1a1427',
-  moss: '#2f4230',
-  bone: '#6f6780',
-};
+export const groundKey = (chapter: number): string => `ground_${chapter}`;
 
 /** Dikişsiz taş zemin: 128x128 sanat pikseli, 2x büyütülmüş (256x256). */
-export function generateGround(
-  scene: Phaser.Scene,
-  key: string = TEX.ground,
-  pal: GroundPalette = GROUND_DEFAULT,
-): void {
+function drawGround(scene: Phaser.Scene, key: string, pal: GroundPalette): void {
   const N = 256;
   const tex = scene.textures.createCanvas(key, N, N);
   if (!tex) return;
@@ -84,4 +66,8 @@ export function generateGround(
   px(99, 103, 1, 1, pal.gap);
   tex.refresh();
   tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+}
+
+export function generateGround(scene: Phaser.Scene): void {
+  CHAPTERS.forEach((c, i) => drawGround(scene, groundKey(i), c.ground));
 }

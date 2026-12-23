@@ -1,4 +1,5 @@
 import { ENEMY_DEFS, ENEMY_INDEX, RUN, SPAWN, WAVES, type BossDef } from '../config';
+import { CHAPTERS } from '../meta/data';
 import { EV } from './Events';
 import type { Enemy } from './entities';
 import { hurtPlayer, killSelfDestruct } from './Combat';
@@ -17,25 +18,28 @@ interface CompiledWave {
   cum: Float32Array;
   total: number;
 }
-const COMPILED: CompiledWave[] = WAVES.map((wv) => {
-  const keys = Object.keys(wv.mix);
-  const ids = new Int32Array(keys.length);
-  const cum = new Float32Array(keys.length);
-  let total = 0;
-  keys.forEach((k, i) => {
-    const idx = ENEMY_INDEX[k];
-    if (idx === undefined) throw new Error(`Bilinmeyen düşman tipi: ${k}`);
-    ids[i] = idx;
-    total += wv.mix[k];
-    cum[i] = total;
-  });
-  return { from: wv.from, rate: wv.rate, ids, cum, total };
-});
+const COMPILED: CompiledWave[][] = CHAPTERS.map((ch) =>
+  WAVES.map((wv) => {
+    const keys = Object.keys(wv.mix);
+    const ids = new Int32Array(keys.length);
+    const cum = new Float32Array(keys.length);
+    let total = 0;
+    keys.forEach((k, i) => {
+      const idx = ENEMY_INDEX[k];
+      if (idx === undefined) throw new Error(`Bilinmeyen düşman tipi: ${k}`);
+      ids[i] = idx;
+      total += wv.mix[k] * (ch.mix[k] ?? 1);
+      cum[i] = total;
+    });
+    return { from: wv.from, rate: wv.rate * ch.rate, ids, cum, total };
+  }),
+);
 
-export function currentWave(t: number): CompiledWave {
+function currentWave(chapter: number, t: number): CompiledWave {
+  const c = COMPILED[chapter];
   let i = 0;
-  while (i + 1 < COMPILED.length && t >= COMPILED[i + 1].from) i++;
-  return COMPILED[i];
+  while (i + 1 < c.length && t >= c[i + 1].from) i++;
+  return c[i];
 }
 
 export function spawnEnemy(w: World, typeIdx: number, x: number, y: number, hpMul = 1): Enemy | null {
@@ -47,9 +51,9 @@ export function spawnEnemy(w: World, typeIdx: number, x: number, y: number, hpMu
   e.x = x;
   e.y = y;
   e.r = def.r;
-  e.maxHp = e.hp = def.hp * scale * hpMul;
+  e.maxHp = e.hp = def.hp * scale * hpMul * w.ch.hp;
   e.spd = def.spd;
-  e.dmg = def.dmg;
+  e.dmg = def.dmg * w.ch.dmg;
   e.xp = def.xp;
   e.hit = 0;
   e.swordCd = 0;
@@ -104,7 +108,7 @@ export function updateSpawner(w: World, dt: number): void {
     w.bossDone = true;
     spawnBoss(w, 'boss');
   }
-  const wave = currentWave(w.t);
+  const wave = currentWave(w.chapter, w.t);
   w.spawnAcc += wave.rate * dt * (w.boss ? RUN.bossWaveMul : 1);
   while (w.spawnAcc >= 1) {
     w.spawnAcc -= 1;
@@ -151,10 +155,11 @@ function updateBoss(w: World, e: Enemy, b: BossDef, dx: number, dy: number, dt: 
   if (e.volleyT <= 0) {
     e.volleyT = b.volleyCd;
     const off = w.rng.next() * TAU;
-    for (let i = 0; i < b.volleyN; i++) {
+    const vn = b.volleyN + w.ch.volleyAdd;
+    for (let i = 0; i < vn; i++) {
       const s = w.shots.acquire();
       if (!s) break;
-      const a = off + (i * TAU) / b.volleyN;
+      const a = off + (i * TAU) / vn;
       s.kind = 2;
       s.hostile = true;
       s.x = e.x;
@@ -163,7 +168,7 @@ function updateBoss(w: World, e: Enemy, b: BossDef, dx: number, dy: number, dt: 
       s.vy = Math.sin(a) * b.volleySpd;
       s.a = a;
       s.t = 4;
-      s.dmg = b.volleyDmg;
+      s.dmg = b.volleyDmg * w.ch.dmg;
       s.pierce = 0;
       s.last0 = s.last1 = -1;
     }
@@ -237,7 +242,7 @@ export function updateEnemies(w: World, dt: number): void {
           s.vy = dy * sp;
           s.a = Math.atan2(dy, dx);
           s.t = 3;
-          s.dmg = def.projDmg ?? def.dmg;
+          s.dmg = (def.projDmg ?? def.dmg) * w.ch.dmg;
           s.pierce = 0;
           s.last0 = s.last1 = -1;
           w.ev.push(EV.SHOOT, e.x, e.y, 2);

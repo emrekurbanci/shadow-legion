@@ -372,6 +372,56 @@ export const ITEMS: Record<string, { pal: Record<string, number>; rows: string[]
     rows: ['..ggg..', '.gfffg.', 'gffwwfg', 'gfwwwfg', 'gffwwfg', '.gfffg.', '..ggg..'],
     outline: 0x2f5a12,
   },
+  coin: {
+    pal: { g: 0xe8b04a, y: 0xffe08a, w: 0xffffff, d: 0xa8701f },
+    rows: ['..ggg..', '.gyyyg.', 'gywyygd', 'gyyygyd', 'gyyygyd', '.gyygd.', '..ddd..'],
+  },
+  soulstone: {
+    pal: { v: 0x8b5cf6, l: 0xc4a8ff, w: 0xffffff, d: 0x5a30b8 },
+    rows: ['...l...', '..lwv..', '..lwv..', '.lwvvd.', '.lvvvd.', '.lvvvd.', '..vvd..', '..vvd..', '...d...'],
+  },
+  armor: {
+    pal: { a: 0x8e9bb5, A: 0xd3dcec, d: 0x5b6680, g: 0xe8b04a },
+    rows: [
+      'AA.....ad',
+      'AAAgggaad',
+      'AAAAaaaad',
+      '.AAAaaad.',
+      '.AAAaaad.',
+      '.gggAggg.',
+      '.AAAaaad.',
+      '.AAAaaad.',
+      '..AAaad..',
+    ],
+  },
+  ringitem: {
+    pal: { g: 0xe8b04a, y: 0xffe08a, r: 0xe8384f, w: 0xffffff },
+    rows: [
+      '...rr...',
+      '..rwrr..',
+      '...rr...',
+      '..yygg..',
+      '.y....g.',
+      'y......g',
+      'y......g',
+      '.y....g.',
+      '..yygg..',
+    ],
+  },
+  chest: {
+    pal: { b: 0x8a5a34, B: 0xb87a45, g: 0xe8b04a, y: 0xfff0b0, d: 0x5a3820 },
+    rows: [
+      '..BBBBBBBB..',
+      '.BBBBBBBBBB.',
+      'BBBbbbbbbBBB',
+      'gggggggggggg',
+      'bbbbbyybbbbb',
+      'bdddbyybdddb',
+      'bdddbggbdddb',
+      'bdddddddddbb',
+      'bbbbbbbbbbbb',
+    ],
+  },
   soul: {
     pal: { w: 0xffffff, l: 0xe2d4ff, v: 0xb79cf5, k: 0x3a2468 },
     rows: [

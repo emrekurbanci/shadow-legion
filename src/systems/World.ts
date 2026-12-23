@@ -4,6 +4,8 @@ import { EventBuf, EV } from './Events';
 import { updateFx } from './FxSpawn';
 import { Pool } from './Pools';
 import { Rng } from './Rng';
+import { CHAPTERS, type ChapterDef } from '../meta/data';
+import type { MetaBonus } from '../meta/progress';
 import { SpatialHash } from './SpatialHash';
 import { Mods, Stats, recomputeMods } from './Stats';
 import { updateEnemies, updateSpawner } from './EnemySpawner';
@@ -28,6 +30,7 @@ export class World {
   /** Sahnedeki boss (yoksa null) */
   boss: Enemy | null = null;
   minibossDone = false;
+  minibossKilled = false;
   bossDone = false;
   /** killEnemy işaretler (boss'un havuz slotu aynı adımda yeniden kullanılabilir) */
   finalKilled = false;
@@ -67,8 +70,15 @@ export class World {
   lost = 0;
   heroDmgMul = 1;
 
-  constructor(seed?: number, withGeneral = false) {
+  /** Oynanan bölüm (zorluk çarpanları, dalga karışımı) */
+  readonly ch: ChapterDef;
+  readonly chapter: number;
+
+  constructor(seed?: number, withGeneral = false, chapter = 0, meta?: MetaBonus) {
     this.rng = new Rng(seed);
+    this.chapter = chapter;
+    this.ch = CHAPTERS[chapter];
+    if (meta) this.st.meta = meta;
     this.reset(seed);
     if (withGeneral) this.raiseGeneral(0, -50);
   }
@@ -101,6 +111,7 @@ export class World {
     this.won = false;
     this.boss = null;
     this.minibossDone = false;
+    this.minibossKilled = false;
     this.bossDone = false;
     this.finalKilled = false;
     this.pendingLevelUps = 0;
@@ -166,7 +177,9 @@ export class World {
 
     // Lejyon bonusu (ordu eşiği)
     this.heroDmgMul =
-      (1 + this.mods.dmgPct) * (this.shadows.count >= ARMY.legionThreshold ? 1 + this.st.legionBonusPct : 1);
+      (1 + this.mods.dmgPct) *
+      (1 + this.st.meta.dmgPct) *
+      (this.shadows.count >= ARMY.legionThreshold ? 1 + this.st.legionBonusPct : 1);
 
     if (!this.won) updateSpawner(this, dt);
     updateEnemies(this, dt);

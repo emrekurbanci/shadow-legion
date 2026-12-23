@@ -22,7 +22,7 @@ describe('Diriliş (ShadowArmy)', () => {
 
   it('normal düşmanlarda yaklaşık %15 diriliş', () => {
     const w = new World(2);
-    w.st.metaArmyLimit = 60;
+    w.st.meta = { ...w.st.meta, army: 60 };
     w.st.derive(w.mods);
     killN(w, 'runner', 600);
     const rate = w.shadows.count / 600;
@@ -54,14 +54,14 @@ describe('Diriliş (ShadowArmy)', () => {
     const idx = CARDS.findIndex((c) => c.id === 'legioncall');
     for (let i = 0; i < 5; i++) applyCard(w, idx);
     expect(w.st.armyLimit).toBe(50);
-    w.st.metaArmyLimit = 100; // talent
+    w.st.meta = { ...w.st.meta, army: 100 }; // talent
     w.st.derive(w.mods);
     expect(w.st.armyLimit).toBe(ARMY.limitMax);
   });
 
   it('LEJYON 25 olayı bir kez tetiklenir', () => {
     const w = new World(6);
-    w.st.metaArmyLimit = 60;
+    w.st.meta = { ...w.st.meta, army: 60 };
     w.st.derive(w.mods);
     killN(w, 'elite', 30);
     let n25 = 0;
@@ -80,7 +80,7 @@ describe('Diriliş (ShadowArmy)', () => {
     const w = new World(8);
     const idx = CARDS.findIndex((c) => c.id === 'legionpower');
     applyCard(w, idx);
-    w.st.metaArmyLimit = 60;
+    w.st.meta = { ...w.st.meta, army: 60 };
     w.st.derive(w.mods);
     w.step(1 / 60, 0, 0);
     const base = w.heroDmgMul;

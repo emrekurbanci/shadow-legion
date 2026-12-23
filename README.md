@@ -17,13 +17,13 @@ Dikey ekranda, tek başparmakla oynanan, hibrit-casual survivor-like. Düşmanla
 | M2 Android derlemesi + gizlilik sayfası                                            | ✅ Debug APK; imzalı AAB keystore bekliyor                                            |
 | M3 Diriliş twist'i (ShadowArmy, formasyon, ordu kartları)                          | ✅ Bitti                                                                              |
 | M4 Koşu yapısı (5 dk, mini/final boss, General, Results)                           | ✅ Bitti                                                                              |
-| M5 Meta + kayıt (altın, ekipman, yetenek, bölümler, günlük, SaveService)           | ⏳                                                                                    |
+| M5 Meta + kayıt (altın, ekipman, yetenek, bölümler, günlük, SaveService)           | ✅ Bitti                                                                              |
 | M6 Reklam (AdService, 6 placement)                                                 | ⏳                                                                                    |
 | M7 Juice + ses + i18n                                                              | ⏳ (i18n altyapısı ve temel juice hazır)                                              |
 | M8 Performans (havuzlar ✅, otomatik kalite, `?debug=1`)                           | ⏳ Otomatik kalite, atlas, BitmapText, `?debug=1` hazır; gerçek cihaz ölçümü bekliyor |
 | M9 Mağaza hazırlığı                                                                | ⏳                                                                                    |
 
-**Sıradaki oturum:** M5'ten devam (sonraki bölümler ilkinden zor olmalı) (Android derlemesi Actions'ta yeşil; imzalı AAB'yi, kullanıcı keystore secret'larını ekledikten sonra doğrula).
+**Sıradaki oturum:** M6'dan devam (Android derlemesi Actions'ta yeşil; imzalı AAB'yi, kullanıcı keystore secret'larını ekledikten sonra doğrula).
 
 ## Geliştirme
 
@@ -110,6 +110,11 @@ Simülasyon ile render ayrıdır: `World.step(dt, ix, iy)` verilen süre kadar i
 - **Hitstop yalnızca elit/boss ölümünde:** vuruşta da olunca ordu eliti her dövdüğünde oyun üst üste 40 ms donuyordu.
 - **Adım = gerçek kare süresi** (en fazla 1/40 sn'lik parçalar). Sabit 1/60 adım bazı karelerde 0, bazılarında 2 adım ilerleyip titretiyordu.
 - **Partiküller NORMAL karışım modunda:** ADD/NORMAL karışınca her geçiş yeni bir çizim çağrısıydı.
+- **Kalıcı ilerleme sayıları `src/meta/data.ts`'te.** `progress.ts` saf fonksiyonlardır (test edilir), `save.ts` şema + `migrate()` + yedek slot. Yeni alan eklerken `newSave()`'e varsayılanını koymak yeter; eksik/bozuk alanlar varsayılana döner.
+- **Ekipmanda kuşanma yok:** en iyi parça kendiliğinden kuşanılır, oyuncu yalnızca birleştirir.
+- **8. yetenek "Komutan"** (gölge hasarı): planda "revive sonrası kalkan"dı ama revive M6'da geliyor.
+- **Giriş serisi kaçırılınca sıfırlanmaz.** Yarıda bırakılan koşunun kazancı da verilir.
+- **Bölümler** `data.ts` → `CHAPTERS`: zorluk çarpanı, dalga karışımı, zemin ve düşman tonu.
 - **General otomatik kaydedilir** (planda düğmeydi): kaçırılabilecek bir dokunuş olmasın. Bir sonraki koşuda kullanılır.
 - **Zorluk (1. bölüm):** acemi oyuncu botlarının çoğu 5:00'e ulaşacak şekilde ayarlandı.
 - **y-sıralama yok:** katmanlar sabit derinlikte (gölge < düşman < kahraman); Phaser'ın her kare derinlik sıralaması pahalı olduğundan.
