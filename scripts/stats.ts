@@ -112,10 +112,11 @@ export function report(data: Data, now: number): string {
 
   const out: string[] = ['# Gölge Lejyonu: oyuncu verileri', ''];
   out.push(
-    last && players > 0
-      ? `Son değişiklik: **${stamp(last.at)}**. Yeni veri geldikçe saatte bir güncellenir. ` +
-          `Beklemek istemezsen [buradan](${REPO}/actions/workflows/stats.yml) **Run workflow**'a bas.`
-      : `Henüz sayılan oyuncu yok. Biri [oyunu](${GAME}) açınca en geç bir saat içinde burada görünür.`,
+    (last && players > 0
+      ? `Son değişiklik: **${stamp(last.at)}**.`
+      : `Henüz sayılan oyuncu yok. Biri [oyunu](${GAME}) açınca burada görünür.`) +
+      ' Saatte bir güncellenir ama GitHub bazen saatlerce geciktirir. ' +
+      `Beklemek istemezsen [buradan](${REPO}/actions/workflows/stats.yml) **Run workflow**'a bas.`,
     '',
   );
   if (players > 0 && players < FEW) {

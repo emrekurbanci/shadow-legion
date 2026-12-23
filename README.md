@@ -3,7 +3,7 @@
 Dikey ekranda, tek başparmakla oynanan, hibrit-casual survivor-like. Düşmanları öldür; düşenler **gölge askerlere** dönüşüp seninle savaşsın.
 
 - 🎮 **Oyna (GitHub Pages):** https://emrekurbanci.github.io/shadow-legion/
-- 📊 **Oyuncu verileri:** https://github.com/emrekurbanci/shadow-legion/tree/stats (saatte bir güncellenir)
+- 📊 **Oyuncu verileri:** https://github.com/emrekurbanci/shadow-legion/tree/stats (saatte bir güncellenir, GitHub bazen geciktirir)
 - 📋 Geliştirme planı: [`docs/mvp-plan.md`](docs/mvp-plan.md)
 - 🕹️ Eski prototip (referans): [`prototype/gece-muhafizi-prototip.html`](prototype/gece-muhafizi-prototip.html)
 
