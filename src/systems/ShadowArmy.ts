@@ -5,8 +5,9 @@ import { spawnRing, spawnSmoke, spawnSparks } from './FxSpawn';
 import { aoeDamageEnemies, damageEnemy, MAX_ENEMY_R, nearestEnemy } from './Combat';
 import type { World } from './World';
 
-export const SHADOW_KINDS: ShadowKind[] = ['soldier', 'archer', 'brute'];
-const KIND_INDEX: Record<ShadowKind, number> = { soldier: 0, archer: 1, brute: 2 };
+export const SHADOW_KINDS: ShadowKind[] = ['soldier', 'archer', 'brute', 'general'];
+const KIND_INDEX: Record<ShadowKind, number> = { soldier: 0, archer: 1, brute: 2, general: 3 };
+export const GENERAL_KIND = KIND_INDEX.general;
 const KIND_DEFS = SHADOW_KINDS.map((k) => SHADOW_DEFS[k]);
 
 // Formasyon: Vogel sarmalı (gevşek, doğal görünümlü disk)
@@ -17,10 +18,6 @@ for (let i = 0; i < LIMITS.shadows; i++) {
   const r = ARMY.ringBase + ARMY.ringStep * Math.sqrt(i);
   FORM_X[i] = Math.cos(i * GOLDEN) * r;
   FORM_Y[i] = Math.sin(i * GOLDEN) * r;
-}
-
-export function shadowTex(kind: number): string {
-  return KIND_DEFS[kind].tex;
 }
 
 function takeFormSlot(w: World): number {
@@ -46,17 +43,18 @@ export function tryResurrect(w: World, e: Enemy): void {
   if (kind === 0 && w.st.archerChance > 0 && w.rng.next() < w.st.archerChance) kind = 1;
 
   if (w.shadows.count < w.st.armyLimit && !w.shadows.full) {
-    spawnShadow(w, kind, e.x, e.y);
+    spawnShadow(w, kind, e.x, e.y, e.type);
   } else {
     empowerWeakest(w, e.x, e.y);
   }
 }
 
-export function spawnShadow(w: World, kind: number, x: number, y: number): Shadow | null {
+export function spawnShadow(w: World, kind: number, x: number, y: number, src = 0): Shadow | null {
   const s = w.shadows.acquire();
   if (!s) return null;
   const def = KIND_DEFS[kind];
   s.kind = kind;
+  s.src = src;
   s.x = x;
   s.y = y;
   s.vx = s.vy = 0;

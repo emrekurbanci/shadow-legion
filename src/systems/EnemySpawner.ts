@@ -1,11 +1,12 @@
-import { ENEMY_DEFS, ENEMY_INDEX, SPAWN, WAVES, LIMITS } from '../config';
+import { ENEMY_DEFS, ENEMY_INDEX, RUN, SPAWN, WAVES, type BossDef } from '../config';
 import { EV } from './Events';
 import type { Enemy } from './entities';
 import { hurtPlayer, killSelfDestruct } from './Combat';
+import { spawnRing } from './FxSpawn';
 import type { World } from './World';
 
 const TAU = Math.PI * 2;
-const MAX_NEIGHBOR_R = 40;
+const MAX_NEIGHBOR_R = 44;
 const DESPAWN2 = SPAWN.despawn * SPAWN.despawn;
 
 // Dalga tabloları modül yüklenirken derlenir (oyun döngüsünde allocation yok).
@@ -57,7 +58,12 @@ export function spawnEnemy(w: World, typeIdx: number, x: number, y: number, hpMu
   e.shootT = 0.8 + w.rng.next() * (def.shootCd ?? 1);
   e.face = 1;
   e.elite = def.resurrect === 'elite';
-  e.boss = def.id === 'boss';
+  e.boss = def.boss !== undefined;
+  e.final = def.boss?.final ?? false;
+  e.volleyT = 2.5;
+  e.chargeT = def.boss?.chargeCd ?? 0;
+  e.windup = 0;
+  e.charge = 0;
   return e;
 }
 
@@ -75,17 +81,34 @@ function spawnAtRing(w: World, typeIdx: number, hpMul = 1): void {
   const cx = w.p.x + Math.cos(a) * d;
   const cy = w.p.y + Math.sin(a) * d;
   for (let k = 0; k < n; k++) {
-    if (w.enemies.count >= LIMITS.enemies) return;
+    if (w.enemies.count >= w.enemyCap) return;
     spawnEnemy(w, typeIdx, cx + (w.rng.next() - 0.5) * 36, cy + (w.rng.next() - 0.5) * 36, hpMul);
   }
 }
 
+function spawnBoss(w: World, id: string): void {
+  // Ekranın hemen üstünden iner: oyuncu gelişini görsün
+  const e = spawnEnemy(w, ENEMY_INDEX[id], w.p.x, w.p.y - 460);
+  if (!e) return;
+  w.boss = e;
+  w.ev.push(EV.BOSS_SPAWN, e.x, e.y, e.final ? 1 : 0);
+}
+
 export function updateSpawner(w: World, dt: number): void {
+  if (!w.minibossDone && w.t >= RUN.minibossAt) {
+    w.minibossDone = true;
+    spawnBoss(w, 'miniboss');
+  }
+  // Mini-boss hâlâ hayattaysa final boss onu bekler
+  if (!w.bossDone && w.t >= RUN.bossAt && !w.boss) {
+    w.bossDone = true;
+    spawnBoss(w, 'boss');
+  }
   const wave = currentWave(w.t);
-  w.spawnAcc += wave.rate * dt;
+  w.spawnAcc += wave.rate * dt * (w.boss ? RUN.bossWaveMul : 1);
   while (w.spawnAcc >= 1) {
     w.spawnAcc -= 1;
-    if (w.enemies.count >= LIMITS.enemies - 4) {
+    if (w.enemies.count >= w.enemyCap - 4) {
       w.spawnAcc = Math.min(w.spawnAcc, 2);
       break;
     }
@@ -93,7 +116,57 @@ export function updateSpawner(w: World, dt: number): void {
   }
   if (w.t >= w.nextElite) {
     w.nextElite += SPAWN.eliteEvery;
-    spawnAtRing(w, ENEMY_INDEX.elite);
+    if (!w.boss) spawnAtRing(w, ENEMY_INDEX.elite);
+  }
+}
+
+/** Boss davranışı: yürü → mermi halkası → uyar ve hücum et. */
+function updateBoss(w: World, e: Enemy, b: BossDef, dx: number, dy: number, dt: number): void {
+  if (e.charge > 0) {
+    e.charge -= dt;
+    e.x += e.cvx * dt;
+    e.y += e.cvy * dt;
+    return;
+  }
+  if (e.windup > 0) {
+    e.windup -= dt;
+    if (e.windup <= 0) {
+      e.charge = b.chargeSec;
+      e.cvx = dx * b.chargeSpd;
+      e.cvy = dy * b.chargeSpd;
+    }
+    return;
+  }
+  e.x += dx * e.spd * dt;
+  e.y += dy * e.spd * dt;
+  e.chargeT -= dt;
+  if (e.chargeT <= 0) {
+    e.chargeT = b.chargeCd;
+    e.windup = b.windup;
+    spawnRing(w, e.x, e.y, e.r * 2.2, 0xff4d5e, b.windup);
+    w.ev.push(EV.BOSS_CHARGE, e.x, e.y);
+    return;
+  }
+  e.volleyT -= dt;
+  if (e.volleyT <= 0) {
+    e.volleyT = b.volleyCd;
+    const off = w.rng.next() * TAU;
+    for (let i = 0; i < b.volleyN; i++) {
+      const s = w.shots.acquire();
+      if (!s) break;
+      const a = off + (i * TAU) / b.volleyN;
+      s.kind = 2;
+      s.hostile = true;
+      s.x = e.x;
+      s.y = e.y;
+      s.vx = Math.cos(a) * b.volleySpd;
+      s.vy = Math.sin(a) * b.volleySpd;
+      s.a = a;
+      s.t = 4;
+      s.dmg = b.volleyDmg;
+      s.pierce = 0;
+      s.last0 = s.last1 = -1;
+    }
   }
 }
 
@@ -107,6 +180,12 @@ export function updateEnemies(w: World, dt: number): void {
     let dx = p.x - e.x;
     let dy = p.y - e.y;
     const d2 = dx * dx + dy * dy;
+    if (d2 > DESPAWN2 && e.boss) {
+      // Boss kaybolmaz: oyuncunun önüne taşınır
+      e.x = p.x;
+      e.y = p.y - 520;
+      continue;
+    }
     if (d2 > DESPAWN2) {
       en.release(e);
       continue;
@@ -122,6 +201,8 @@ export function updateEnemies(w: World, dt: number): void {
       e.kb -= dt;
       e.x += e.kx * SPAWN.knockbackSpeed * dt;
       e.y += e.ky * SPAWN.knockbackSpeed * dt;
+    } else if (def.boss) {
+      updateBoss(w, e, def.boss, dx, dy, dt);
     } else if (def.ai === 'chase') {
       e.x += dx * e.spd * dt;
       e.y += dy * e.spd * dt;
@@ -167,20 +248,21 @@ export function updateEnemies(w: World, dt: number): void {
     // Ayrışma (komşu sayısı sınırlı)
     const nn = w.hashE.query(e.x, e.y, e.r + MAX_NEIGHBOR_R, w.qb);
     let used = 0;
-    for (let k = 0; k < nn && used < SPAWN.separationMaxNeighbors; k++) {
-      const o = en.all[w.qb[k]];
-      if (o === e || !o.active) continue;
-      const ox = o.x - e.x;
-      const oy = o.y - e.y;
-      const od = Math.sqrt(ox * ox + oy * oy);
-      const m = e.r + o.r;
-      if (od > 0 && od < m) {
-        const push = ((m - od) * 0.5) / od;
-        e.x -= ox * push * 0.5;
-        e.y -= oy * push * 0.5;
-        used++;
+    if (!e.boss)
+      for (let k = 0; k < nn && used < SPAWN.separationMaxNeighbors; k++) {
+        const o = en.all[w.qb[k]];
+        if (o === e || !o.active) continue;
+        const ox = o.x - e.x;
+        const oy = o.y - e.y;
+        const od = Math.sqrt(ox * ox + oy * oy);
+        const m = e.r + o.r;
+        if (od > 0 && od < m) {
+          const push = ((m - od) * 0.5) / od;
+          e.x -= ox * push * 0.5;
+          e.y -= oy * push * 0.5;
+          used++;
+        }
       }
-    }
 
     // Temas
     if (d < e.r + p.r) {

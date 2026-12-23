@@ -72,6 +72,8 @@ export function addText(w: World, x: number, y: number, v: number, color: number
 
 export function updateFx(w: World, dt: number): void {
   const fx = w.fx;
+  const dampSpark = Math.pow(0.92, dt * 60);
+  const dampSmoke = Math.pow(0.95, dt * 60);
   for (let i = fx.count - 1; i >= 0; i--) {
     const f = fx.items[i];
     f.t -= dt;
@@ -82,7 +84,7 @@ export function updateFx(w: World, dt: number): void {
     if (f.kind !== 2) {
       f.x += f.vx * dt;
       f.y += f.vy * dt;
-      const damp = f.kind === 0 ? 0.92 : 0.95;
+      const damp = f.kind === 0 ? dampSpark : dampSmoke;
       f.vx *= damp;
       f.vy *= damp;
     }

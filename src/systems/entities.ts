@@ -27,14 +27,27 @@ export class Enemy implements Poolable {
   face = 1;
   elite = false;
   boss = false;
+  /** Yenilince koşuyu kazandıran boss */
+  final = false;
+  /** Boss zamanlayıcıları */
+  volleyT = 0;
+  chargeT = 0;
+  /** >0: hücuma hazırlanıyor (kırmızı uyarı) */
+  windup = 0;
+  /** >0: hücumda */
+  charge = 0;
+  cvx = 0;
+  cvy = 0;
 }
 
 export class Shadow implements Poolable {
   slot = 0;
   _i = 0;
   active = false;
-  /** 0 soldier, 1 archer, 2 brute (SHADOW_KINDS indeksi) */
+  /** 0 soldier, 1 archer, 2 brute, 3 general (SHADOW_KINDS indeksi) */
   kind = 0;
+  /** Hangi düşmandan dirildi (ENEMY_DEFS indeksi) — aynı görünümü taşır */
+  src = 0;
   x = 0;
   y = 0;
   vx = 0;

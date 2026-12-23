@@ -1,10 +1,11 @@
-/** URL parametreleri: ?bot=1 ?debug=1 ?devads=1 ?seed=N ?lang=tr|en ?autostart=1 */
+/** URL parametreleri: ?bot=1 ?debug=1 ?devads=1 ?seed=N ?start=SN (debug: koşuyu o saniyeden başlat) ?lang=tr|en ?autostart=1 */
 export interface Params {
   bot: boolean;
   debug: boolean;
   devads: boolean;
   autostart: boolean;
   seed: number | undefined;
+  start: number;
 }
 
 export function parseParams(search: string): Params {
@@ -13,7 +14,15 @@ export function parseParams(search: string): Params {
   const seedRaw = q.get('seed');
   const seed = seedRaw !== null && /^\d+$/.test(seedRaw) ? Number(seedRaw) : undefined;
   const bot = flag('bot');
-  return { bot, debug: flag('debug'), devads: flag('devads'), autostart: flag('autostart') || bot, seed };
+  const start = Number(q.get('start')) || 0;
+  return {
+    bot,
+    debug: flag('debug'),
+    devads: flag('devads'),
+    autostart: flag('autostart') || bot,
+    seed,
+    start,
+  };
 }
 
 export const params: Params = parseParams(typeof location !== 'undefined' ? location.search : '');

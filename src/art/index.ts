@@ -1,13 +1,15 @@
 import type Phaser from 'phaser';
-import { generateCharacters } from './characters';
+import { generateAtlas } from './atlas';
+import { generateFont } from './font';
 import { generateGround } from './ground';
-import { generateItems } from './items';
+import { generateUi } from './ui';
 
-export { TEX } from './keys';
+export { ATLAS, FONT_KEY, FR, TEX, WALK_FRAMES } from './keys';
 
-/** Tüm sprite'lar Preload sahnesinde kodla çizilip dokuya çevrilir. Dış asset yok. */
+/** Tüm görseller açılışta kodla üretilir. Dış asset yok. */
 export function generateAllTextures(scene: Phaser.Scene): void {
-  generateCharacters(scene);
-  generateItems(scene);
+  generateAtlas(scene);
+  generateFont(scene);
+  generateUi(scene);
   generateGround(scene);
 }

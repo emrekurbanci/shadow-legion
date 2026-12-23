@@ -67,5 +67,14 @@
   "card.windshade.name": "Shadow wind",
   "card.windshade.desc": "Shadow speed +{v}%",
   "card.heal.name": "Mending",
-  "card.heal.desc": "Fully restores your health"
+  "card.heal.desc": "Fully restores your health",
+  "menu.general": "Your General joins you this run",
+  "boss.mini": "Gravekeeper",
+  "boss.final": "Night Lord",
+  "hud.bossComes": "{name} approaches!",
+  "hud.victory": "VICTORY!",
+  "results.won": "Victory",
+  "results.general": "The Night Lord is now your General. He fights beside you next run.",
+  "results.left": "The Night Lord was {t} away",
+  "results.bossLeft": "The Night Lord beat you. So close!"
 }

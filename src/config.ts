@@ -1,3 +1,5 @@
+import type { SpriteId } from './art/sprites';
+
 /**
  * Gölge Lejyonu — TÜM denge sayıları burada.
  * Oyun mantığı (systems/*) hiçbir sihirli sayı içermez; hepsi bu dosyadan okunur.
@@ -38,7 +40,10 @@ export const FONT = {
 
 // ---------- Simülasyon ----------
 export const SIM = {
+  /** Testlerin kullandığı adım */
   step: 1 / 60,
+  /** Tek adımda en fazla ilerlenecek süre; daha yavaş kareler bölünür */
+  maxStep: 1 / 40,
   maxStepsPerFrame: 4,
   /** Level-up anında zaman yavaşlama süresi ve çarpanı. */
   levelUpSlowSec: 0.35,
@@ -52,16 +57,16 @@ export const LIMITS = {
   shots: 200,
   gems: 300,
   fx: 400,
-  texts: 36,
+  texts: 20,
 } as const;
 
 // ---------- Kahraman ----------
 export const PLAYER = {
   r: 14,
-  hp: 100,
-  spd: 150,
-  magnet: 70,
-  invSec: 0.5,
+  hp: 120,
+  spd: 155,
+  magnet: 85,
+  invSec: 0.7,
   swordCount: 1,
   swordDmg: 12,
   swordSpd: 2.6,
@@ -94,7 +99,7 @@ export const PLAYER = {
 } as const;
 
 export const GEMS = {
-  healChance: 0.025,
+  healChance: 0.03,
   healChanceElite: 0.35,
   /** Kristal şu mesafede oyuncuya yapışır (px) */
   pickupR: 6,
@@ -116,12 +121,27 @@ export const JOYSTICK = {
 } as const;
 
 // ---------- Düşmanlar ----------
-export type EnemyAi = 'chase' | 'ranged' | 'kamikaze';
-export type ShadowKind = 'soldier' | 'archer' | 'brute';
+export type EnemyAi = 'chase' | 'ranged' | 'kamikaze' | 'boss';
+export type ShadowKind = 'soldier' | 'archer' | 'brute' | 'general';
+
+/** Boss saldırıları: ışınsal mermi yağmuru + haber verilen hücum. */
+export interface BossDef {
+  final: boolean;
+  volleyCd: number;
+  volleyN: number;
+  volleySpd: number;
+  volleyDmg: number;
+  chargeCd: number;
+  /** Hücumdan önce kırmızı yanıp durduğu süre (oyuncunun kaçma payı) */
+  windup: number;
+  chargeSec: number;
+  chargeSpd: number;
+}
 
 export interface EnemyDef {
   id: string;
-  tex: string;
+  /** art/sprites.ts içindeki karakter */
+  spr: SpriteId;
   r: number;
   hp: number;
   spd: number;
@@ -133,7 +153,10 @@ export interface EnemyDef {
   shadow: ShadowKind;
   /** Hit-stop uygulanır mı (elit/boss) */
   hitstop?: boolean;
-  scale?: number;
+  /** Ekran büyütmesi (sanat pikseli başına oyun birimi) */
+  scale: number;
+  /** Sprite'ın sabit renk tonu */
+  tint?: number;
   range?: number;
   shootCd?: number;
   projSpd?: number;
@@ -142,6 +165,7 @@ export interface EnemyDef {
   /** Aynı anda kaç tane doğar (sürü) */
   group?: number;
   split?: { child: string; n: number };
+  boss?: BossDef;
   /** Zamanla can ölçeği uygulansın mı */
   noScale?: boolean;
 }
@@ -150,7 +174,8 @@ export interface EnemyDef {
 export const ENEMY_DEFS: EnemyDef[] = [
   {
     id: 'runner',
-    tex: 'imp',
+    spr: 'imp',
+    scale: 2,
     r: 10,
     hp: 10,
     spd: 95,
@@ -162,11 +187,12 @@ export const ENEMY_DEFS: EnemyDef[] = [
   },
   {
     id: 'tank',
-    tex: 'brute',
+    spr: 'brute',
+    scale: 2,
     r: 24,
     hp: 120,
     spd: 42,
-    dmg: 20,
+    dmg: 16,
     xp: 8,
     ai: 'chase',
     resurrect: 'normal',
@@ -174,7 +200,8 @@ export const ENEMY_DEFS: EnemyDef[] = [
   },
   {
     id: 'ranged',
-    tex: 'caster',
+    spr: 'caster',
+    scale: 2,
     r: 11,
     hp: 14,
     spd: 55,
@@ -190,7 +217,8 @@ export const ENEMY_DEFS: EnemyDef[] = [
   },
   {
     id: 'splitter',
-    tex: 'ghoul',
+    spr: 'ghoul',
+    scale: 2,
     r: 14,
     hp: 26,
     spd: 62,
@@ -203,11 +231,12 @@ export const ENEMY_DEFS: EnemyDef[] = [
   },
   {
     id: 'elite',
-    tex: 'warlord',
+    spr: 'warlord',
+    scale: 2.5,
     r: 28,
     hp: 260,
     spd: 58,
-    dmg: 24,
+    dmg: 18,
     xp: 20,
     ai: 'chase',
     resurrect: 'elite',
@@ -216,11 +245,12 @@ export const ENEMY_DEFS: EnemyDef[] = [
   },
   {
     id: 'kamikaze',
-    tex: 'bat',
+    spr: 'bat',
+    scale: 2,
     r: 9,
     hp: 8,
     spd: 150,
-    dmg: 14,
+    dmg: 11,
     xp: 1,
     ai: 'kamikaze',
     resurrect: 'none',
@@ -231,7 +261,8 @@ export const ENEMY_DEFS: EnemyDef[] = [
   // yavru (bölünenden doğar, wave'lerde doğmaz)
   {
     id: 'ghoulet',
-    tex: 'ghoul',
+    spr: 'ghoul',
+    scale: 1.25,
     r: 8,
     hp: 8,
     spd: 92,
@@ -240,25 +271,75 @@ export const ENEMY_DEFS: EnemyDef[] = [
     ai: 'chase',
     resurrect: 'none',
     shadow: 'soldier',
-    scale: 0.6,
   },
-  // boss (M4'te kullanılacak)
+  // 2:30 — Mezar Bekçisi (mini-boss): yenilince güçlü bir gölge olarak dirilir
   {
-    id: 'boss',
-    tex: 'boss',
-    r: 38,
-    hp: 900,
-    spd: 55,
-    dmg: 30,
-    xp: 60,
-    ai: 'chase',
-    resurrect: 'none',
+    id: 'miniboss',
+    spr: 'warlord',
+    scale: 3.5,
+    tint: 0xff9a9a,
+    r: 34,
+    hp: 1800,
+    spd: 52,
+    dmg: 16,
+    xp: 30,
+    ai: 'boss',
+    resurrect: 'elite',
     shadow: 'brute',
     hitstop: true,
+    noScale: true,
+    boss: {
+      final: false,
+      volleyCd: 4.5,
+      volleyN: 8,
+      volleySpd: 130,
+      volleyDmg: 7,
+      chargeCd: 7,
+      windup: 0.9,
+      chargeSec: 0.6,
+      chargeSpd: 300,
+    },
+  },
+  // 5:00 — Gece Lordu (final boss): yenilince General olur
+  {
+    id: 'boss',
+    spr: 'boss',
+    scale: 3,
+    r: 42,
+    hp: 7000,
+    spd: 50,
+    dmg: 20,
+    xp: 60,
+    ai: 'boss',
+    resurrect: 'none',
+    shadow: 'general',
+    hitstop: true,
+    noScale: true,
+    boss: {
+      final: true,
+      volleyCd: 3.6,
+      volleyN: 14,
+      volleySpd: 140,
+      volleyDmg: 9,
+      chargeCd: 6,
+      windup: 0.85,
+      chargeSec: 0.75,
+      chargeSpd: 340,
+    },
   },
 ];
 
 export const ENEMY_INDEX: Record<string, number> = Object.fromEntries(ENEMY_DEFS.map((d, i) => [d.id, i]));
+
+export const RUN = {
+  minibossAt: 150,
+  /** Koşu süresi: final boss bu saniyede gelir, yenilince koşu kazanılır. */
+  bossAt: 300,
+  /** Boss sahnedeyken normal dalganın yoğunluğu */
+  bossWaveMul: 0.35,
+  /** Zaferden sonra General'in dirilişini izleme süresi */
+  victorySec: 3.2,
+} as const;
 
 export const SPAWN = {
   /** Oyuncudan doğma halkasının yarıçapı (ekran köşegeninin biraz dışı). */
@@ -266,7 +347,7 @@ export const SPAWN = {
   /** Bu uzaklığın ötesindeki düşman sessizce silinir. */
   despawn: 1100,
   /** Zamanla can ölçeği: hp * (1 + t * hpPerSec) */
-  hpPerSec: 1 / 110,
+  hpPerSec: 1 / 130,
   /** Elit doğma aralığı */
   eliteFirst: 60,
   eliteEvery: 30,
@@ -285,19 +366,18 @@ export interface WaveDef {
 }
 
 export const WAVES: WaveDef[] = [
-  { from: 0, rate: 2.0, mix: { runner: 1 } },
-  { from: 15, rate: 3.2, mix: { runner: 3, splitter: 1 } },
-  { from: 35, rate: 4.4, mix: { runner: 3, splitter: 2, kamikaze: 1 } },
-  { from: 60, rate: 5.6, mix: { runner: 3, splitter: 2, ranged: 1, kamikaze: 1 } },
-  { from: 95, rate: 7.0, mix: { runner: 3, splitter: 2, ranged: 2, tank: 1, kamikaze: 1 } },
-  { from: 140, rate: 7.6, mix: { runner: 3, splitter: 2, ranged: 2, tank: 2, kamikaze: 2 } },
-  { from: 200, rate: 8.6, mix: { runner: 3, splitter: 3, ranged: 3, tank: 2, kamikaze: 2 } },
-  { from: 260, rate: 9.6, mix: { runner: 3, splitter: 3, ranged: 3, tank: 3, kamikaze: 2 } },
+  { from: 0, rate: 1.9, mix: { runner: 1 } },
+  { from: 15, rate: 3.0, mix: { runner: 3, splitter: 1 } },
+  { from: 35, rate: 4.0, mix: { runner: 3, splitter: 2, kamikaze: 0.6 } },
+  { from: 60, rate: 4.8, mix: { runner: 4, splitter: 2, ranged: 0.7, kamikaze: 0.7 } },
+  { from: 95, rate: 5.6, mix: { runner: 4, splitter: 2, ranged: 1.2, tank: 0.6, kamikaze: 0.8 } },
+  { from: 140, rate: 6.2, mix: { runner: 4, splitter: 2.5, ranged: 1.3, tank: 1, kamikaze: 1 } },
+  { from: 200, rate: 6.9, mix: { runner: 4, splitter: 3, ranged: 1.6, tank: 1.3, kamikaze: 1.1 } },
+  { from: 260, rate: 7.6, mix: { runner: 4, splitter: 3, ranged: 1.8, tank: 1.7, kamikaze: 1.2 } },
 ];
 
 // ---------- Gölge ordusu ----------
 export interface ShadowDef {
-  tex: string;
   r: number;
   hp: number;
   dmg: number;
@@ -309,10 +389,9 @@ export interface ShadowDef {
 }
 
 export const SHADOW_DEFS: Record<ShadowKind, ShadowDef> = {
-  soldier: { tex: 'shadow_soldier', r: 10, hp: 50, dmg: 9, spd: 135, atkCd: 0.6, aggro: 170 },
-  brute: { tex: 'shadow_brute', r: 15, hp: 170, dmg: 20, spd: 95, atkCd: 0.85, aggro: 150 },
+  soldier: { r: 10, hp: 50, dmg: 9, spd: 135, atkCd: 0.6, aggro: 170 },
+  brute: { r: 15, hp: 170, dmg: 20, spd: 95, atkCd: 0.85, aggro: 150 },
   archer: {
-    tex: 'shadow_archer',
     r: 9,
     hp: 26,
     dmg: 8,
@@ -322,7 +401,11 @@ export const SHADOW_DEFS: Record<ShadowKind, ShadowDef> = {
     range: 210,
     arrowSpd: 380,
   },
+  general: { r: 26, hp: 900, dmg: 45, spd: 125, atkCd: 0.7, aggro: 230 },
 };
+
+/** Gölge kopyasının, düşman hâline göre boyutu */
+export const SHADOW_SCALE = { big: 0.75, general: 0.6 } as const;
 
 export const ARMY = {
   limitStart: 20,
@@ -438,4 +521,11 @@ export const LEVELUP = {
 export const QUALITY = {
   /** Düşük kalite: partikül oranı */
   lowFxFactor: 0.3,
+  lowEnemyCap: 200,
+  /** Kare süresi ortalaması bu değeri (ms) `windowSec` boyunca aşarsa düşük kaliteye geçilir */
+  slowFrameMs: 20,
+  windowSec: 2,
 } as const;
+
+/** Elit/boss ölümündeki kısa donma (sn). Vuruşlarda YOK: ordu saniyede onlarca kez vurur, oyun kasıyor gibi görünür. */
+export const HITSTOP_KILL = 0.06;

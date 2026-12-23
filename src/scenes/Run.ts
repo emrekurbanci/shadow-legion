@@ -1,21 +1,31 @@
 import Phaser from 'phaser';
-import { ENEMY_DEFS, LIMITS, SIM, VIEW } from '../config';
-import { TEX } from '../art';
+import { ENEMY_DEFS, FX, HITSTOP_KILL, LIMITS, QUALITY, RUN, SHADOW_SCALE, SIM, VIEW } from '../config';
+import { ATLAS, FONT_KEY, FR, TEX, WALK_FRAMES } from '../art';
+import { saveGeneral, takeGeneral } from '../meta/general';
 import { params } from '../params';
 import { Bot } from '../systems/Bot';
 import { EV } from '../systems/Events';
 import { applyCard, rollChoices } from '../systems/LevelUp';
-import { shadowTex } from '../systems/ShadowArmy';
+import { GENERAL_KIND } from '../systems/ShadowArmy';
 import { World } from '../systems/World';
 import { Joystick } from '../ui/Joystick';
-import { textStyle } from '../ui/Button';
 import type { ResultsData } from './Results';
 
-export type RunState = 'play' | 'slow' | 'levelup' | 'paused' | 'dead';
+export type RunState = 'play' | 'slow' | 'levelup' | 'paused' | 'dead' | 'victory';
 
-const SHOT_TEX = [TEX.dagger, TEX.arrow, TEX.fireball];
-const GEM_TEX = [TEX.gem, TEX.gemBig, TEX.gemHeal];
-const FX_TEX = [TEX.spark, TEX.puff, TEX.ring];
+const SHOT_FR = [FR.dagger, FR.arrow, FR.fireball];
+const GEM_FR = [FR.gem, FR.gemBig, FR.gemHeal];
+const FX_FR = [FR.spark, FR.puff, FR.ring];
+/** Kare adları önceden kurulur: döngüde string birleştirme yok. */
+const frames = (prefix: string): string[] => Array.from({ length: WALK_FRAMES }, (_, i) => `${prefix}_${i}`);
+const E_FR = ENEMY_DEFS.map((d) => frames(d.spr));
+const S_FR = ENEMY_DEFS.map((d) => frames(`s_${d.spr}`));
+const ARCHER_FR = frames('s_archer');
+const HERO_FR = frames('hero');
+const RANGED = ENEMY_DEFS.findIndex((d) => d.ai === 'ranged');
+
+/** Bir kez düşük kaliteye düşen cihaz, oturum boyunca orada kalır. */
+let lowQuality = false;
 
 // Katman derinlikleri (sabit; y-sıralama yok → ucuz)
 const D = { ground: 0, gem: 1, shadow: 3, enemy: 4, hero: 5, sword: 6, shot: 7, fxTop: 8, text: 9 };
@@ -28,13 +38,18 @@ export class RunScene extends Phaser.Scene {
   choices: number[] = [];
 
   private bot: Bot | null = null;
-  private acc = 0;
+  private endT = 0;
+  /** Performans ölçümü (?debug=1 ve otomatik kalite) */
+  readonly perf = { avg: 16.7, worst: 0, low: false };
+  private winMs = 0;
+  private winN = 0;
+  private winWorst = 0;
   private hitstop = 0;
   private slowT = 0;
-  private deathT = 0;
 
   private ground!: Phaser.GameObjects.TileSprite;
   private heroSpr!: Phaser.GameObjects.Image;
+  private heroF = 0;
   private eSpr: Phaser.GameObjects.Image[] = [];
   private eType!: Int8Array;
   private eFlash!: Uint8Array;
@@ -48,7 +63,7 @@ export class RunScene extends Phaser.Scene {
   private fSpr: Phaser.GameObjects.Image[] = [];
   private fKind!: Int8Array;
   private swSpr: Phaser.GameObjects.Image[] = [];
-  private tSpr: Phaser.GameObjects.Text[] = [];
+  private tSpr: Phaser.GameObjects.BitmapText[] = [];
   private onVis = (): void => {
     if (document.hidden && this.state === 'play') this.togglePause();
   };
@@ -64,13 +79,15 @@ export class RunScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.world = new World(params.seed);
+    this.world = new World(params.seed, takeGeneral());
+    if (params.start > 0) this.world.t = params.start;
+    if (lowQuality) this.applyLowQuality();
     this.bot = params.bot ? new Bot() : null;
     this.state = 'play';
-    this.acc = 0;
+    this.endT = 0;
+    this.winMs = this.winN = this.winWorst = 0;
     this.hitstop = 0;
     this.slowT = 0;
-    this.deathT = 0;
     this.choices = [];
     this.eSpr = [];
     this.sSpr = [];
@@ -90,22 +107,18 @@ export class RunScene extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(D.ground);
 
-    const mk = (tex: string, depth: number): Phaser.GameObjects.Image =>
-      this.add.image(0, 0, tex).setVisible(false).setDepth(depth);
-    for (let i = 0; i < LIMITS.gems; i++) this.gSpr.push(mk(TEX.gem, D.gem));
-    for (let i = 0; i < LIMITS.fx; i++) this.fSpr.push(mk(TEX.puff, D.fxTop));
-    for (let i = 0; i < LIMITS.shadows; i++) this.sSpr.push(mk(TEX.shadowSoldier, D.shadow));
-    for (let i = 0; i < LIMITS.enemies; i++) this.eSpr.push(mk(TEX.imp, D.enemy));
-    for (let i = 0; i < LIMITS.shots; i++) this.shSpr.push(mk(TEX.dagger, D.shot));
-    for (let i = 0; i < 12; i++) this.swSpr.push(mk(TEX.sword, D.sword));
-    this.heroSpr = this.add.image(0, 0, TEX.hero).setDepth(D.hero);
+    const mk = (fr: string, depth: number, scale: number): Phaser.GameObjects.Image =>
+      this.add.image(0, 0, ATLAS, fr).setVisible(false).setDepth(depth).setScale(scale);
+    for (let i = 0; i < LIMITS.gems; i++) this.gSpr.push(mk(FR.gem, D.gem, 2));
+    for (let i = 0; i < LIMITS.fx; i++) this.fSpr.push(mk(FR.puff, D.fxTop, 1));
+    for (let i = 0; i < LIMITS.shadows; i++) this.sSpr.push(mk('s_imp_0', D.shadow, 2));
+    for (let i = 0; i < LIMITS.enemies; i++) this.eSpr.push(mk('imp_0', D.enemy, 2));
+    for (let i = 0; i < LIMITS.shots; i++) this.shSpr.push(mk(FR.dagger, D.shot, 2));
+    for (let i = 0; i < 12; i++) this.swSpr.push(mk(FR.sword, D.sword, 2));
+    this.heroSpr = this.add.image(0, 0, ATLAS, HERO_FR[0]).setDepth(D.hero).setScale(2.5);
     for (let i = 0; i < LIMITS.texts; i++) {
       this.tSpr.push(
-        this.add
-          .text(0, 0, '', { ...textStyle(15, '#ffffff'), stroke: '#000000', strokeThickness: 3 })
-          .setOrigin(0.5)
-          .setVisible(false)
-          .setDepth(D.text),
+        this.add.bitmapText(0, 0, FONT_KEY, '', 17).setOrigin(0.5).setVisible(false).setDepth(D.text),
       );
     }
     this.eType = new Int8Array(LIMITS.enemies).fill(-1);
@@ -182,21 +195,44 @@ export class RunScene extends Phaser.Scene {
     }
   }
 
+  private applyLowQuality(): void {
+    lowQuality = true;
+    this.perf.low = true;
+    this.world.fxScale = QUALITY.lowFxFactor;
+    this.world.enemyCap = QUALITY.lowEnemyCap;
+  }
+
+  /** Kare süresini 2 sn'lik pencerelerde ölçer; cihaz yetişemiyorsa kaliteyi düşürür. */
+  private measure(ms: number): void {
+    if (ms > 250) return; // sekme değişimi vb.
+    this.winMs += ms;
+    this.winN++;
+    if (ms > this.winWorst) this.winWorst = ms;
+    if (this.winMs < QUALITY.windowSec * 1000) return;
+    this.perf.avg = this.winMs / this.winN;
+    this.perf.worst = this.winWorst;
+    this.winMs = this.winN = this.winWorst = 0;
+    if (!lowQuality && this.perf.avg > QUALITY.slowFrameMs) this.applyLowQuality();
+  }
+
   // ---------- ana döngü ----------
   update(_time: number, delta: number): void {
     const dtReal = Math.min(delta, 100) / 1000;
     const w = this.world;
     this.joy.update();
 
-    if (this.state === 'play' || this.state === 'slow') {
+    const st = this.state;
+    if (st === 'play' || st === 'slow' || st === 'victory') {
+      this.measure(this.game.loop.rawDelta);
       if (this.hitstop > 0) {
         this.hitstop -= dtReal;
       } else {
-        this.acc += dtReal * (this.state === 'slow' ? SIM.levelUpSlowScale : 1);
-        let steps = 0;
-        while (this.acc >= SIM.step && steps < SIM.maxStepsPerFrame) {
-          this.acc -= SIM.step;
-          steps++;
+        // Adım süresi gerçek kare süresidir (sabit 1/60 değil): 60/90/120 Hz ekranlarda
+        // bazı karelerin 0, bazılarının 2 adım ilerlemesi (titreme) olmaz. Yavaş karede bölünür.
+        const dt = dtReal * (st === 'slow' ? SIM.levelUpSlowScale : 1);
+        const n = Math.min(SIM.maxStepsPerFrame, Math.ceil(dt / SIM.maxStep - 0.01)) || 1;
+        const h = Math.min(dt / n, SIM.maxStep);
+        for (let k = 0; k < n; k++) {
           let ix = this.joy.x;
           let iy = this.joy.y;
           if (this.bot) {
@@ -204,25 +240,32 @@ export class RunScene extends Phaser.Scene {
             ix = this.bot.ix;
             iy = this.bot.iy;
           }
-          w.step(SIM.step, ix, iy);
+          w.step(h, ix, iy);
           if (w.over) {
             this.onDeath();
             break;
+          }
+          if (w.won && this.state !== 'victory') {
+            this.state = 'victory';
+            this.endT = RUN.victorySec;
           }
           if (this.state === 'play' && w.pendingLevelUps > 0) {
             this.state = 'slow';
             this.slowT = SIM.levelUpSlowSec;
           }
         }
-        if (steps === SIM.maxStepsPerFrame) this.acc = 0;
         this.drainEvents();
       }
       if (this.state === 'slow') {
         this.slowT -= dtReal;
         if (this.slowT <= 0) this.openLevelUp();
+      } else if (this.state === 'victory' && this.endT > 0) {
+        this.endT -= dtReal;
+        if (this.endT <= 0) {
+          saveGeneral();
+          this.finish(700);
+        }
       }
-    } else if (this.state === 'dead') {
-      this.deathT += dtReal;
     }
     this.render(dtReal);
   }
@@ -230,12 +273,23 @@ export class RunScene extends Phaser.Scene {
   private onDeath(): void {
     this.state = 'dead';
     this.joy.setEnabled(false);
+    this.cameras.main.shake(300, 0.012);
+    this.finish(1100);
+  }
+
+  private finish(ms: number): void {
     const cam = this.cameras.main;
-    cam.shake(300, 0.012);
-    cam.fadeOut(1100, 13, 10, 20);
+    this.joy.setEnabled(false);
+    cam.fadeOut(ms, 13, 10, 20);
     cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
       const w = this.world;
-      const data: ResultsData = { time: w.t, kills: w.kills, level: w.p.lv, peakArmy: w.peakArmy };
+      const data: ResultsData = {
+        time: w.t,
+        kills: w.kills,
+        level: w.p.lv,
+        peakArmy: w.peakArmy,
+        won: w.won,
+      };
       this.scene.start('Results', data);
     });
   }
@@ -245,11 +299,18 @@ export class RunScene extends Phaser.Scene {
     const cam = this.cameras.main;
     for (let i = 0; i < ev.count; i++) {
       switch (ev.kind[i]) {
-        case EV.HIT_ELITE:
-          this.hitstop = 0.04;
-          break;
         case EV.KILL_ELITE:
+          this.hitstop = HITSTOP_KILL;
           cam.shake(140, 0.004);
+          break;
+        case EV.BOSS_SPAWN:
+          cam.shake(500, 0.006);
+          this.events.emit('boss', ev.v[i] === 1);
+          break;
+        case EV.VICTORY:
+          cam.shake(600, 0.01);
+          cam.flash(400, 200, 170, 255);
+          this.events.emit('victory');
           break;
         case EV.PLAYER_HIT:
           cam.shake(130, 0.006);
@@ -279,7 +340,12 @@ export class RunScene extends Phaser.Scene {
     // Kahraman
     const hs = this.heroSpr;
     hs.x = p.x;
-    hs.y = p.y + (p.moving ? Math.sin(t * 14) * 2 : Math.sin(t * 3));
+    hs.y = p.y - 8;
+    const hf = p.moving ? Math.floor(t * 10) % WALK_FRAMES : 0;
+    if (hf !== this.heroF) {
+      this.heroF = hf;
+      hs.setFrame(HERO_FR[hf]);
+    }
     hs.flipX = p.face < 0;
     hs.alpha = p.inv > 0 && Math.floor(t * 20) % 2 ? 0.5 : 1;
 
@@ -300,23 +366,28 @@ export class RunScene extends Phaser.Scene {
       const e = ea[i];
       const s = this.eSpr[i];
       if (e.active) {
-        if (this.eType[i] !== e.type) {
-          this.eType[i] = e.type;
-          const def = ENEMY_DEFS[e.type];
-          s.setTexture(def.tex);
-          s.setScale(def.scale ?? 1);
+        const def = ENEMY_DEFS[e.type];
+        // Uyarı anında boss yerinde titrer; aksi hâlde hıza göre yürür
+        const f = Math.floor(t * (e.spd > 100 ? 14 : 7) + e.ph) % WALK_FRAMES;
+        const key = e.type * WALK_FRAMES + f;
+        if (this.eType[i] !== key) {
+          this.eType[i] = key;
+          s.setFrame(E_FR[e.type][f]);
+          s.setScale(def.scale);
         }
         s.setVisible(true);
-        s.x = e.x;
-        s.y = e.y + Math.sin(t * 12 + e.ph) * 1.5;
+        s.x = e.windup > 0 ? e.x + Math.sin(t * 60) * 2 : e.x;
+        s.y = e.y - def.scale;
         s.flipX = e.face < 0;
-        const fl = e.hit > 0 ? 1 : 0;
-        if (fl !== this.eFlash[i]) {
-          this.eFlash[i] = fl;
-          if (fl) s.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
-          else s.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
+        // 0 normal, 1 vuruş (beyaz), 2 hücum uyarısı (kırmızı)
+        const fl = e.windup > 0 ? 2 : e.hit > 0.06 ? 1 : 0;
+        const look = fl === 0 ? 10 + e.type : fl;
+        if (look !== this.eFlash[i]) {
+          this.eFlash[i] = look;
+          if (fl === 1) s.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+          else if (fl === 2) s.setTint(0xff3040).setTintMode(Phaser.TintModes.FILL);
+          else s.setTint(def.tint ?? 0xffffff).setTintMode(Phaser.TintModes.MULTIPLY);
         }
-        if (ENEMY_DEFS[e.type].ai === 'kamikaze') s.scaleY = 1 + Math.sin(t * 20 + e.ph) * 0.18;
       } else if (s.visible) {
         s.setVisible(false);
       }
@@ -328,18 +399,24 @@ export class RunScene extends Phaser.Scene {
       const sh = sa[i];
       const s = this.sSpr[i];
       if (sh.active) {
-        if (this.sKind[i] !== sh.kind) {
-          this.sKind[i] = sh.kind;
-          s.setTexture(shadowTex(sh.kind));
+        const f = Math.floor(t * 7 + i * 0.7) % WALK_FRAMES;
+        const key = (sh.kind === 1 && sh.src !== RANGED ? 100 : sh.src * WALK_FRAMES) + f;
+        if (this.sKind[i] !== key) {
+          this.sKind[i] = key;
+          s.setFrame(key >= 100 ? ARCHER_FR[f] : S_FR[sh.src][f]);
         }
         s.setVisible(true);
         s.x = sh.x;
-        s.y = sh.y + Math.sin(t * 6 + i) * 1.5;
+        s.y = sh.y - 2;
         s.flipX = sh.face < 0;
         const k = sh.smoke > 0 ? 1 - sh.smoke / 0.4 : 1;
         s.alpha = 0.25 + 0.75 * k;
-        s.setScale((0.4 + 0.6 * k) * (1 + sh.tier * 0.06));
-        s.scaleY *= 1 + Math.sin(t * 6 + i) * 0.03;
+        const base =
+          key >= 100
+            ? 2
+            : ENEMY_DEFS[sh.src].scale *
+              (sh.kind === GENERAL_KIND ? SHADOW_SCALE.general : sh.kind === 2 ? SHADOW_SCALE.big : 1);
+        s.setScale(base * (0.4 + 0.6 * k) * (1 + sh.tier * 0.05));
         const hurt = sh.hurt > 0 ? 1 : 0;
         if (hurt !== this.sFlash[i]) {
           this.sFlash[i] = hurt;
@@ -357,7 +434,7 @@ export class RunScene extends Phaser.Scene {
       if (g.active) {
         if (this.gKind[i] !== g.kind) {
           this.gKind[i] = g.kind;
-          s.setTexture(GEM_TEX[g.kind]);
+          s.setFrame(GEM_FR[g.kind]);
         }
         s.setVisible(true);
         s.x = g.x;
@@ -373,7 +450,7 @@ export class RunScene extends Phaser.Scene {
       if (b.active) {
         if (this.shKind[i] !== b.kind) {
           this.shKind[i] = b.kind;
-          s.setTexture(SHOT_TEX[b.kind]);
+          s.setFrame(SHOT_FR[b.kind]);
         }
         s.setVisible(true);
         s.x = b.x;
@@ -390,8 +467,7 @@ export class RunScene extends Phaser.Scene {
       if (f.active) {
         if (this.fKind[i] !== f.kind) {
           this.fKind[i] = f.kind;
-          s.setTexture(FX_TEX[f.kind]);
-          s.setBlendMode(f.kind === 1 ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.ADD);
+          s.setFrame(FX_FR[f.kind]); // Karışım modu hep NORMAL: her değişim ayrı çizim çağrısı olurdu
         }
         s.setVisible(true);
         s.x = f.x;
@@ -399,13 +475,13 @@ export class RunScene extends Phaser.Scene {
         s.setTint(f.color);
         const k = f.t / f.max;
         if (f.kind === 2) {
-          s.setScale((f.R / 58) * (1 - k * k) + 0.05);
+          s.setScale((f.R / 31) * (1 - k * k) + 0.05);
           s.alpha = k;
         } else if (f.kind === 1) {
-          s.setScale(f.size * (1.2 - k * 0.5));
+          s.setScale(f.size * (2.4 - k));
           s.alpha = k * 0.7;
         } else {
-          s.setScale(1);
+          s.setScale(2);
           s.alpha = Math.min(1, k * 2.5);
         }
       } else if (s.visible) s.setVisible(false);
@@ -418,13 +494,13 @@ export class RunScene extends Phaser.Scene {
       const s = this.tSpr[i];
       if (d.active) {
         if (d.dirty) {
-          s.setText(String(d.v));
+          s.setText(String(d.v)).setTint(d.color);
           d.dirty = false;
         }
         s.setVisible(true);
         s.x = d.x;
         s.y = d.y;
-        s.alpha = Math.min(1, d.t * 2);
+        s.alpha = Math.min(1, (d.t / FX.textLife) * 1.6);
       } else if (s.visible) s.setVisible(false);
     }
   }

@@ -10,20 +10,20 @@ Dikey ekranda, tek başparmakla oynanan, hibrit-casual survivor-like. Düşmanla
 
 ## Durum
 
-| Kilometre taşı                                                                     | Durum                                    |
-| ---------------------------------------------------------------------------------- | ---------------------------------------- |
-| M0 İskelet (Vite+TS+Phaser, lint, Vitest, Playwright, pages.yml)                   | ✅ Bitti                                 |
-| M1 Prototip taşıma (joystick, kılıç/hançer, XP, level-up, düşmanlar, kodla sprite) | ✅ Bitti                                 |
-| M2 Android derlemesi + gizlilik sayfası                                            | ⏳ Sırada                                |
-| M3 Diriliş twist'i (ShadowArmy, formasyon, ordu kartları)                          | ✅ Bitti                                 |
-| M4 Koşu yapısı (5 dk, mini/final boss, General, Results)                           | ⏳                                       |
-| M5 Meta + kayıt (altın, ekipman, yetenek, bölümler, günlük, SaveService)           | ⏳                                       |
-| M6 Reklam (AdService, 6 placement)                                                 | ⏳                                       |
-| M7 Juice + ses + i18n                                                              | ⏳ (i18n altyapısı ve temel juice hazır) |
-| M8 Performans (havuzlar ✅, otomatik kalite, `?debug=1`)                           | ⏳ (havuz/hash hazır)                    |
-| M9 Mağaza hazırlığı                                                                | ⏳                                       |
+| Kilometre taşı                                                                     | Durum                                                                                 |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| M0 İskelet (Vite+TS+Phaser, lint, Vitest, Playwright, pages.yml)                   | ✅ Bitti                                                                              |
+| M1 Prototip taşıma (joystick, kılıç/hançer, XP, level-up, düşmanlar, kodla sprite) | ✅ Bitti                                                                              |
+| M2 Android derlemesi + gizlilik sayfası                                            | ✅ Debug APK; imzalı AAB keystore bekliyor                                            |
+| M3 Diriliş twist'i (ShadowArmy, formasyon, ordu kartları)                          | ✅ Bitti                                                                              |
+| M4 Koşu yapısı (5 dk, mini/final boss, General, Results)                           | ✅ Bitti                                                                              |
+| M5 Meta + kayıt (altın, ekipman, yetenek, bölümler, günlük, SaveService)           | ⏳                                                                                    |
+| M6 Reklam (AdService, 6 placement)                                                 | ⏳                                                                                    |
+| M7 Juice + ses + i18n                                                              | ⏳ (i18n altyapısı ve temel juice hazır)                                              |
+| M8 Performans (havuzlar ✅, otomatik kalite, `?debug=1`)                           | ⏳ Otomatik kalite, atlas, BitmapText, `?debug=1` hazır; gerçek cihaz ölçümü bekliyor |
+| M9 Mağaza hazırlığı                                                                | ⏳                                                                                    |
 
-**Sıradaki oturum:** M4'ten devam (Android derlemesi Actions'ta yeşil; imzalı AAB'yi, kullanıcı keystore secret'larını ekledikten sonra doğrula).
+**Sıradaki oturum:** M5'ten devam (sonraki bölümler ilkinden zor olmalı) (Android derlemesi Actions'ta yeşil; imzalı AAB'yi, kullanıcı keystore secret'larını ekledikten sonra doğrula).
 
 ## Geliştirme
 
@@ -35,7 +35,7 @@ npm run build        # dist/ (Pages base: /shadow-legion/)
 npm run test:e2e     # Playwright smoke (önce build gerekir; headless Chromium)
 ```
 
-URL parametreleri: `?bot=1` (otomatik oynayan test botu) · `?debug=1` (test kancası; M8'de FPS/entity göstergesi) · `?seed=N` (sabit RNG) · `?lang=tr|en` · `?autostart=1` (menüyü atla) · `?devads=1` (M6'da sahte reklam).
+URL parametreleri: `?bot=1` (otomatik oynayan test botu) · `?debug=1` (FPS, kare süresi, varlık sayıları) · `?start=SN` (koşuyu o saniyeden başlat) · `?seed=N` (sabit RNG) · `?lang=tr|en` · `?autostart=1` (menüyü atla) · `?devads=1` (M6'da sahte reklam).
 
 Kontrol: ekranın alt %60'ına dokun ve sürükle (yüzen joystick); klavyede WASD / oklar, `Esc` duraklatır.
 
@@ -97,13 +97,19 @@ tests/unit/         Vitest: havuz, uzamsal hash, ordu, kartlar, bot simülasyonu
 tests/e2e/          Playwright smoke (60 sn bot koşusu)
 ```
 
-Simülasyon ile render ayrıdır: `World.step(dt, ix, iy)` sabit 1/60 sn adımla çalışır; `RunScene` yalnızca `World`'ü okuyup havuzlanmış sprite'ları günceller. Bu sayede oyun mantığı Node'da (Vitest) bot ile 5 dakikalık koşular olarak test edilir.
+Simülasyon ile render ayrıdır: `World.step(dt, ix, iy)` verilen süre kadar ilerler; `RunScene` yalnızca `World`'ü okuyup havuzlanmış sprite'ları günceller. Bu sayede oyun mantığı Node'da (Vitest) bot ile 5 dakikalık koşular olarak test edilir.
 
 ## Kararlar
 
 - **Phaser 4.3** (güncel kararlı sürüm) kullanıldı. Vite 8, TypeScript **6.0** (typescript-eslint henüz 6.1+ desteklemediği için sabitlendi), Vitest 5.
 - **Mantıksal çözünürlük 540×960**, `Scale.FIT` ile ortalanır. Yatay tablette yanlarda boşluk kalır (oyun dikey tasarlandı).
 - **Cinzel fontu** Google Fonts yerine `@fontsource/cinzel` ile pakete gömüldü (APK çevrimdışı çalışmalı). Gövde metni sistem fontu.
+- **Görseller:** `src/art/sprites.ts` içindeki harf haritalarından üretilen özgün piksel sanat; tümü tek atlas dokusunda. Gölge asker = öldürülen düşmanın mor kopyası. Mor yalnızca orduya ayrılmıştır, düşmanlarda kullanma.
+- **Hitstop yalnızca elit/boss ölümünde:** vuruşta da olunca ordu eliti her dövdüğünde oyun üst üste 40 ms donuyordu.
+- **Adım = gerçek kare süresi** (en fazla 1/40 sn'lik parçalar). Sabit 1/60 adım bazı karelerde 0, bazılarında 2 adım ilerleyip titretiyordu.
+- **Partiküller NORMAL karışım modunda:** ADD/NORMAL karışınca her geçiş yeni bir çizim çağrısıydı.
+- **General otomatik kaydedilir** (planda düğmeydi): kaçırılabilecek bir dokunuş olmasın. Bir sonraki koşuda kullanılır.
+- **Zorluk (1. bölüm):** acemi oyuncu botlarının çoğu 5:00'e ulaşacak şekilde ayarlandı.
 - **y-sıralama yok:** katmanlar sabit derinlikte (gölge < düşman < kahraman); Phaser'ın her kare derinlik sıralaması pahalı olduğundan.
 - **Sabit katman çizimi:** her varlık havuzu için başlangıçta sabit sayıda `Image` yaratılır; aktif olmayanlar gizlenir (update döngüsünde `new` yok).
 - **Kart havuzu 19 kart** (11 kahraman + 8 ordu), hepsi 5 seviyeli. Üç karttan en az biri %70 ihtimalle ordu kartıdır; `weight` ile Lejyon çağrısı/Diriliş daha sık çıkar.
@@ -124,7 +130,6 @@ Simülasyon ile render ayrıdır: `World.step(dt, ix, iy)` sabit 1/60 sn adımla
 
 - Android derlemesi sandbox'ta yapılamaz (Android SDK / `dl.google.com` yok); `claude/**` dalında `android/**` değişince Actions derler. **İmzalı AAB henüz üretilmedi** (keystore secret'ları yok); AAB boyutu (<40 MB) ilk imzalı derlemede doğrulanacak. Debug APK ≈12,8 MB.
 - **FPS gerçek GPU'da ölçülemedi.** Sandbox'ta yalnızca yazılım WebGL (SwiftShader) var: 300 düşman + 80 gölgede kare başına JS maliyeti ≈1,5 ms (sim+render çağrıları; 16,7 ms bütçenin çok altında) ve simülasyon adımı ≈0,4 ms ölçüldü, ancak yazılım rasterizasyonuyla ekran hızı ≈26 FPS çıktı. Gerçek masaüstü GPU'sunda 60 FPS beklenir; **tablette/masaüstünde `?debug=1` ile gerçek FPS doğrulanmalı** (M8'de FPS göstergesi eklenecek). Hedef cihaz (Mali-G52) ölçümü M8.
-- Hasar sayıları `Phaser.Text` havuzudur (36 adet); M8'de BitmapText'e geçilebilir.
 - Denge ayarları bot simülasyonuyla yapıldı; insan oyuncu geri bildirimiyle gözden geçirilmeli.
 
 ## v1.1 fikirleri (kapsam dışı)

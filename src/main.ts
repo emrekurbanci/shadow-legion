@@ -23,7 +23,8 @@ const game = new Phaser.Game({
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  render: { antialias: true, powerPreference: 'high-performance' },
+  // antialiasGL (MSAA) kapalı: 2B sprite'larda kazancı yok, mobil GPU'da maliyeti var
+  render: { antialias: true, antialiasGL: false, powerPreference: 'high-performance' },
   input: { activePointers: 3 },
   fps: { target: 60, smoothStep: true },
   scene: [BootScene, PreloadScene, MenuScene, RunScene, HudScene, ResultsScene],

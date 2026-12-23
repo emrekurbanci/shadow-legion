@@ -17,6 +17,9 @@ export const EV = {
   HEAL: 15,
   DEATH: 16,
   ARMY_FULL: 17,
+  BOSS_SPAWN: 18,
+  BOSS_CHARGE: 19,
+  VICTORY: 20,
 } as const;
 
 export class EventBuf {

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
-import { CARDS, CSS, FONT, PALETTE, VIEW } from '../config';
-import { TEX } from '../art';
+import { CARDS, CSS, FONT, PALETTE, RUN, VIEW } from '../config';
+import { ATLAS, FONT_KEY, FR, TEX } from '../art';
+import { params } from '../params';
 import { t } from '../i18n';
 import { fmtTime } from '../meta/bestTime';
 import { HEAL_CARD } from '../systems/LevelUp';
@@ -10,24 +11,34 @@ import type { RunScene } from './Run';
 
 const PAD = 14;
 const BAR_W = VIEW.w - PAD * 2;
+const BOSS_W = 360;
+/** Sayaçlar en fazla bu sıklıkta (sn) yenilenir */
+const TEXT_EVERY = 0.25;
 
 /** Koşu sırasında üstte çalışan arayüz sahnesi: HUD, joystick görseli, level-up ve duraklatma menüleri. */
 export class HudScene extends Phaser.Scene {
   private run!: RunScene;
   /** Çentik payı (oyun birimi) */
   private oy = 0;
-  private bars!: Phaser.GameObjects.Graphics;
-  private lvText!: Phaser.GameObjects.Text;
-  private timeText!: Phaser.GameObjects.Text;
-  private killText!: Phaser.GameObjects.Text;
-  private armyText!: Phaser.GameObjects.Text;
+  private hpFill!: Phaser.GameObjects.Image;
+  private xpFill!: Phaser.GameObjects.Image;
+  private bossFill!: Phaser.GameObjects.Image;
+  private bossUi: (Phaser.GameObjects.Image | Phaser.GameObjects.BitmapText)[] = [];
+  private bossName!: Phaser.GameObjects.BitmapText;
+  private dbg: Phaser.GameObjects.BitmapText | null = null;
+  private textT = 0;
+  private lvText!: Phaser.GameObjects.BitmapText;
+  private timeText!: Phaser.GameObjects.BitmapText;
+  private killText!: Phaser.GameObjects.BitmapText;
+  private armyText!: Phaser.GameObjects.BitmapText;
   private banner!: Phaser.GameObjects.Text;
+  private bannerHold = 0;
   private lowHp!: Phaser.GameObjects.Image;
   private legionGlow!: Phaser.GameObjects.Image;
   private joyBase!: Phaser.GameObjects.Image;
   private joyKnob!: Phaser.GameObjects.Image;
   private overlay: Phaser.GameObjects.GameObject[] = [];
-  private last = { hp: -1, xp: -1, lv: -1, t: -1, kills: -1, army: -1, limit: -1 };
+  private last = { lv: -1, t: -1, kills: -1, army: -1, limit: -1 };
 
   constructor() {
     super('Hud');
@@ -39,51 +50,70 @@ export class HudScene extends Phaser.Scene {
 
   create(): void {
     this.overlay = [];
-    this.last = { hp: -1, xp: -1, lv: -1, t: -1, kills: -1, army: -1, limit: -1 };
+    this.last = { lv: -1, t: -1, kills: -1, army: -1, limit: -1 };
     const cx = VIEW.w / 2;
 
     this.lowHp = this.add
-      .image(cx, VIEW.h / 2, TEX.vignette)
-      .setScale(2)
-      .setTint(0xc8283c)
+      .image(cx, VIEW.h / 2, TEX.edge)
+      .setDisplaySize(VIEW.w, VIEW.h)
+      .setTint(0xff2a44)
       .setAlpha(0)
       .setBlendMode(Phaser.BlendModes.ADD);
     this.legionGlow = this.add
-      .image(cx, VIEW.h / 2, TEX.vignette)
-      .setScale(2)
-      .setTint(0x8b5cf6)
+      .image(cx, VIEW.h / 2, TEX.edge)
+      .setDisplaySize(VIEW.w, VIEW.h)
+      .setTint(0x9a6bff)
       .setAlpha(0)
       .setBlendMode(Phaser.BlendModes.ADD);
 
-    this.bars = this.add.graphics();
     this.oy = safeTopGame();
     const top = 22 + this.oy;
-    const stroke = { stroke: '#000000', strokeThickness: 3 };
-    this.lvText = this.add.text(PAD, top + 34, '', { ...textStyle(17, CSS.gold), ...stroke });
-    this.timeText = this.add
-      .text(cx, top + 34, '', { ...textStyle(19, CSS.ink), ...stroke })
-      .setOrigin(0.5, 0);
-    this.killText = this.add
-      .text(VIEW.w - PAD, top + 34, '', { ...textStyle(17, CSS.ink), ...stroke })
-      .setOrigin(1, 0);
-    this.armyText = this.add.text(PAD, top + 62, '', { ...textStyle(17, CSS.shadowLight), ...stroke });
+    this.textT = 0;
+    // Barlar: atlas'tan tek piksel, yalnızca genişliği değişir (Graphics her karede yeniden üçgenlenirdi)
+    const bar = (x: number, y: number, w: number, h: number, c: number, a = 1): Phaser.GameObjects.Image =>
+      this.add.image(x, y, ATLAS, FR.px).setOrigin(0).setDisplaySize(w, h).setTint(c).setAlpha(a);
+    bar(PAD - 2, top - 2, BAR_W + 4, 18, 0x000000, 0.75);
+    bar(PAD, top, BAR_W, 14, 0x3a1220);
+    this.hpFill = bar(PAD, top, BAR_W, 14, PALETTE.blood);
+    bar(PAD - 2, top + 18, BAR_W + 4, 10, 0x000000, 0.75);
+    bar(PAD, top + 20, BAR_W, 6, 0x12303a);
+    this.xpFill = bar(PAD, top + 20, 0, 6, PALETTE.xp);
+
+    const bt = (x: number, y: number, size: number, c: number, ox: number): Phaser.GameObjects.BitmapText =>
+      this.add.bitmapText(x, y, FONT_KEY, '', size).setOrigin(ox, 0).setTint(c);
+    this.lvText = bt(PAD, top + 32, 19, PALETTE.gold, 0);
+    this.timeText = bt(cx, top + 32, 22, PALETTE.ink, 0.5);
+    this.killText = bt(VIEW.w - PAD, top + 32, 19, PALETTE.ink, 1);
+    this.armyText = bt(PAD, top + 60, 19, PALETTE.shadowLight, 0);
+    this.dbg = params.debug ? bt(PAD, VIEW.h - 90, 15, 0x9dff9d, 0) : null;
+
+    // Boss can barı
+    const by = top + 100;
+    const bx = cx - BOSS_W / 2;
+    this.bossName = bt(cx, by - 30, 20, 0xff8a9a, 0.5);
+    this.bossFill = bar(bx, by, BOSS_W, 12, 0xff2e63);
+    this.bossUi = [
+      bar(bx - 3, by - 3, BOSS_W + 6, 18, 0x000000, 0.85),
+      bar(bx, by, BOSS_W, 12, 0x3a1220),
+      this.bossFill,
+      this.bossName,
+    ];
+    this.bossFill.setDepth(1);
+    for (const o of this.bossUi) o.setVisible(false);
+
     this.banner = this.add
-      .text(cx, 260, '', { ...textStyle(40, CSS.shadowLight, true), stroke: '#2a1660', strokeThickness: 7 })
+      .text(cx, 260, '', {
+        ...textStyle(38, CSS.shadowLight, true),
+        stroke: '#1a0c33',
+        strokeThickness: 7,
+        align: 'center',
+        wordWrap: { width: VIEW.w - 60 },
+      })
       .setOrigin(0.5)
       .setAlpha(0);
 
     // Duraklat butonu
-    const pb = this.add.container(VIEW.w - 38, 118 + this.oy);
-    const pg = this.add.graphics();
-    pg.fillStyle(0x1a1424, 0.8);
-    pg.fillCircle(0, 0, 24);
-    pg.lineStyle(2, PALETTE.gold, 0.9);
-    pg.strokeCircle(0, 0, 24);
-    pg.fillStyle(PALETTE.gold, 1);
-    pg.fillRect(-7, -9, 5, 18);
-    pg.fillRect(2, -9, 5, 18);
-    pb.add(pg);
-    pb.setSize(56, 56);
+    const pb = this.add.image(VIEW.w - 38, 118 + this.oy, TEX.pause);
     pb.setInteractive({ useHandCursor: true });
     pb.on('pointerup', () => this.run.togglePause());
 
@@ -96,6 +126,8 @@ export class HudScene extends Phaser.Scene {
     this.run.events.on('pause-close', this.closeOverlay, this);
     this.run.events.on('legion', this.onLegion, this);
     this.run.events.on('player-hit', this.onHit, this);
+    this.run.events.on('boss', this.onBoss, this);
+    this.run.events.on('victory', this.onVictory, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.run.events.off('levelup-open', this.openLevelUp, this);
       this.run.events.off('levelup-close', this.closeOverlay, this);
@@ -103,55 +135,58 @@ export class HudScene extends Phaser.Scene {
       this.run.events.off('pause-close', this.closeOverlay, this);
       this.run.events.off('legion', this.onLegion, this);
       this.run.events.off('player-hit', this.onHit, this);
+      this.run.events.off('boss', this.onBoss, this);
+      this.run.events.off('victory', this.onVictory, this);
     });
   }
 
-  update(): void {
+  update(_time: number, delta: number): void {
     const w = this.run.world;
     const p = w.p;
     const L = this.last;
-    const hp = Math.round((p.hp / p.maxHp) * 200);
-    const xp = Math.round((p.xp / p.need) * 200);
-    if (hp !== L.hp || xp !== L.xp) {
-      L.hp = hp;
-      L.xp = xp;
-      const g = this.bars;
-      g.clear();
-      g.fillStyle(0x000000, 0.5);
-      const y = 22 + this.oy;
-      g.fillRoundedRect(PAD, y, BAR_W, 14, 7);
-      g.fillRoundedRect(PAD, y + 18, BAR_W, 8, 4);
-      g.fillStyle(PALETTE.blood, 1);
-      if (hp > 0) g.fillRoundedRect(PAD, y, (BAR_W * hp) / 200, 14, 7);
-      g.fillStyle(PALETTE.xp, 1);
-      if (xp > 0) g.fillRoundedRect(PAD, y + 18, (BAR_W * xp) / 200, 8, 4);
-      g.lineStyle(1, 0xffffff, 0.15);
-      g.strokeRoundedRect(PAD, y, BAR_W, 14, 7);
-    }
-    if (p.lv !== L.lv) {
-      L.lv = p.lv;
-      this.lvText.setText(t('hud.level', { n: p.lv }));
-    }
-    const sec = Math.floor(w.t);
-    if (sec !== L.t) {
-      L.t = sec;
-      this.timeText.setText(fmtTime(sec));
-    }
-    if (w.kills !== L.kills) {
-      L.kills = w.kills;
-      this.killText.setText(t('hud.kills', { n: w.kills }));
-    }
-    if (w.army !== L.army || w.st.armyLimit !== L.limit) {
-      L.army = w.army;
-      L.limit = w.st.armyLimit;
-      this.armyText.setText(t('hud.army', { n: w.army, max: w.st.armyLimit }));
+    this.hpFill.displayWidth = BAR_W * Math.max(0, Math.min(1, p.hp / p.maxHp));
+    this.xpFill.displayWidth = BAR_W * Math.min(1, p.xp / p.need);
+    const boss = w.boss;
+    if (boss) this.bossFill.displayWidth = BOSS_W * Math.max(0, boss.hp / boss.maxHp);
+    if ((boss !== null) !== this.bossFill.visible) for (const o of this.bossUi) o.setVisible(boss !== null);
+
+    this.textT -= delta / 1000;
+    if (this.textT <= 0) {
+      this.textT = TEXT_EVERY;
+      if (p.lv !== L.lv) {
+        L.lv = p.lv;
+        this.lvText.setText(t('hud.level', { n: p.lv }));
+      }
+      const sec = Math.floor(w.t);
+      if (sec !== L.t) {
+        L.t = sec;
+        this.timeText.setText(sec < RUN.bossAt ? `${fmtTime(sec)} / ${fmtTime(RUN.bossAt)}` : fmtTime(sec));
+      }
+      if (w.kills !== L.kills) {
+        L.kills = w.kills;
+        this.killText.setText(t('hud.kills', { n: w.kills }));
+      }
+      if (w.army !== L.army || w.st.armyLimit !== L.limit) {
+        L.army = w.army;
+        L.limit = w.st.armyLimit;
+        this.armyText.setText(t('hud.army', { n: w.army, max: w.st.armyLimit }));
+      }
+      if (this.dbg) {
+        const f = this.run.perf;
+        this.dbg.setText(
+          `FPS ${(1000 / f.avg).toFixed(0)}  ort ${f.avg.toFixed(1)}  max ${f.worst.toFixed(0)} ms${f.low ? '  LOW' : ''}\n` +
+            `E ${w.enemies.count}  S ${w.shadows.count}  M ${w.shots.count}  FX ${w.fx.count}`,
+        );
+      }
     }
 
     // Düşük can uyarısı
     const low = p.hp < p.maxHp * 0.3 ? 0.35 + Math.sin(w.t * 6) * 0.15 : 0;
-    this.lowHp.setAlpha(low);
-    if (this.legionGlow.alpha > 0) this.legionGlow.setAlpha(Math.max(0, this.legionGlow.alpha - 0.02));
-    if (this.banner.alpha > 0) this.banner.setAlpha(Math.max(0, this.banner.alpha - 0.012));
+    const k60 = delta / 16.7;
+    this.lowHp.setAlpha(Math.max(low, this.lowHp.alpha - 0.03 * k60));
+    if (this.legionGlow.alpha > 0) this.legionGlow.setAlpha(Math.max(0, this.legionGlow.alpha - 0.02 * k60));
+    if (this.bannerHold > 0) this.bannerHold -= delta / 1000;
+    else if (this.banner.alpha > 0) this.banner.setAlpha(Math.max(0, this.banner.alpha - 0.02 * k60));
 
     // Joystick görseli
     const j = this.run.joy;
@@ -169,8 +204,25 @@ export class HudScene extends Phaser.Scene {
   }
 
   private onLegion(n: number): void {
-    this.banner.setText(t('hud.legion', { n })).setAlpha(1);
+    this.showBanner(t('hud.legion', { n }), CSS.shadowLight, 0.9);
     this.legionGlow.setAlpha(0.9);
+  }
+
+  private showBanner(s: string, color: string, hold: number): void {
+    this.banner.setText(s).setColor(color).setAlpha(1);
+    this.bannerHold = hold;
+  }
+
+  private onBoss(final: boolean): void {
+    const name = t(final ? 'boss.final' : 'boss.mini');
+    this.bossName.setText(name);
+    this.showBanner(t('hud.bossComes', { name }), '#ff6a80', 1.8);
+    this.lowHp.setAlpha(0.8);
+  }
+
+  private onVictory(): void {
+    this.showBanner(t('hud.victory'), CSS.gold, 3);
+    this.legionGlow.setAlpha(1);
   }
 
   private onHit(): void {

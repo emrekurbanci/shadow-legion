@@ -1,16 +1,20 @@
-/** Tüm kodla üretilen dokuların tek anahtar adları. Sonradan gerçek çizimlerle aynı anahtarla değiştirilebilir. */
+/** Kodla üretilen dokuların ve atlas karelerinin tek anahtar adları. */
+export const ATLAS = 'atlas';
+export const FONT_KEY = 'hudfont';
+
+/** Tek başına dokular (yumuşak kenarlı arayüz parçaları). */
 export const TEX = {
-  hero: 'hero',
-  imp: 'imp',
-  ghoul: 'ghoul',
-  bat: 'bat',
-  brute: 'brute',
-  caster: 'caster',
-  warlord: 'warlord',
-  boss: 'boss',
-  shadowSoldier: 'shadow_soldier',
-  shadowArcher: 'shadow_archer',
-  shadowBrute: 'shadow_brute',
+  glow: 'glow',
+  edge: 'edge',
+  vignette: 'vignette',
+  joyBase: 'joy_base',
+  joyKnob: 'joy_knob',
+  pause: 'pause_btn',
+  ground: 'ground_0',
+} as const;
+
+/** Atlas kareleri. Karakterler: `${id}_${kare}`; gölge kopyaları: `s_${id}_${kare}`. */
+export const FR = {
   sword: 'sword',
   dagger: 'dagger',
   arrow: 'arrow',
@@ -21,9 +25,7 @@ export const TEX = {
   puff: 'puff',
   spark: 'spark',
   ring: 'ring',
-  glow: 'glow',
-  vignette: 'vignette',
-  joyBase: 'joy_base',
-  joyKnob: 'joy_knob',
-  ground: 'ground_0',
+  px: 'px',
 } as const;
+
+export const WALK_FRAMES = 4;

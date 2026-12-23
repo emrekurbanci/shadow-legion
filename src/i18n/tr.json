@@ -67,5 +67,14 @@
   "card.windshade.name": "Gölge rüzgârı",
   "card.windshade.desc": "Gölge hızı +%{v}",
   "card.heal.name": "Şifa",
-  "card.heal.desc": "Canın tamamen dolar"
+  "card.heal.desc": "Canın tamamen dolar",
+  "menu.general": "General seninle: bu koşuya onunla başlarsın",
+  "boss.mini": "Mezar Bekçisi",
+  "boss.final": "Gece Lordu",
+  "hud.bossComes": "{name} geliyor!",
+  "hud.victory": "ZAFER!",
+  "results.won": "Zafer",
+  "results.general": "Gece Lordu artık senin Generalin. Bir sonraki koşuda yanında savaşacak.",
+  "results.left": "Gece Lordu'na {t} kalmıştı",
+  "results.bossLeft": "Gece Lordu'na yenildin. Çok az kalmıştı!"
 }

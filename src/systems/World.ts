@@ -1,4 +1,4 @@
-import { ARMY, CARDS, LIMITS, PLAYER, SPAWN } from '../config';
+import { ARMY, CARDS, ENEMY_INDEX, LIMITS, PLAYER, SPAWN } from '../config';
 import { DmgText, Enemy, Fx, Gem, Player, Shadow, Shot } from './entities';
 import { EventBuf, EV } from './Events';
 import { updateFx } from './FxSpawn';
@@ -7,8 +7,8 @@ import { Rng } from './Rng';
 import { SpatialHash } from './SpatialHash';
 import { Mods, Stats, recomputeMods } from './Stats';
 import { updateEnemies, updateSpawner } from './EnemySpawner';
-import { updateHero, updateShots } from './Combat';
-import { updateShadows } from './ShadowArmy';
+import { killEnemy, updateHero, updateShots } from './Combat';
+import { GENERAL_KIND, spawnShadow, updateShadows } from './ShadowArmy';
 import { checkLevelUp, updateGems } from './XP';
 import { xpNeeded } from './LevelUp';
 
@@ -21,6 +21,18 @@ export class World {
   pendingLevelUps = 0;
   /** 1 = tam, <1 = düşük kalite (partikül azaltma) */
   fxScale = 1;
+  /** Aynı anda en fazla düşman (düşük kalitede azalır) */
+  enemyCap: number = LIMITS.enemies;
+  /** Final boss yenildi: koşu kazanıldı, dövüş bitti */
+  won = false;
+  /** Sahnedeki boss (yoksa null) */
+  boss: Enemy | null = null;
+  minibossDone = false;
+  bossDone = false;
+  /** killEnemy işaretler (boss'un havuz slotu aynı adımda yeniden kullanılabilir) */
+  finalKilled = false;
+  finalX = 0;
+  finalY = 0;
 
   readonly p = new Player();
   readonly mods = new Mods();
@@ -55,9 +67,30 @@ export class World {
   lost = 0;
   heroDmgMul = 1;
 
-  constructor(seed?: number) {
+  constructor(seed?: number, withGeneral = false) {
     this.rng = new Rng(seed);
     this.reset(seed);
+    if (withGeneral) this.raiseGeneral(0, -50);
+  }
+
+  private raiseGeneral(x: number, y: number): void {
+    spawnShadow(this, GENERAL_KIND, x, y, ENEMY_INDEX.boss);
+  }
+
+  /** Final boss öldü: kalan düşmanlar dağılır, Gece Lordu General olarak dirilir. */
+  private win(x: number, y: number): void {
+    this.won = true;
+    this.boss = null;
+    this.pendingLevelUps = 0;
+    for (let i = this.enemies.count - 1; i >= 0; i--) {
+      const e = this.enemies.items[i];
+      if (e) killEnemy(this, e);
+    }
+    for (let i = this.shots.count - 1; i >= 0; i--) {
+      if (this.shots.items[i].hostile) this.shots.release(this.shots.items[i]);
+    }
+    this.raiseGeneral(x, y);
+    this.ev.push(EV.VICTORY, x, y);
   }
 
   reset(seed?: number): void {
@@ -65,6 +98,11 @@ export class World {
     this.t = 0;
     this.kills = 0;
     this.over = false;
+    this.won = false;
+    this.boss = null;
+    this.minibossDone = false;
+    this.bossDone = false;
+    this.finalKilled = false;
     this.pendingLevelUps = 0;
     this.enemies.releaseAll();
     this.shadows.releaseAll();
@@ -107,7 +145,7 @@ export class World {
     return this.shadows.count;
   }
 
-  /** Sabit adım ilerletme. (ix, iy) ∈ [-1,1] giriş vektörü. */
+  /** Bir adım ilerletme. (ix, iy) ∈ [-1,1] giriş vektörü. */
   step(dt: number, ix: number, iy: number): void {
     if (this.over) return;
     const p = this.p;
@@ -128,7 +166,7 @@ export class World {
     this.heroDmgMul =
       (1 + this.mods.dmgPct) * (this.shadows.count >= ARMY.legionThreshold ? 1 + this.st.legionBonusPct : 1);
 
-    updateSpawner(this, dt);
+    if (!this.won) updateSpawner(this, dt);
     updateEnemies(this, dt);
     // hashE'yi güncel pozisyonlarla yeniden kur
     this.hashE.clear();
@@ -142,9 +180,10 @@ export class World {
     updateShots(this, dt);
     updateGems(this, dt);
     updateFx(this, dt);
-    checkLevelUp(this);
+    if (!this.won) checkLevelUp(this);
+    if (this.finalKilled && !this.won) this.win(this.finalX, this.finalY);
 
-    if (p.hp <= 0 && !this.over) {
+    if (p.hp <= 0 && !this.over && !this.won) {
       p.hp = 0;
       this.over = true;
       this.ev.push(EV.DEATH, p.x, p.y);

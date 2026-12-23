@@ -9,11 +9,11 @@ import type { World } from './World';
 
 const TAU = Math.PI * 2;
 /** En büyük düşman yarıçapı + pay (uzamsal sorgu için). */
-export const MAX_ENEMY_R = 40;
+export const MAX_ENEMY_R = 44;
 
 export function hurtPlayer(w: World, dmg: number): void {
   const p = w.p;
-  if (p.inv > 0 || w.over) return;
+  if (p.inv > 0 || w.over || w.won) return;
   p.hp -= dmg;
   p.inv = PLAYER.invSec;
   w.ev.push(EV.PLAYER_HIT, p.x, p.y, dmg);
@@ -40,7 +40,7 @@ export function damageEnemy(
     e.kx = kx;
     e.ky = ky;
   }
-  if (showText) addText(w, e.x, e.y - e.r, Math.round(dmg), 0xffffff);
+  if (showText) addText(w, e.x, e.y - e.r, Math.round(dmg), def.hitstop ? 0xffd966 : 0xffffff);
   w.ev.push(def.hitstop ? EV.HIT_ELITE : EV.HIT, e.x, e.y, dmg);
   if (e.hp <= 0) killEnemy(w, e);
 }
@@ -51,6 +51,12 @@ export function killEnemy(w: World, e: Enemy): void {
   w.kills++;
   w.ev.push(def.hitstop ? EV.KILL_ELITE : EV.KILL, e.x, e.y, e.r);
   if (e.boss) {
+    w.boss = null;
+    if (e.final) {
+      w.finalKilled = true;
+      w.finalX = e.x;
+      w.finalY = e.y;
+    }
     dropGems(w, e, 12, PLAYER.gemBigValue, true);
     dropHeal(w, e.x, e.y);
   } else {
@@ -59,7 +65,7 @@ export function killEnemy(w: World, e: Enemy): void {
     if (w.rng.next() < hc) dropHeal(w, e.x + 6, e.y);
   }
   spawnSparks(w, e.x, e.y, deathColor(def.id), e.boss ? 30 : FX.killSparks);
-  if (def.split) {
+  if (def.split && !w.won) {
     const ci = ENEMY_INDEX[def.split.child];
     for (let k = 0; k < def.split.n; k++) {
       const a = w.rng.next() * TAU;
@@ -73,7 +79,7 @@ export function killEnemy(w: World, e: Enemy): void {
       }
     }
   }
-  tryResurrect(w, e);
+  if (!w.won) tryResurrect(w, e);
   w.enemies.release(e);
 }
 
@@ -128,11 +134,11 @@ function deathColor(id: string): number {
     case 'ghoulet':
       return 0x6f8a54;
     case 'kamikaze':
-      return 0x6a4b8a;
+      return 0xb06a4a;
     case 'tank':
       return 0x8a5a2f;
     case 'ranged':
-      return 0x5a4a8a;
+      return 0x38908a;
     default:
       return 0x8a1a3a;
   }
