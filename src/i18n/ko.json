@@ -142,5 +142,6 @@
   "rew.q.minibosses": "묘지기 {n}명 처치",
   "rew.afk": "군단 전리품",
   "rew.afkDesc": "자리를 비운 동안 군단이 골드를 모읍니다 (최대 {n}시간)",
-  "rew.afkEmpty": "곧 쌓이기 시작합니다"
+  "rew.afkEmpty": "곧 쌓이기 시작합니다",
+  "set.privacy": "개인정보 보호"
 }

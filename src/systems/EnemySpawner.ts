@@ -175,6 +175,7 @@ function updateBoss(w: World, e: Enemy, b: BossDef, dx: number, dy: number, dt: 
       s.a = a;
       s.t = 4;
       s.dmg = b.volleyDmg * w.ch.dmg;
+      s.src = e.type;
       s.pierce = 0;
       s.last0 = s.last1 = -1;
     }
@@ -249,6 +250,7 @@ export function updateEnemies(w: World, dt: number): void {
           s.a = Math.atan2(dy, dx);
           s.t = 3;
           s.dmg = (def.projDmg ?? def.dmg) * w.ch.dmg;
+          s.src = e.type;
           s.pierce = 0;
           s.last0 = s.last1 = -1;
           w.ev.push(EV.SHOOT, e.x, e.y, 2);
@@ -281,7 +283,7 @@ export function updateEnemies(w: World, dt: number): void {
         killSelfDestruct(w, e);
         continue;
       }
-      if (p.inv <= 0) hurtPlayer(w, e.dmg);
+      if (p.inv <= 0) hurtPlayer(w, e.dmg, e.type);
     }
   }
 }

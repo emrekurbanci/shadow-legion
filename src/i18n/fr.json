@@ -142,5 +142,6 @@
   "rew.q.minibosses": "Battez {n} Fossoyeurs",
   "rew.afk": "Butin de la légion",
   "rew.afkDesc": "Votre armée amasse de l'or en votre absence ({n} heures max)",
-  "rew.afkEmpty": "Se remplira bientôt"
+  "rew.afkEmpty": "Se remplira bientôt",
+  "set.privacy": "Confidentialité"
 }

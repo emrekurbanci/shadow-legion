@@ -1,4 +1,5 @@
-/** URL parametreleri: ?bot=1 ?debug=1 ?devads=1 ?seed=N ?start=SN (debug: koşuyu o saniyeden başlat) ?lang=tr|en ?autostart=1 */
+/** URL parametreleri: ?bot=1 ?debug=1 ?devads=1 ?seed=N ?start=SN (debug: koşuyu o saniyeden başlat) ?lang=tr|en ?autostart=1
+ * Sayaçlar (src/telemetry): ?ben=1 bu cihazı sayma · ?k=whatsapp oyuncunun geldiği yer · ?sayac=test deneme sayaçları */
 export interface Params {
   bot: boolean;
   debug: boolean;

@@ -142,5 +142,6 @@
   "rew.q.minibosses": "Vence a {n} Sepultureros",
   "rew.afk": "Botín de la legión",
   "rew.afkDesc": "Tu ejército reúne oro mientras no estás (hasta {n} horas)",
-  "rew.afkEmpty": "Empezará a llenarse pronto"
+  "rew.afkEmpty": "Empezará a llenarse pronto",
+  "set.privacy": "Privacidad"
 }

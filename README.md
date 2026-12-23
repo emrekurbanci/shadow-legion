@@ -3,6 +3,7 @@
 Dikey ekranda, tek başparmakla oynanan, hibrit-casual survivor-like. Düşmanları öldür; düşenler **gölge askerlere** dönüşüp seninle savaşsın.
 
 - 🎮 **Oyna (GitHub Pages):** https://emrekurbanci.github.io/shadow-legion/
+- 📊 **Oyuncu verileri:** https://github.com/emrekurbanci/shadow-legion/tree/stats (saatte bir güncellenir)
 - 📋 Geliştirme planı: [`docs/mvp-plan.md`](docs/mvp-plan.md)
 - 🕹️ Eski prototip (referans): [`prototype/gece-muhafizi-prototip.html`](prototype/gece-muhafizi-prototip.html)
 
@@ -19,7 +20,7 @@ Dikey ekranda, tek başparmakla oynanan, hibrit-casual survivor-like. Düşmanla
 | M4 Koşu yapısı (5 dk, mini/final boss, General, Results)                           | ✅ Bitti                                                                              |
 | M5 Meta + kayıt (altın, ekipman, yetenek, bölümler, günlük, SaveService)           | ✅ Bitti                                                                              |
 | M6 Reklam (AdService, 6 placement)                                                 | ⏳                                                                                    |
-| M7 Juice + ses + i18n                                                              | ⏳ (i18n altyapısı ve temel juice hazır)                                              |
+| M7 Juice + ses + i18n                                                              | ✅ Bitti (9 dil, kodla üretilen ses ve müzik)                                         |
 | M8 Performans (havuzlar ✅, otomatik kalite, `?debug=1`)                           | ⏳ Otomatik kalite, atlas, BitmapText, `?debug=1` hazır; gerçek cihaz ölçümü bekliyor |
 | M9 Mağaza hazırlığı                                                                | ⏳                                                                                    |
 
@@ -35,9 +36,20 @@ npm run build        # dist/ (Pages base: /shadow-legion/)
 npm run test:e2e     # Playwright smoke (önce build gerekir; headless Chromium)
 ```
 
-URL parametreleri: `?bot=1` (otomatik oynayan test botu) · `?debug=1` (FPS, kare süresi, varlık sayıları) · `?start=SN` (koşuyu o saniyeden başlat) · `?seed=N` (sabit RNG) · `?lang=tr|en` · `?autostart=1` (menüyü atla) · `?devads=1` (M6'da sahte reklam).
+URL parametreleri: `?bot=1` (otomatik oynayan test botu) · `?debug=1` (FPS, kare süresi, varlık sayıları) · `?start=SN` (koşuyu o saniyeden başlat) · `?seed=N` (sabit RNG) · `?lang=tr` (en, tr, es, it, fr, zh, ja, ko, hi) · `?autostart=1` (menüyü atla) · `?devads=1` (M6'da sahte reklam).
 
 Kontrol: ekranın alt %60'ına dokun ve sürükle (yüzen joystick); klavyede WASD / oklar, `Esc` duraklatır.
+
+## Oyuncu verileri
+
+Web sürümü (`emrekurbanci.github.io`) kimlik içermeyen sayaçlar artırır, **Oyuncu verileri** görevi (`.github/workflows/stats.yml`) bunları saatte bir okuyup raporu [`stats`](https://github.com/emrekurbanci/shadow-legion/tree/stats) dalına yazar. Beklemeden güncellemek için: **Actions → Oyuncu verileri → Run workflow**.
+
+- `?ben=1`: bu cihazı bir daha sayma (geliştiricinin telefonu/tableti) · `?ben=0`: geri aç
+- `?k=whatsapp` (instagram, tiktok, shorts, discord, reddit): oyuncunun hangi paylaşımdan geldiği
+- `?sayac=test`: gerçek sayılara karışmayan deneme sayaçları
+- Sayaç adları `src/telemetry/keys.ts`, gönderim `src/telemetry/index.ts`, rapor `scripts/stats.ts`. Yeni sayaç eklenince `public/privacy.html` de güncellenmeli.
+- Sayaçlar ücretsiz [Abacus](https://abacus.jasoncameron.dev) servisindedir ve herkese açıktır; kötü niyetli biri sayıları şişirebilir. Günde birkaç yüz oyuncu aşılırsa kendi servisimize geçilmeli.
+- Portal paketi (`npm run build:portal`), Android sürümü, `?bot=1` ve `?debug=1` hiçbir şey göndermez.
 
 ## Android (Capacitor)
 

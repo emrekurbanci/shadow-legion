@@ -142,5 +142,6 @@
   "rew.q.minibosses": "{n} Mezar Bekçisi yen",
   "rew.afk": "Lejyon ganimeti",
   "rew.afkDesc": "Sen yokken ordun altın toplar (en fazla {n} saat)",
-  "rew.afkEmpty": "Birazdan dolmaya başlar"
+  "rew.afkEmpty": "Birazdan dolmaya başlar",
+  "set.privacy": "Gizlilik"
 }

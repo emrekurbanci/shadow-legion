@@ -5,6 +5,7 @@ import { CSS, VIEW } from '../config';
 import { getLang, LANG_NAMES, LANGS, setLang, t } from '../i18n';
 import { persist, save } from '../meta/save';
 import { fit, makeButton, textStyle } from '../ui/Button';
+import { tele } from '../telemetry';
 import { backdrop } from '../ui/screen';
 
 /** Dil, ses ve müzik ayarları. */
@@ -51,6 +52,16 @@ export class SettingsScene extends Phaser.Scene {
         { w: 154, h: 74, fontSize: 21, tone: l === getLang() ? 'gold' : 'dim' },
       );
     });
+
+    // Sayaçların çalıştığı web sürümünde ne sayıldığı açıkça yazsın
+    if (tele.status !== 'none') {
+      makeButton(this, cx, 700, t('set.privacy'), () => window.open('privacy.html', '_blank', 'noopener'), {
+        w: 228,
+        h: 56,
+        fontSize: 18,
+        tone: 'dim',
+      });
+    }
 
     makeButton(this, 56, 905, '‹', () => this.scene.start('Menu'), { w: 80, h: 70, fontSize: 36 });
     this.input.keyboard?.once('keydown-ESC', () => this.scene.start('Menu'));

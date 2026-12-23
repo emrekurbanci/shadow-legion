@@ -4,6 +4,7 @@ import { ATLAS, FONT_KEY, FR, groundKey, WALK_FRAMES } from '../art';
 import { play, playEvents, setMood } from '../audio';
 import { applyRun, metaBonus, takeGeneral } from '../meta/progress';
 import { persist, save } from '../meta/save';
+import { tele } from '../telemetry';
 import { params } from '../params';
 import { Bot } from '../systems/Bot';
 import { EV } from '../systems/Events';
@@ -96,6 +97,7 @@ export class RunScene extends Phaser.Scene {
     this.settled = false;
     this.world = new World(params.seed, takeGeneral(save), save.chapters.selected, metaBonus(save));
     persist();
+    tele.runStart(this.world.chapter);
     const ch = this.world.ch;
     this.tints = ENEMY_DEFS.map((d) => (d.boss?.final ? ch.bossTint : mulColor(ch.tint, d.tint ?? 0xffffff)));
     if (params.start > 0) this.world.t = params.start;
@@ -226,6 +228,7 @@ export class RunScene extends Phaser.Scene {
     const w = this.world;
     if (this.settled) return null;
     this.settled = true;
+    tele.runEnd(w.chapter, w.t, w.won ? 'win' : w.over ? 'death' : 'quit', ENEMY_DEFS[w.killer]?.id);
     const r = applyRun(save, {
       chapter: w.chapter,
       time: w.t,
@@ -274,6 +277,7 @@ export class RunScene extends Phaser.Scene {
 
   private applyLowQuality(): void {
     lowQuality = true;
+    tele.lag();
     this.perf.low = true;
     this.world.fxScale = QUALITY.lowFxFactor;
     this.world.enemyCap = QUALITY.lowEnemyCap;

@@ -72,6 +72,8 @@ export class World {
   raised = 0;
   lost = 0;
   heroDmgMul = 1;
+  /** Oyuncuya son hasarı veren düşman tipi (ENEMY_DEFS indeksi); yoksa -1 */
+  killer = -1;
 
   /** Oynanan bölüm (zorluk çarpanları, dalga karışımı) */
   readonly ch: ChapterDef;
@@ -111,6 +113,7 @@ export class World {
     this.t = 0;
     this.kills = 0;
     this.over = false;
+    this.killer = -1;
     this.won = false;
     this.boss = null;
     this.minibossDone = false;

@@ -142,5 +142,6 @@
   "rew.q.minibosses": "墓守を{n}体倒す",
   "rew.afk": "軍団の戦利品",
   "rew.afkDesc": "留守の間も軍団がゴールドを集めます（最大{n}時間）",
-  "rew.afkEmpty": "まもなく貯まり始めます"
+  "rew.afkEmpty": "まもなく貯まり始めます",
+  "set.privacy": "プライバシー"
 }

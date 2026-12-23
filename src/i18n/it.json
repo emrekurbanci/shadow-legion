@@ -142,5 +142,6 @@
   "rew.q.minibosses": "Sconfiggi {n} Becchini",
   "rew.afk": "Bottino della legione",
   "rew.afkDesc": "L'armata raccoglie oro mentre sei via (fino a {n} ore)",
-  "rew.afkEmpty": "Inizierà presto a riempirsi"
+  "rew.afkEmpty": "Inizierà presto a riempirsi",
+  "set.privacy": "Privacy"
 }

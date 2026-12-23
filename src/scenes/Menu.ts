@@ -6,6 +6,7 @@ import { t } from '../i18n';
 import { CHAPTERS } from '../meta/data';
 import { badge } from '../meta/progress';
 import { persist, save } from '../meta/save';
+import { tele } from '../telemetry';
 import { fmtTime } from '../meta/time';
 import { fit, makeButton, textStyle, wrap } from '../ui/Button';
 import { backdrop, isTouch } from '../ui/screen';
@@ -128,6 +129,10 @@ export class MenuScene extends Phaser.Scene {
         : t('menu.best', { t: fmtTime(best) }),
       CSS.inkDim,
     );
+
+    // Yalnızca geliştiricinin ?ben=1 linkinde görünür (oyuncular görmez, bu yüzden çevrilmez)
+    if (tele.status === 'owner' && location.search.includes('ben=1'))
+      label(166, 'Bu cihaz sayılmıyor ✓', '#7bd88f');
 
     const now = Date.now();
     const nav: [MetaTab, string, boolean][] = [

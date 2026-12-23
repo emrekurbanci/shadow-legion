@@ -142,5 +142,6 @@
   "rew.q.minibosses": "Beat {n} Gravekeepers",
   "rew.afk": "Legion spoils",
   "rew.afkDesc": "Your army gathers gold while you are away (up to {n} hours)",
-  "rew.afkEmpty": "Starts filling shortly"
+  "rew.afkEmpty": "Starts filling shortly",
+  "set.privacy": "Privacy"
 }

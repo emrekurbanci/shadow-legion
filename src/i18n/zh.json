@@ -142,5 +142,6 @@
   "rew.q.minibosses": "击败 {n} 个守墓人",
   "rew.afk": "军团战利品",
   "rew.afkDesc": "你离开时军团会收集金币（最多 {n} 小时）",
-  "rew.afkEmpty": "很快开始积累"
+  "rew.afkEmpty": "很快开始积累",
+  "set.privacy": "隐私"
 }

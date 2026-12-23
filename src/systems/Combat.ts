@@ -11,10 +11,12 @@ const TAU = Math.PI * 2;
 /** En büyük düşman yarıçapı + pay (uzamsal sorgu için). */
 export const MAX_ENEMY_R = 44;
 
-export function hurtPlayer(w: World, dmg: number): void {
+/** `src`: hasarı veren düşman tipi (istatistik için). */
+export function hurtPlayer(w: World, dmg: number, src: number): void {
   const p = w.p;
   if (p.inv > 0 || w.over || w.won) return;
   p.hp -= dmg;
+  w.killer = src;
   p.inv = PLAYER.invSec;
   w.ev.push(EV.PLAYER_HIT, p.x, p.y, dmg);
 }
@@ -90,7 +92,7 @@ export function killSelfDestruct(w: World, e: Enemy): void {
   const p = w.p;
   const dx = p.x - e.x;
   const dy = p.y - e.y;
-  if (dx * dx + dy * dy < (R + p.r) * (R + p.r)) hurtPlayer(w, e.dmg);
+  if (dx * dx + dy * dy < (R + p.r) * (R + p.r)) hurtPlayer(w, e.dmg, e.type);
   const n = w.hashS.query(e.x, e.y, R + 20, w.qb);
   for (let i = 0; i < n; i++) {
     const s = w.shadows.all[w.qb[i]];
@@ -340,7 +342,7 @@ export function updateShots(w: World, dt: number): void {
       const dx = p.x - s.x;
       const dy = p.y - s.y;
       if (dx * dx + dy * dy < (p.r + 5) * (p.r + 5) && p.inv <= 0) {
-        hurtPlayer(w, s.dmg);
+        hurtPlayer(w, s.dmg, s.src);
         sh.release(s);
         continue;
       }

@@ -82,6 +82,8 @@ export class Shot implements Poolable {
   a = 0;
   t = 0;
   dmg = 0;
+  /** Atan düşman tipi (yalnızca hostile) */
+  src = -1;
   pierce = 0;
   last0 = -1;
   last1 = -1;
