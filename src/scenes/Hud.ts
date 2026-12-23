@@ -5,13 +5,15 @@ import { ATLAS, FONT_KEY, FR, TEX } from '../art';
 import { play, setAudio } from '../audio';
 import { persist, save } from '../meta/save';
 import { params } from '../params';
-import { centerColumn, MAX_W } from '../ui/screen';
+import { centerColumn, MAX_W, noTint } from '../ui/screen';
 import { t } from '../i18n';
 import { fmtTime } from '../meta/time';
 import { HEAL_CARD } from '../systems/LevelUp';
 import { fit, makeButton, textStyle, wrap } from '../ui/Button';
 import { safeTopGame } from '../ui/safeArea';
 import type { RunScene } from './Run';
+
+type Bar = Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle;
 
 const PAD = 14;
 const BAR_W = VIEW.w - PAD * 2;
@@ -24,10 +26,10 @@ export class HudScene extends Phaser.Scene {
   private run!: RunScene;
   /** Çentik payı (oyun birimi) */
   private oy = 0;
-  private hpFill!: Phaser.GameObjects.Image;
-  private xpFill!: Phaser.GameObjects.Image;
-  private bossFill!: Phaser.GameObjects.Image;
-  private bossUi: (Phaser.GameObjects.Image | Phaser.GameObjects.Text)[] = [];
+  private hpFill!: Bar;
+  private xpFill!: Bar;
+  private bossFill!: Bar;
+  private bossUi: (Bar | Phaser.GameObjects.Text)[] = [];
   private bossName!: Phaser.GameObjects.Text;
   private dbg: Phaser.GameObjects.BitmapText | null = null;
   private textT = 0;
@@ -35,7 +37,7 @@ export class HudScene extends Phaser.Scene {
   private timeText!: Phaser.GameObjects.BitmapText;
   /** Kule: kat etiketi ve kat ilerleme çubuğu */
   private floorLabel: Phaser.GameObjects.Text | null = null;
-  private floorBar: Phaser.GameObjects.Image[] = [];
+  private floorBar: Bar[] = [];
   private killText!: Phaser.GameObjects.BitmapText;
   private killLabel!: Phaser.GameObjects.Text;
   private armyText!: Phaser.GameObjects.BitmapText;
@@ -82,8 +84,11 @@ export class HudScene extends Phaser.Scene {
     const top = 22 + this.oy;
     this.textT = 0;
     // Barlar: atlas'tan tek piksel, yalnızca genişliği değişir (Graphics her karede yeniden üçgenlenirdi)
-    const bar = (x: number, y: number, w: number, h: number, c: number, a = 1): Phaser.GameObjects.Image =>
-      this.add.image(x, y, ATLAS, FR.px).setOrigin(0).setDisplaySize(w, h).setTint(c).setAlpha(a);
+    const plain = noTint(this);
+    const bar = (x: number, y: number, w: number, h: number, c: number, a = 1): Bar =>
+      plain
+        ? this.add.rectangle(x, y, Math.max(1, w), h, c, a).setOrigin(0)
+        : this.add.image(x, y, ATLAS, FR.px).setOrigin(0).setDisplaySize(w, h).setTint(c).setAlpha(a);
     bar(PAD - 2, top - 2, BAR_W + 4, 18, 0x000000, 0.75);
     bar(PAD, top, BAR_W, 14, 0x3a1220);
     this.hpFill = bar(PAD, top, BAR_W, 14, PALETTE.blood);

@@ -10,6 +10,11 @@ export function screenWidth(w: number, h: number): number {
   return Math.round(Math.max(VIEW.w, Math.min(1707, (VIEW.h * w) / Math.max(1, h))));
 }
 
+/** WebGL yoksa Phaser Canvas'a düşer; orada resimler renklendirilemez (tint yok). */
+export function noTint(scene: Phaser.Scene): boolean {
+  return scene.game.renderer.type === 1; // Phaser.CANVAS
+}
+
 /** Dokunmatik mi (telefon/tablet), fare-klavye mi? Yalnızca ipucu metni için. */
 export function isTouch(): boolean {
   return typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;

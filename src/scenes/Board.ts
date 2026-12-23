@@ -81,6 +81,11 @@ export class BoardScene extends Phaser.Scene {
       fontSize: 25,
     });
     this.input.keyboard?.once('keydown-ESC', () => this.scene.start('Menu'));
+    // Enter: altın renkli düğme (ad yoksa ad yazma, varsa kule)
+    this.input.keyboard?.once('keydown-ENTER', () => {
+      if (save.nick) this.scene.start('Run', { tower: true });
+      else this.editNick();
+    });
 
     this.draw();
     if (!this.view) this.refresh();

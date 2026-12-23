@@ -11,7 +11,7 @@ import { tele } from '../telemetry';
 import { fmtTime } from '../meta/time';
 import { rankOf } from '../meta/tower';
 import { fit, makeButton, textStyle, wrap } from '../ui/Button';
-import { backdrop, isTouch, MAX_W } from '../ui/screen';
+import { backdrop, isTouch, MAX_W, noTint } from '../ui/screen';
 import { addDot, currencyBar, fitted, rankBadge, sealIcon, sealRow } from '../ui/widgets';
 import type { MetaTab } from './Meta';
 
@@ -200,7 +200,7 @@ export class MenuScene extends Phaser.Scene {
       const y = 396 + k * 78;
       const has = ((save.seals[i] >> k) & 1) === 1;
       const im = this.add.image(68, y, ATLAS, sealIcon(k)).setScale(3.4);
-      if (!has) im.setTint(0x4a4060);
+      if (!has) im.setTint(0x4a4060).setAlpha(noTint(this) ? 0.3 : 1);
       const text = this.add
         .text(110, y - 13, t(`seal.${s.goal}`, { v: goal[s.goal] }), {
           ...textStyle(17, has ? CSS.ink : CSS.inkDim),

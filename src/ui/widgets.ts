@@ -8,6 +8,7 @@ import { shareChallenge } from './share';
 import { RANKS } from '../meta/tower';
 import { fit, makeButton, textStyle, wrap } from './Button';
 import { safeTopGame } from './safeArea';
+import { noTint } from './screen';
 
 export const SLOT_ICON: Record<GearSlot, string> = { weapon: 'sword', armor: 'armor', ring: 'ringitem' };
 
@@ -70,7 +71,7 @@ export function sealRow(
 ): Phaser.GameObjects.Image[] {
   return SEALS.map((_, i) => {
     const im = scene.add.image(x + (i - 1) * gap, y, ATLAS, sealIcon(i)).setScale(scale);
-    if (!((mask >> i) & 1)) im.setTint(0x3c3450).setAlpha(0.85);
+    if (!((mask >> i) & 1)) im.setTint(0x3c3450).setAlpha(noTint(scene) ? 0.25 : 0.85);
     return im;
   });
 }
