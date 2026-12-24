@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { ATLAS, HOME, SCALE } from '../art/atlas';
+import { ATLAS, SCALE } from '../art/atlas';
+import { cel, mobScale } from '../art/mobs';
 import { FILM } from '../art/film';
 import { ULT } from '../config';
 import type { Fx } from '../sim/entities';
@@ -94,18 +95,18 @@ export class Film {
   }
 
   /** İkiye ayrılan beden; `k` 1'den 0'a iner. Yer kalmadıysa false. */
-  body(f: Fx, frame: string, k: number): boolean {
+  body(f: Fx, k: number): boolean {
     if (this.used >= this.halves.length) return false;
     const u = 1 - k;
     // Önce bir an kaskatı kalır, sonra yarılar ayrılır
     const go = Math.max(0, (u - 0.12) / 0.88);
     const open = 1 - (1 - go) * (1 - go);
-    const s = SCALE[frame] * f.size;
+    const c = cel(f.ref, 'run', 0, 0.2);
+    const s = mobScale(f.ref) * f.size;
     for (const top of [true, false]) {
       const im = this.halves[this.used++];
-      const home = HOME[frame];
-      if (im.texture.key === home) im.setFrame(frame);
-      else im.setTexture(home, frame);
+      if (im.texture.key === c.key) im.setFrame(c.name);
+      else im.setTexture(c.key, c.name);
       const { width, height } = im.frame;
       // Kesik, tutunma noktasının üstündeki gövdenin ortasından geçer
       const at = height * im.frame.pivotY * 0.52;

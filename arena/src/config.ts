@@ -244,6 +244,8 @@ export const AI = {
   bruteWind: 0.75,
   bruteR: 104,
   bruteCd: 3.4,
+  /** Vurduktan sonra yerde kalakaldığı süre */
+  bruteRest: 0.4,
   bruteDmg: 15,
 } as const;
 

@@ -3,14 +3,16 @@ import { buildAtlas } from '../art/atlas';
 import { buildFilm } from '../art/film';
 import { buildFont } from '../art/font';
 import { keyArt, vistaArt } from '../art/gallery';
+import { loadBosses, loadMobs } from '../art/mobs';
 import { buildScenery } from '../art/scenery';
 import { generateSlash } from '../art/slash';
 import { CSS, VIEW } from '../config';
 import { params } from '../params';
 import { text } from '../ui/kit';
+import { preloadHero } from '../ui/Hero3D';
 import { uiCamera } from '../ui/view';
 
-/** Bütün görseller açılışta kodla çizilir; dosya indirilmez. */
+/** Efektler, simgeler ve fonlar açılışta kodla çizilir; üç boyutlu şövalye ve iblis kareleri iner. */
 export class LoadScene extends Phaser.Scene {
   constructor() {
     super('Load');
@@ -33,6 +35,8 @@ export class LoadScene extends Phaser.Scene {
 
   private async work(bar: (k: number) => void): Promise<void> {
     const pause = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+    // Model çizimlerle aynı anda iner
+    const model = Promise.all([preloadHero(), loadMobs(this)]);
     // Başlık yazı tipi hazır olmadan metin ölçülmesin
     await Promise.race([
       Promise.all(['600 24px Cinzel', '800 24px Cinzel'].map((f) => document.fonts.load(f, 'AĞŞİ'))),
@@ -51,5 +55,7 @@ export class LoadScene extends Phaser.Scene {
       bar(0.7 + (0.3 * (i + 1)) / rest.length);
       await pause();
     }
+    await model;
+    void loadBosses(this);
   }
 }

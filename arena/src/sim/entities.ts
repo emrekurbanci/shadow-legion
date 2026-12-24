@@ -21,6 +21,8 @@ export class Enemy implements Poolable {
   /** Döngü fazı */
   ph = 0;
   face = 1;
+  /** Yalnız çizim: bakış açısı (0 öne, 1 yana, 2 arkaya) */
+  view = 0;
   elite = false;
   scale = 1;
   /** >0: kapıdan çıkıyor, duvara takılmaz */

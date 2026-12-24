@@ -1,11 +1,12 @@
 import Phaser from 'phaser';
-import { ATLAS, BALL_FRAMES, FLAME_FRAMES, HOME, MOB_FRAMES, SCALE } from '../art/atlas';
+import { ATLAS, BALL_FRAMES, FLAME_FRAMES, HOME, SCALE } from '../art/atlas';
+import { cel, mobScale, viewOf, type Cel } from '../art/mobs';
 import { FONT } from '../art/font';
 import { HD, LIGHT_HALF, TEX } from '../art/scenery';
 import { slashFrame, SLASH_KEY, SLASH_LEN, SLASH_R, WAVE_FRAME } from '../art/slash';
 import { seeded, WALL } from '../art/stage';
 import { playEvents, setMood } from '../audio';
-import { ARENA, BOSS, DASH, E, ENEMIES, FORGE, GATES, LIMITS, ORBIT, SLASH, ULT } from '../config';
+import { AI, ARENA, BOSS, DASH, E, ENEMIES, FORGE, GATES, LIMITS, ORBIT, SLASH, ULT } from '../config';
 import { params } from '../params';
 import { persist, save, settle, type RunResult } from '../save';
 import { Bot } from '../sim/Bot';
@@ -17,6 +18,7 @@ import { EV } from '../sim/events';
 import type { ForgeLevels } from '../sim/stats';
 import { World } from '../sim/World';
 import { Film } from '../ui/Film';
+import { Hero3D, hero3dReady } from '../ui/Hero3D';
 import { HeroView } from '../ui/HeroView';
 import { Joystick } from '../ui/Joystick';
 import { applySize, view } from '../ui/view';
@@ -45,7 +47,9 @@ const D = {
 } as const;
 
 const seq = (id: string, n: number): string[] => Array.from({ length: n }, (_, i) => `${id}_${i}`);
-const MOB = ENEMIES.map((e) => seq(e.id, MOB_FRAMES));
+/** Koşu döngüsü/sn: ayak kaymasın diye hıza göre; yavaşlar en az bu kadar */
+const PACE = [66, 60, 88, 62, 74, 70, 60, 74];
+const PACE_MIN = [1, 2.6, 0.8, 0.85, 0.62, 0.8, 1.25, 0.8];
 const FLAME = seq('flame', FLAME_FRAMES);
 const BALL = seq('ball', BALL_FRAMES);
 const GEMS = seq('gem', 5);
@@ -82,7 +86,9 @@ export class RunScene extends Phaser.Scene {
   private fore: Img[] = [];
   private shades: Img[] = [];
   private heroShade!: Img;
-  private hero!: HeroView;
+  /** 3B şövalye; tarayıcı desteklemiyorsa çizim olan */
+  private hero!: HeroView | Hero3D;
+  private hurtT = 0;
   private stride = 0;
   private order: Enemy[] = [];
   private flames: Img[] = [];
@@ -164,6 +170,7 @@ export class RunScene extends Phaser.Scene {
       document.removeEventListener('visibilitychange', this.hidden);
       this.scale.off('resize', this.fit, this);
       this.joy.destroy();
+      this.hero.destroy();
       this.scene.stop('Hud');
     });
     if (params.bot || params.debug)
@@ -274,7 +281,9 @@ export class RunScene extends Phaser.Scene {
     this.gems = many(LIMITS.gems, 'gem_0', D.gem);
     this.heroShade = mk('shade', D.shade);
     this.back = many(ACTORS, 'imp_0', D.back);
-    this.hero = new HeroView(this, D.hero);
+    this.hero = hero3dReady()
+      ? new Hero3D(this, D.hero, Math.min(2.4, view.k * (view.w > 1200 ? 1.28 : view.w > 800 ? 1.14 : 1)))
+      : new HeroView(this, D.hero);
     this.fore = many(ACTORS, 'imp_0', D.fore);
     this.flames = many(this.world.torches.length, 'flame_0', D.blade);
     for (let i = 0; i < 4; i++)
@@ -520,6 +529,7 @@ export class RunScene extends Phaser.Scene {
           this.shake(130, 0.005);
           break;
         case EV.HURT:
+          this.hurtT = 0.2;
           this.shake(140, 0.007);
           this.events.emit('hurt');
           break;
@@ -748,14 +758,48 @@ export class RunScene extends Phaser.Scene {
   private drawEnemy(s: Img, sh: Img, e: Enemy, t: number): void {
     const def = ENEMIES[e.type];
     const boss = def.ai === 'boss';
-    const rate = boss ? 6 : e.type === E.bat ? 15 : e.spd / 8.5;
-    // Hazırlanırken kare durur ve titrer
-    const f = e.act === 1 && !boss ? 0 : Math.floor(t * rate + e.ph * MOB_FRAMES) % MOB_FRAMES;
+    const p = this.world.p;
     const wind = e.act === 1;
-    const jx = wind ? Math.sin(t * 70) * (boss ? 2.4 : 1.6) : 0;
-    this.put(s, MOB[e.type][f], e.x + jx, e.y, e.scale, e.face < 0);
-    if (wind) s.scaleY *= 0.93;
-    else if (e.act === 2 && !boss) s.scaleX *= 1.14;
+    const atk = boss ? attackOf(e) : null;
+    let dx = p.x - e.x;
+    let dy = p.y - e.y;
+    if (atk === 'charge' && e.act > 0) {
+      dx = Math.cos(e.ang) * 99;
+      dy = Math.sin(e.ang) * 99;
+    }
+    e.view = viewOf(dx, dy, e.view);
+    // Hareket: koşu, hazırlık, vuruş; boss'ta ayrıca hücum ve büyü
+    let c: Cel;
+    const pace = Math.max(PACE_MIN[e.type], e.spd / PACE[e.type] / e.scale);
+    const loop = (t * pace + e.ph) % 1;
+    if (boss && wind) {
+      const u = 1 - e.actT / (BOSS.windup / (e.hp < e.maxHp * BOSS.rage ? BOSS.rageMul : 1));
+      c = cel(e.type, 'wind', e.view, u * 2.6);
+    } else if (boss && e.act === 2)
+      c =
+        atk === 'charge'
+          ? cel(e.type, 'dash', e.view, (t * 2.6) % 1)
+          : atk === 'slam'
+            ? cel(e.type, 'hit', e.view, (0.35 - e.actT) / 0.16)
+            : cel(e.type, 'cast', e.view, (t * 1.3) % 1);
+    else if (e.type === E.claw && wind) c = cel(e.type, 'wind', e.view, (1 - e.actT / AI.clawWind) * 3);
+    else if (e.type === E.claw && e.act === 2)
+      c = cel(e.type, 'hit', e.view, (1 - e.actT / AI.clawLeap) * 1.5);
+    else if (e.type === E.horned && e.cd > AI.hornCd - 0.3)
+      c = cel(e.type, 'hit', e.view, (AI.hornCd - e.cd) / 0.2);
+    else if (e.type === E.horned && e.cd < 0.5 && dx * dx + dy * dy < (AI.hornRange * 1.25) ** 2)
+      c = cel(e.type, 'wind', e.view, (0.5 - e.cd) / 0.3);
+    else if (e.type === E.brute && wind) c = cel(e.type, 'wind', e.view, (1 - e.actT / AI.bruteWind) * 2.4);
+    else if (e.type === E.brute && e.cd > AI.bruteCd - AI.bruteRest)
+      c = cel(e.type, 'hit', e.view, (AI.bruteCd - e.cd) / 0.12);
+    else c = cel(e.type, 'run', e.view, loop);
+    if (s.texture.key === c.key) s.setFrame(c.name);
+    else s.setTexture(c.key, c.name);
+    const jx = wind ? Math.sin(t * 70) * (boss ? 2 : 1.4) : 0;
+    const k = mobScale(e.type) * e.scale;
+    s.setVisible(true).setPosition(e.x + jx, e.y);
+    // Tutunma noktası ortada değil: aynalamak için ölçek eksi yapılır
+    s.setScale(dx < 0 ? -k : k, k);
     s.setAlpha(e.enter > 0 ? Math.min(1, 1.15 - e.enter * 0.9) : 1);
     s.setRotation(0);
     if (e.hit > 0.045) {
@@ -769,7 +813,71 @@ export class RunScene extends Phaser.Scene {
     sh.setScale((e.r / 20) * (e.type === E.terror ? 1.5 : 1)).setAlpha(s.alpha);
   }
 
+  /** 3B şövalye: simülasyonun durumunu harekete çevirir. */
+  private drawHero3D(h: Hero3D, t: number, real: number, seen: boolean): void {
+    const w = this.world;
+    const p = w.p;
+    const U = w.ultT;
+    const dead = this.state === 'dead';
+    const play = this.state === 'play' || this.state === 'slow';
+    h.setDepth(U >= 0 ? D.front + 0.7 : D.hero);
+    h.setVisible(seen);
+    const dt = play || dead ? real * (this.state === 'slow' ? 0.35 : this.stop > 0 ? 0.12 : 1) : 0;
+    if (this.hurtT > 0) this.hurtT -= real;
+    const aim = p.slashA + (p.slashDir * (p.slashFin ? Math.PI : p.slashArc)) / 2;
+    h.update(dt, {
+      x: p.x,
+      y: p.y,
+      vx: U >= 0 || dead ? 0 : p.vx,
+      vy: U >= 0 || dead ? 0 : p.vy,
+      slash:
+        U >= 0 || dead
+          ? null
+          : {
+              t: p.slashT,
+              dur: p.slashDur,
+              dir: p.slashDir,
+              aim,
+              blade: this.bladeAt(Math.min(p.slashT, p.slashDur)),
+              full: p.slashFin,
+              soon: p.slashT < 1.2 ? p.slashCd : 9,
+            },
+      dash: p.dashT > 0 ? { k: 1 - p.dashT / DASH.sec, a: Math.atan2(p.dashY, p.dashX) } : null,
+      act: dead ? 'dead' : U < 0 ? 'free' : U > ULT.cutIn ? 'iai' : 'raise',
+      t: dead
+        ? Math.min(1, this.deadT / 0.5)
+        : U > ULT.cutIn
+          ? Math.max(0, (U - ULT.hit - 0.1) / 0.3)
+          : Math.min(1, Math.max(0, U) / 0.3),
+      glow: 0.2 + 0.65 * w.ult,
+      hurt: Math.max(0, this.hurtT / 0.2),
+    });
+    const im = h.im;
+    im.setAlpha(p.inv > 0 && p.safe <= 0 && Math.floor(t * 18) % 2 ? 0.5 : 1);
+    if (p.dashT > 0) im.setTint(0x2a7088).setTintMode(Phaser.TintModes.ADD);
+    else im.setTint(0xffffff).setTintMode(Phaser.TintModes.MULTIPLY);
+    this.heroShade.setVisible(seen).setPosition(p.x, p.y).setScale(0.86);
+    this.lifeBar(dead || U >= 0);
+  }
+
+  /** Canı azaldıysa ayağının altında küçük bar. */
+  private lifeBar(hide: boolean): void {
+    const p = this.world.p;
+    const hp = Math.max(0, p.hp / p.maxHp);
+    const show = hp < 0.995 && !hide;
+    this.hpBack.setVisible(show);
+    this.hpFill.setVisible(show);
+    if (!show) return;
+    this.hpBack.setPosition(p.x - 25, p.y + 14).setDisplaySize(50, 7);
+    this.hpFill.setPosition(p.x - 23.5, p.y + 14).setDisplaySize(Math.max(0.5, 47 * hp), 4);
+    this.hpFill.setTint(hp < 0.3 ? 0xff2a3a : 0xff5a5e);
+  }
+
   private drawHero(t: number, real: number, seen: boolean): void {
+    if (this.hero instanceof Hero3D) {
+      this.drawHero3D(this.hero, t, real, seen);
+      return;
+    }
     const p = this.world.p;
     const U = this.world.ultT;
     this.hero.setDepth(U >= 0 ? D.front + 0.7 : D.hero);
@@ -831,20 +939,12 @@ export class RunScene extends Phaser.Scene {
       },
     );
     this.heroShade.setVisible(true).setPosition(p.x, p.y).setScale(0.78);
-    // Canı azaldıysa ayağının altında küçük bar
-    const hp = Math.max(0, p.hp / p.maxHp);
-    const show = hp < 0.995 && !dead;
-    this.hpBack.setVisible(show);
-    this.hpFill.setVisible(show);
-    if (show) {
-      this.hpBack.setPosition(p.x - 25, p.y + 12).setDisplaySize(50, 7);
-      this.hpFill.setPosition(p.x - 23.5, p.y + 12).setDisplaySize(Math.max(0.5, 47 * hp), 4);
-      this.hpFill.setTint(hp < 0.3 ? 0xff2a3a : 0xff5a5e);
-    }
+    this.lifeBar(dead);
   }
 
   /** Ulti: kılıcı göğe kaldırır, kaybolur, kesiklerin sonunda eğilmiş hâlde belirir; sonra her şey yarılır. */
   private ultPose(U: number, real: number): void {
+    if (this.hero instanceof Hero3D) return;
     const p = this.world.p;
     const f = p.face;
     const up = Math.min(1, U / 0.28);
@@ -912,7 +1012,14 @@ export class RunScene extends Phaser.Scene {
       const g = this.ghosts[slot];
       if (g.t <= 0) {
         g.t = 0.26;
-        this.put(g.im, this.hero.frame, p.x, p.y, 1, p.face < 0);
+        if (this.hero instanceof Hero3D)
+          g.im
+            .setTexture(this.hero.ghost(slot))
+            .setOrigin(this.hero.model.ox, this.hero.model.oy)
+            .setPosition(p.x, p.y)
+            .setScale(this.hero.ghostScale)
+            .setVisible(true);
+        else this.put(g.im, this.hero.frame, p.x, p.y, 1, p.face < 0);
         g.im.setTint(0x35d6ff).setTintMode(Phaser.TintModes.FILL);
       }
     }
@@ -996,12 +1103,13 @@ export class RunScene extends Phaser.Scene {
             .setAlpha(k > 0.42 && k < 0.6 ? 0.3 : Math.min(1, k * 2.4));
           break;
         case 4: {
-          const id = MOB[f.ref][1];
-          if (this.film.body(f, id, k)) {
+          if (this.film.body(f, k)) {
             s.setVisible(false);
             break;
           }
-          this.put(s, id, f.x, f.y, f.size * (0.72 + 0.28 * k), f.face < 0);
+          const c = cel(f.ref, 'run', 0, 0.2);
+          const q = mobScale(f.ref) * f.size * (0.72 + 0.28 * k);
+          s.setTexture(c.key, c.name).setScale(f.face < 0 ? -q : q, q);
           s.setTintMode(k > 0.6 ? Phaser.TintModes.FILL : Phaser.TintModes.MULTIPLY).setTint(
             k > 0.6 ? 0xffffff : 0x7a2a3a,
           );

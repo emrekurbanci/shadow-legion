@@ -291,6 +291,7 @@ function bruteAi(w: World, e: Enemy, dx: number, dy: number, d: number, dt: numb
     return;
   }
   e.cd -= dt;
+  if (e.cd > AI.bruteCd - AI.bruteRest) return;
   if (d < AI.bruteRange * e.scale && e.cd <= 0) {
     e.act = 1;
     e.actT = AI.bruteWind;
