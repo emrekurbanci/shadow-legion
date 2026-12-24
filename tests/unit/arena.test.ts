@@ -7,6 +7,7 @@ import { roll, take } from '../../arena/src/sim/cards';
 import { spawnAt } from '../../arena/src/sim/enemies';
 import { NO_FORGE } from '../../arena/src/sim/stats';
 import { World } from '../../arena/src/sim/World';
+import { logicalSize } from '../../arena/src/ui/view';
 
 const DT = 1 / 60;
 function play(seed: number, sec: number): World {
@@ -109,13 +110,23 @@ describe('Arena görselleri', () => {
 });
 
 describe('Arena dilleri', () => {
-  it('Türkçe ve İngilizce aynı anahtarları taşır, yer tutucular eşleşir', () => {
-    const [en, tr] = [dicts.en as Record<string, string>, dicts.tr as Record<string, string>];
-    expect(Object.keys(tr).sort()).toEqual(Object.keys(en).sort());
-    for (const d of Object.values(dicts) as Record<string, string>[])
+  it('dokuz dil aynı anahtarları taşır, yer tutucular eşleşir', () => {
+    const en = dicts.en as Record<string, string>;
+    for (const [lang, d] of Object.entries(dicts) as [string, Record<string, string>][]) {
+      expect(Object.keys(d).sort(), lang).toEqual(Object.keys(en).sort());
       for (const [k, v] of Object.entries(d)) {
         const holes = (s: string): string[] => (s.match(/\{\w+\}/g) ?? []).sort();
         expect(holes(v), k).toEqual(holes(en[k]));
       }
+    }
+  });
+});
+
+describe('Ekran ölçüsü', () => {
+  it('uzun telefonu, tableti ve yatay ekranı boşluksuz doldurur', () => {
+    expect(logicalSize(540, 960)).toEqual({ w: 540, h: 960 });
+    expect(logicalSize(412, 915)).toEqual({ w: 540, h: 1200 });
+    expect(logicalSize(1848, 2960)).toEqual({ w: 599, h: 960 });
+    expect(logicalSize(1280, 720)).toEqual({ w: 1707, h: 960 });
   });
 });

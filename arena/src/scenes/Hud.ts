@@ -109,10 +109,9 @@ export class HudScene extends Phaser.Scene {
     );
     this.lv$ = num(34, y + 25, 25, 0.5, 0xd9fdff);
     this.time$ = num(cx, y + 74, 30, 0.5);
-    text(this, 14, y + 74, t('hud.kills'), 15, CSS.dim, { ox: 0, stroke: 4 });
-    this.kills$ = num(18, y + 74, 20, 0);
-    this.kills$.x = 20 + (this.children.list.at(-2) as Phaser.GameObjects.Text).width;
-    icon(this, VIEW.w - 24, y + 74, 'gem_3', 1.15);
+    const kl = text(this, 14, y + 74, t('hud.kills'), 15, CSS.dim, { ox: 0, stroke: 4 });
+    this.kills$ = num(20 + kl.width, y + 74, 20, 0);
+    const coin = icon(this, VIEW.w - 24, y + 74, 'gem_3', 1.15);
     this.gold$ = num(VIEW.w - 38, y + 74, 20, 1, 0xf0c76a);
 
     this.combo$ = num(VIEW.w - 14, y + 132, 40, 1, 0x9ff6ff);
@@ -168,13 +167,30 @@ export class HudScene extends Phaser.Scene {
     this.joyKnob.lineStyle(2, 0xd9fdff, 0.85).strokeCircle(0, 0, 25);
 
     this.cut = new CutIn(this);
-    this.dbg = params.debug ? num(14, VIEW.h - 30, 14, 0, 0x9dff9d) : null;
+    this.dbg = params.debug ? num(14, view.bottom - 30, 14, 0, 0x9dff9d) : null;
 
-    uiCamera(this, (w) => {
-      for (const im of [vig, this.red, this.blue]) im.setDisplaySize(w + 4, VIEW.h + 4);
+    // Ekranın boyu değişirse (tarayıcı çubuğu, dönme) üst grup birlikte kayar
+    const tops = [
+      g,
+      this.lv$,
+      this.time$,
+      kl,
+      this.kills$,
+      coin,
+      this.gold$,
+      this.combo$,
+      this.comboL,
+      this.bossName,
+      pb,
+    ];
+    uiCamera(this, (w, h) => {
+      const d = 8 + safeTop() - this.top;
+      this.top += d;
+      for (const o of tops) o.y += d;
+      for (const im of [vig, this.red, this.blue]) im.setDisplaySize(w + 4, h + 4);
       const x = cx + Math.min(w / 2, 620) - 74;
-      this.dashBtn.setPosition(x, VIEW.h - 118);
-      this.ultBtn.setPosition(x + 8, VIEW.h - 226);
+      this.dashBtn.setPosition(x, view.bottom - 118);
+      this.ultBtn.setPosition(x + 8, view.bottom - 226);
     });
 
     const ev = this.run.events;
@@ -335,8 +351,8 @@ export class HudScene extends Phaser.Scene {
     if (j.active) {
       const off = cx - view.w / 2;
       const q = j.knob();
-      this.joyBase.setPosition(j.ox + off, j.oy);
-      this.joyKnob.setPosition(j.ox + off + q.dx, j.oy + q.dy);
+      this.joyBase.setPosition(j.ox + off, j.oy + view.top);
+      this.joyKnob.setPosition(j.ox + off + q.dx, j.oy + view.top + q.dy);
     }
   }
 
@@ -352,7 +368,7 @@ export class HudScene extends Phaser.Scene {
   }
 
   private dim(a = 0.78): void {
-    this.put(this.add.rectangle(cx, VIEW.h / 2, 1800, VIEW.h, 0x04050b, a).setInteractive());
+    this.put(this.add.rectangle(cx, VIEW.h / 2, 1800, 1240, 0x04050b, a).setInteractive());
   }
 
   private openCards(): void {

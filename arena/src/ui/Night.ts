@@ -18,23 +18,25 @@ export class Night {
   private readonly near: Phaser.GameObjects.TileSprite;
 
   constructor(scene: Phaser.Scene, depth: number) {
-    // Resim 1600 birim enindedir; daha geniş ekranda büyütülür
-    const k = Math.max(1, (view.w + 40) / 1600);
+    // Resimler 1600x1000 birimlik ekrana göre; daha geniş ya da uzun ekranda büyütülür
+    const z = view.h / VIEW.h;
+    const k = Math.max(z, (view.w + 40) / 1600);
+    const mid = VIEW.h / 2;
     this.sky = scene.add
       .image(cx, 0, 'sky')
       .setOrigin(0.5, 0.33)
       .setScale(k / 1.2)
-      .setPosition(cx, 330)
+      .setPosition(cx, view.top + 330 * z)
       .setDepth(depth);
     const strip = (y: number, a: number, d: number, s: number): Phaser.GameObjects.TileSprite =>
       scene.add
-        .tileSprite(cx, y, view.w + 40, 300, 'cloud')
+        .tileSprite(cx, mid + (y - mid) * z, view.w + 40, 300, 'cloud')
         .setAlpha(a)
         .setTileScale(s, 1)
         .setDepth(depth + d);
     this.far = strip(610, 0.75, 0.1, 1);
     this.city = scene.add
-      .image(cx, 1010, 'city')
+      .image(cx, view.bottom + 50, 'city')
       .setOrigin(0.5, 1)
       .setScale(k / 1.2)
       .setDepth(depth + 0.2);
@@ -164,7 +166,7 @@ export class Motes {
     this.list = Array.from({ length: Math.round(n * Math.min(2, view.w / VIEW.w)) }, () => ({
       im: icon(scene, 0, 0, 'light', 0.03).setTint(tint).setBlendMode(Phaser.BlendModes.ADD).setDepth(depth),
       x: (Math.random() - 0.5) * (view.w + 80),
-      y: Math.random() * VIEW.h,
+      y: view.top + Math.random() * view.h,
       s: (0.35 + Math.random()) * size,
       ph: Math.random() * 7,
     }));
@@ -175,8 +177,8 @@ export class Motes {
     for (const p of this.list) {
       p.y -= up * (0.4 + p.s) * dt;
       p.x += Math.sin(t * 0.9 + p.ph) * 16 * dt + up * 0.12 * dt;
-      if (p.y < -10) {
-        p.y = VIEW.h + 10;
+      if (p.y < view.top - 10) {
+        p.y = view.bottom + 10;
         p.x = (Math.random() - 0.5) * (view.w + 80);
       }
       p.im

@@ -22,6 +22,7 @@ import { Hero3D, hero3dReady } from '../ui/Hero3D';
 import { HeroView } from '../ui/HeroView';
 import { Joystick } from '../ui/Joystick';
 import { applySize, view } from '../ui/view';
+import { hasFilm, warmFilm } from './Story';
 
 type Img = Phaser.GameObjects.Image;
 export type State = 'play' | 'slow' | 'cards' | 'paused' | 'dead' | 'film';
@@ -436,9 +437,31 @@ export class RunScene extends Phaser.Scene {
     this.render(real);
   }
 
-  /** Kral düştü: sürü sonsuza dek sürer. */
+  /** Final filmi dövüşün üstünde oynar; bitince sonsuz sürü kaldığı yerden sürer. */
   private ending(): void {
-    this.events.emit('say', 'endless');
+    const go = (): void => {
+      this.world.p.safe = 2;
+      setMood('run');
+      this.events.emit('say', 'endless');
+    };
+    if (!hasFilm('end')) {
+      go();
+      return;
+    }
+    this.state = 'film';
+    this.joy.enable(false);
+    this.scene.sleep('Hud');
+    this.scene.launch('Story', {
+      kind: 'end',
+      done: () => {
+        this.scene.wake();
+        this.scene.wake('Hud');
+        this.state = 'play';
+        this.joy.enable(true);
+        go();
+      },
+    });
+    this.scene.sleep();
   }
 
   private die(): void {
@@ -515,6 +538,7 @@ export class RunScene extends Phaser.Scene {
           if (!this.bot) {
             this.intro.t = 0;
             this.intro.type = v;
+            if (v === E.king && !this.world.champion) warmFilm('end');
           }
           break;
         case EV.BOSS_DEAD:

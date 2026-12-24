@@ -1,0 +1,3 @@
+import http from 'http'; import fs from 'fs'; import path from 'path';
+const root=import.meta.dirname; const types={'.html':'text/html','.js':'text/javascript','.vrm':'application/octet-stream','.png':'image/png','.json':'application/json','.glb':'application/octet-stream'};
+http.createServer((q,s)=>{const p=path.join(root,decodeURIComponent(q.url.split('?')[0])); if(!p.startsWith(root)||!fs.existsSync(p)||fs.statSync(p).isDirectory()){s.writeHead(404);s.end();return;} s.writeHead(200,{'content-type':types[path.extname(p)]||'application/octet-stream','cache-control':'no-store'}); fs.createReadStream(p).pipe(s);}).listen(5300,()=>console.log('5300'));

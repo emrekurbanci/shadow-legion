@@ -1,5 +1,4 @@
 import type Phaser from 'phaser';
-import { VIEW } from '../config';
 import { view } from './view';
 
 const RADIUS = 58;
@@ -37,7 +36,7 @@ export class Joystick {
 
   private down(p: Phaser.Input.Pointer): void {
     const y = p.y / view.k;
-    if (!this.on || this.active || y < VIEW.h * 0.3) return;
+    if (!this.on || this.active || y < view.h * 0.3) return;
     this.active = true;
     this.id = p.id;
     this.ox = this.px = p.x / view.k;

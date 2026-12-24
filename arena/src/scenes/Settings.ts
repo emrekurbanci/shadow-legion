@@ -4,6 +4,7 @@ import { CSS, VIEW } from '../config';
 import { getLang, LANG_NAMES, LANGS, setLang, t } from '../i18n';
 import { persist, save } from '../save';
 import { backdrop, type Backdrop } from '../ui/backdrop';
+import { hasFilm } from './Story';
 import { button, text } from '../ui/kit';
 
 const cx = VIEW.w / 2;
@@ -54,6 +55,17 @@ export class SettingsScene extends Phaser.Scene {
         { tone: l === getLang() ? 'gold' : 'dim', size: 18 },
       );
     });
+    if (hasFilm('intro'))
+      button(
+        this,
+        cx,
+        744,
+        380,
+        58,
+        t('set.story'),
+        () => this.scene.start('Story', { kind: 'intro', next: 'Settings' }),
+        { tone: 'gold', size: 21 },
+      );
     button(this, cx, 830, 300, 64, t('set.back'), () => this.scene.start('Menu'), { size: 24 });
     this.input.keyboard?.once('keydown-ESC', () => this.scene.start('Menu'));
   }

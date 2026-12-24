@@ -6,4 +6,5 @@ coverage
 package-lock.json
 public/privacy.html
 docs
+tools
 dist-portal

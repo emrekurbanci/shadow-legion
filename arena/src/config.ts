@@ -79,7 +79,7 @@ export const ULT = {
 export const XP = { base: 5, per: 3.6, quad: 0.42, fly: 430, big: 5 } as const;
 
 export const DROP = {
-  heal: 0.012,
+  heal: 0.015,
   coin: 0.035,
   /** Meşale: can, altın, kalanı kristal */
   torchHeal: 0.34,
@@ -236,9 +236,9 @@ export const AI = {
   clawCd: 2.6,
   /** Boynuzlu büyücü */
   hornRange: 265,
-  hornCd: 2.8,
+  hornCd: 3,
   hornShot: 172,
-  hornDmg: 9,
+  hornDmg: 8,
   /** Dev: yere vurur */
   bruteRange: 92,
   bruteWind: 0.75,
@@ -289,8 +289,8 @@ export const PHASES: readonly Phase[] = [
   { from: 0, rate: 1.7, mix: { imp: 1 } },
   { from: 20, rate: 2.5, mix: { imp: 5, bat: 1 } },
   { from: 50, rate: 3.1, mix: { imp: 6, bat: 1.1, claw: 1.2 } },
-  { from: 85, rate: 3.7, mix: { imp: 6, bat: 1.2, claw: 1.6, horned: 0.9 } },
-  { from: 130, rate: 4.4, mix: { imp: 6, bat: 1.3, claw: 2, horned: 1.2, brute: 0.45 } },
+  { from: 85, rate: 3.7, mix: { imp: 6, bat: 1.2, claw: 1.3, horned: 0.6 } },
+  { from: 130, rate: 4.4, mix: { imp: 6, bat: 1.3, claw: 1.7, horned: 0.9, brute: 0.45 } },
   { from: 200, rate: 5.2, mix: { imp: 6, bat: 1.5, claw: 2.6, horned: 1.6, brute: 0.8 } },
   { from: 300, rate: 6.1, mix: { imp: 5, bat: 1.6, claw: 3.2, horned: 2, brute: 1.2 } },
   { from: 420, rate: 7, mix: { imp: 4, bat: 1.8, claw: 3.6, horned: 2.4, brute: 1.7 } },
@@ -301,6 +301,9 @@ export const SPAWN = {
   hpPerSec: 1 / 95,
   hpLate: 1 / 70_000,
   dmgPerSec: 1 / 520,
+  /** Kral devrildikten sonraki sonsuz sürüde hasar giderek hızlanır */
+  endless: 480,
+  dmgLate: 1 / 26_000,
   ratePerSec: 1 / 420,
   /** Oyuncuya bundan yakın kapıdan çıkmazlar */
   gateMin: 230,

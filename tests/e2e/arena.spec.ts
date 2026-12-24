@@ -24,6 +24,9 @@ test('Shadowfall Arena: menü açılır, koşu başlar, bot dövüşür', async 
   );
   await page.waitForTimeout(800);
   await page.keyboard.press('Enter');
+  // İlk koşudan önce açılış filmi oynar; Enter geçer
+  await page.waitForTimeout(1500);
+  await page.keyboard.press('Enter');
   const later = (t: number): Promise<unknown> =>
     page.waitForFunction((min) => ((window as unknown as { __SFA?: SFA }).__SFA?.world.t ?? 0) > min, t, {
       timeout: 100_000,
@@ -36,6 +39,10 @@ test('Shadowfall Arena: menü açılır, koşu başlar, bot dövüşür', async 
   });
   expect(a.t).toBeGreaterThan(0.3);
   expect(a.hero3d).toBe(true);
+  const film = await page.evaluate(
+    () => JSON.parse(localStorage.getItem('sfa_save') ?? '{}') as { film?: boolean },
+  );
+  expect(film.film).toBe(true);
 
   await page.goto('./arena/?bot=1&seed=7&t=95&lang=en');
   await later(96.5);

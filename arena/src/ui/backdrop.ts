@@ -16,7 +16,7 @@ export interface Backdrop {
 /** Menülerin arkasındaki arena: üst duvar, kapı, rün çemberi. `dark` ek karartma. */
 export function backdrop(scene: Phaser.Scene, dark = 0): Backdrop {
   // Dünyanın (0, -400) noktası ekranın ortasına gelir
-  const k = Math.max(1.12, (view.w + 30) / STAGE.w);
+  const k = Math.max(1.12, (view.w + 30) / STAGE.w, (view.h / 2 + 4) / 470);
   const at = (x: number, y: number): [number, number] => [cx + x * k, VIEW.h / 2 + (y + 400) * k];
   scene.add
     .image(...at(STAGE.x, STAGE.y), STAGE.key)
@@ -31,8 +31,8 @@ export function backdrop(scene: Phaser.Scene, dark = 0): Backdrop {
     .setBlendMode(Phaser.BlendModes.ADD);
   const flames = [-5, -3, -1, 1, 3, 5].map((i) => icon(scene, ...at(i * 100, -736), 'flame_0', k * 0.8));
   const vig = scene.add.image(cx, VIEW.h / 2, TEX.vignette);
-  if (dark > 0) scene.add.rectangle(cx, VIEW.h / 2, 1800, VIEW.h, 0x04050b, dark);
-  uiCamera(scene, (w) => vig.setDisplaySize(w + 4, VIEW.h + 4));
+  if (dark > 0) scene.add.rectangle(cx, VIEW.h / 2, 1800, 1240, 0x04050b, dark);
+  uiCamera(scene, (w, h) => vig.setDisplaySize(w + 4, h + 4));
   return {
     sigil: lit,
     update(t) {

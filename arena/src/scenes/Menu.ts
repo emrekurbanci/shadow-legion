@@ -5,6 +5,7 @@ import { t } from '../i18n';
 import { save } from '../save';
 import { button, icon, plate, text } from '../ui/kit';
 import { Motes, Night, Stand } from '../ui/Night';
+import { hasFilm, warmFilm } from './Story';
 import { fmt, isTouch, safeTop, uiCamera, view } from '../ui/view';
 
 const cx = VIEW.w / 2;
@@ -24,8 +25,10 @@ export function purse(scene: Phaser.Scene): Phaser.GameObjects.Text {
   return tx;
 }
 
+/** Koşuya başla; hikâye hiç izlenmediyse önce o oynar. */
 export function startRun(scene: Phaser.Scene): void {
-  scene.scene.start('Run');
+  if (save.film || !hasFilm('intro')) scene.scene.start('Run');
+  else scene.scene.start('Story', { kind: 'intro', next: 'Run' });
 }
 
 export class MenuScene extends Phaser.Scene {
@@ -39,23 +42,25 @@ export class MenuScene extends Phaser.Scene {
 
   create(): void {
     setMood('menu');
+    if (!save.film) warmFilm('intro');
     this.cameras.main.fadeIn(260, 4, 5, 11);
-    let w0 = view.w;
-    uiCamera(this, (w) => {
-      // Manzara ekran genişliğine göre kurulur: ekran dönünce baştan
-      if (w !== w0) this.scene.restart();
-      w0 = w;
+    const size = view.w * view.h;
+    uiCamera(this, (w, h) => {
+      // Manzara ekranın ölçüsüne göre kurulur: ekran dönünce baştan
+      if (w * h !== size) this.scene.restart();
     });
+    // Uzun ekranda alttaki grup aşağı iner, şövalye büyür
+    const low = view.bottom - VIEW.h;
     this.night = new Night(this, -20);
-    this.hero = new Stand(this, cx, 958, 452, -10);
+    this.hero = new Stand(this, cx, view.bottom - 2, 452 + low * 0.7, -10);
     this.fire = new Motes(this, 26, 0xff9a4a, 0, 42);
 
     const shade = this.add.graphics();
     shade.fillGradientStyle(0x04050b, 0x04050b, 0x04050b, 0x04050b, 0, 0, 0.95, 0.95);
-    shade.fillRect(cx - 1000, 560, 2000, 190);
-    shade.fillStyle(0x04050b, 0.95).fillRect(cx - 1000, 750, 2000, 240);
+    shade.fillRect(cx - 1000, 560 + low, 2000, 190);
+    shade.fillStyle(0x04050b, 0.95).fillRect(cx - 1000, 750 + low, 2000, 240);
     shade.fillGradientStyle(0x04050b, 0x04050b, 0x04050b, 0x04050b, 0.86, 0.86, 0, 0);
-    shade.fillRect(cx - 1000, -10, 2000, 250);
+    shade.fillRect(cx - 1000, view.top - 10, 2000, 250);
 
     // Başlık
     const top = 88 + safeTop();
@@ -66,26 +71,26 @@ export class MenuScene extends Phaser.Scene {
 
     const b = save.best;
     if (save.runs > 0) {
-      const s = text(this, cx, 704, t('menu.best', { t: fmt(b.t), k: b.kills }), 17, CSS.ink, {
+      const s = text(this, cx, 704 + low, t('menu.best', { t: fmt(b.t), k: b.kills }), 17, CSS.ink, {
         stroke: 5,
         max: 460,
       });
       if (save.champ > 0)
         text(this, cx, s.y - 26, t('menu.champ', { n: save.champ }), 16, CSS.gold, { stroke: 5, max: 460 });
     } else
-      text(this, cx, 706, t(isTouch() ? 'menu.hintTouch' : 'menu.hintKeys'), 16, CSS.ink, {
+      text(this, cx, 706 + low, t(isTouch() ? 'menu.hintTouch' : 'menu.hintKeys'), 16, CSS.ink, {
         stroke: 5,
         max: 510,
       });
 
-    const go = button(this, cx, 772, 380, 84, t('menu.play'), () => startRun(this), { size: 36 });
+    const go = button(this, cx, 772 + low, 380, 84, t('menu.play'), () => startRun(this), { size: 36 });
     this.tweens.add({ targets: go, scale: 1.035, duration: 720, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    const f = button(this, cx - 98, 874, 184, 64, t('menu.forge'), () => this.scene.start('Forge'), {
+    const f = button(this, cx - 98, 874 + low, 184, 64, t('menu.forge'), () => this.scene.start('Forge'), {
       tone: 'gold',
       size: 20,
     });
     if (canForge()) f.add(this.add.circle(84, -26, 8, 0xff3d4e).setStrokeStyle(2, 0xffffff));
-    button(this, cx + 98, 874, 184, 64, t('menu.settings'), () => this.scene.start('Settings'), {
+    button(this, cx + 98, 874 + low, 184, 64, t('menu.settings'), () => this.scene.start('Settings'), {
       tone: 'dim',
       size: 20,
     });

@@ -83,7 +83,8 @@ export class World {
 
   /** Düşman hasarı zamanla artar. */
   get dmgMul(): number {
-    return 1 + this.t * SPAWN.dmgPerSec;
+    const late = Math.max(0, this.t - SPAWN.endless);
+    return 1 + this.t * SPAWN.dmgPerSec + late * late * SPAWN.dmgLate;
   }
 
   /** Arena sınırına sığdırır; dönen nesne her çağrıda aynıdır. */
