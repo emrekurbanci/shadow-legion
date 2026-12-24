@@ -40,7 +40,12 @@ const bossJobs = (): Job[] => [
 ];
 
 function jobs(): Job[] {
-  const one = (name: string, box: Box, paint: (c: Ctx) => void, scale = 2): Job => ({ name, box, scale, paint });
+  const one = (name: string, box: Box, paint: (c: Ctx) => void, scale = 2): Job => ({
+    name,
+    box,
+    scale,
+    paint,
+  });
   return [
     ...frames('run', RUN_FRAMES, [-52, -90, 30, 8], 2, (c, t) => knight(c, t, true)),
     ...frames('idle', IDLE_FRAMES, [-38, -90, 30, 8], 2, (c, t) => knight(c, t, false)),
@@ -56,7 +61,9 @@ function jobs(): Job[] {
     one('bolt_1', [-34, -336, 34, 10], (c) => bolt(c, 1), 1.5),
     one('brazier', [-20, -44, 20, 5], (c) => brazier(c, false)),
     one('brazier_x', [-20, -20, 20, 5], (c) => brazier(c, true)),
-    ...Array.from({ length: DECALS }, (_, i) => one(`decal_${i}`, [-44, -42, 44, 42], (c) => decal(c, i), 1.6)),
+    ...Array.from({ length: DECALS }, (_, i) =>
+      one(`decal_${i}`, [-44, -42, 44, 42], (c) => decal(c, i), 1.6),
+    ),
     ...CARDS.map((k) => one(`ic_${k.id}`, square(33), (c) => ICONS[k.id](c))),
     one('ic_heal', square(33), (c) => ICONS.heal(c)),
     one('ic_chest', square(33), (c) => ICONS.chest(c)),
@@ -67,54 +74,98 @@ function jobs(): Job[] {
     one('gem_4', [-34, -34, 34, 28], chest),
     one('shard', [-16, -24, 16, 22], shard),
     // Beyaz efektler (tint ile renklenir)
-    one('puff', square(24), (c) => softDot(c, 24, [[0, 0.75], [0.5, 0.42], [1, 0]]), 1),
-    one('light', square(96), (c) => softDot(c, 96, [[0, 0.85], [0.35, 0.36], [0.7, 0.09], [1, 0]]), 0.75),
+    one(
+      'puff',
+      square(24),
+      (c) =>
+        softDot(c, 24, [
+          [0, 0.75],
+          [0.5, 0.42],
+          [1, 0],
+        ]),
+      1,
+    ),
+    one(
+      'light',
+      square(96),
+      (c) =>
+        softDot(c, 96, [
+          [0, 0.85],
+          [0.35, 0.36],
+          [0.7, 0.09],
+          [1, 0],
+        ]),
+      0.75,
+    ),
     one('star', square(40), (c) => star(c, 38), 1.5),
-    one('ring', square(104), (c) => {
-      for (const [r, w, a] of [
-        [94, 13, 0.16],
-        [96, 7, 0.4],
-        [97, 3, 1],
-      ]) {
-        c.strokeStyle = `rgba(255,255,255,${a})`;
-        c.lineWidth = w;
-        c.stroke(oval(0, 0, r));
-      }
-    }, 1.25),
+    one(
+      'ring',
+      square(104),
+      (c) => {
+        for (const [r, w, a] of [
+          [94, 13, 0.16],
+          [96, 7, 0.4],
+          [97, 3, 1],
+        ]) {
+          c.strokeStyle = `rgba(255,255,255,${a})`;
+          c.lineWidth = w;
+          c.stroke(oval(0, 0, r));
+        }
+      },
+      1.25,
+    ),
     // Yer uyarısı: dolu daire + kesik kenar
-    one('warn', square(104), (c) => {
-      const g = c.createRadialGradient(0, 0, 10, 0, 0, 100);
-      g.addColorStop(0, 'rgba(255,255,255,0.12)');
-      g.addColorStop(0.85, 'rgba(255,255,255,0.34)');
-      g.addColorStop(1, 'rgba(255,255,255,0.5)');
-      c.fillStyle = g;
-      c.fill(oval(0, 0, 100));
-      c.strokeStyle = '#fff';
-      c.lineWidth = 3;
-      c.stroke(oval(0, 0, 98.5));
-      c.lineWidth = 2;
-      for (let i = 0; i < 24; i += 2) {
-        c.beginPath();
-        c.arc(0, 0, 88, (i * TAU) / 24, ((i + 1) * TAU) / 24);
-        c.stroke();
-      }
-    }, 1),
-    one('shade', [-32, -11, 32, 11], (c) => {
-      c.save();
-      c.scale(1, 0.34);
-      const g = c.createRadialGradient(0, 0, 2, 0, 0, 31);
-      g.addColorStop(0, 'rgba(0,0,6,0.62)');
-      g.addColorStop(0.6, 'rgba(0,0,6,0.42)');
-      g.addColorStop(1, 'rgba(0,0,6,0)');
-      c.fillStyle = g;
-      c.fillRect(-32, -32, 64, 64);
-      c.restore();
-    }, 1),
+    one(
+      'warn',
+      square(104),
+      (c) => {
+        const g = c.createRadialGradient(0, 0, 10, 0, 0, 100);
+        g.addColorStop(0, 'rgba(255,255,255,0.12)');
+        g.addColorStop(0.85, 'rgba(255,255,255,0.34)');
+        g.addColorStop(1, 'rgba(255,255,255,0.5)');
+        c.fillStyle = g;
+        c.fill(oval(0, 0, 100));
+        c.strokeStyle = '#fff';
+        c.lineWidth = 3;
+        c.stroke(oval(0, 0, 98.5));
+        c.lineWidth = 2;
+        for (let i = 0; i < 24; i += 2) {
+          c.beginPath();
+          c.arc(0, 0, 88, (i * TAU) / 24, ((i + 1) * TAU) / 24);
+          c.stroke();
+        }
+      },
+      1,
+    ),
+    one(
+      'shade',
+      [-32, -11, 32, 11],
+      (c) => {
+        c.save();
+        c.scale(1, 0.34);
+        const g = c.createRadialGradient(0, 0, 2, 0, 0, 31);
+        g.addColorStop(0, 'rgba(0,0,6,0.62)');
+        g.addColorStop(0.6, 'rgba(0,0,6,0.42)');
+        g.addColorStop(1, 'rgba(0,0,6,0)');
+        c.fillStyle = g;
+        c.fillRect(-32, -32, 64, 64);
+        c.restore();
+      },
+      1,
+    ),
     one('spark', [-15, -4, 5, 4], (c) => {
       const g = c.createLinearGradient(-14, 0, 4, 0);
       g.addColorStop(0, 'rgba(255,255,255,0)');
       g.addColorStop(1, 'rgba(255,255,255,1)');
-      line(c, [[-12, 0], [2, 0]], 3.2, g as unknown as string);
+      line(
+        c,
+        [
+          [-12, 0],
+          [2, 0],
+        ],
+        3.2,
+        g as unknown as string,
+      );
     }),
     one('cut', [-34, -6, 34, 6], (c) => {
       const g = c.createLinearGradient(-32, 0, 32, 0);
@@ -128,13 +179,18 @@ function jobs(): Job[] {
       c.quadraticCurveTo(0, 5, -32, 0);
       c.fill();
     }),
-    one('strip', [0, -22, 128, 22], (c) => {
-      const g = c.createLinearGradient(0, 0, 128, 0);
-      g.addColorStop(0, 'rgba(255,255,255,0.55)');
-      g.addColorStop(1, 'rgba(255,255,255,0.04)');
-      c.fillStyle = g;
-      c.fillRect(0, -20, 128, 40);
-    }, 1),
+    one(
+      'strip',
+      [0, -22, 128, 22],
+      (c) => {
+        const g = c.createLinearGradient(0, 0, 128, 0);
+        g.addColorStop(0, 'rgba(255,255,255,0.55)');
+        g.addColorStop(1, 'rgba(255,255,255,0.04)');
+        c.fillStyle = g;
+        c.fillRect(0, -20, 128, 40);
+      },
+      1,
+    ),
     one('px', square(3), (c) => {
       c.fillStyle = '#fff';
       c.fillRect(-3, -3, 6, 6);
@@ -145,7 +201,13 @@ function jobs(): Job[] {
 const pause = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
 /** Kareleri raflara dizip çizer; yavaş telefonda ekran donmasın diye arada nefes alır. */
-async function pack(scene: Phaser.Scene, key: string, h: number, list: Job[], onStep: (k: number) => void): Promise<void> {
+async function pack(
+  scene: Phaser.Scene,
+  key: string,
+  h: number,
+  list: Job[],
+  onStep: (k: number) => void,
+): Promise<void> {
   const tex = scene.textures.createCanvas(key, SIZE, h);
   if (!tex) return;
   const ctx = tex.getContext();

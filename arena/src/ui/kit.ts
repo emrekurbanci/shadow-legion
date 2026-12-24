@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { ATLAS, SCALE } from '../art/atlas';
 import { play } from '../audio';
 import { CSS } from '../config';
-import { latin, noSpaces } from '../i18n';
+import { getLang, latin, noSpaces } from '../i18n';
 
 export const TITLE = 'Cinzel, serif';
 const BODY = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
@@ -32,6 +32,10 @@ export function fit<T extends Phaser.GameObjects.Text>(o: T, max: number): T {
   return o;
 }
 
+/** Başlık yazı tipinin küçük "i"si noktasızdır: Türkçede her şey doğru büyük harfle yazılır (BİR, ŞAMPİYON). */
+export const titled = (s: string): string => (getLang() === 'tr' ? s.toLocaleUpperCase('tr') : s);
+const titleSize = (size: number): number => (getLang() === 'tr' ? Math.round(size * 0.84) : size);
+
 export function text(
   scene: Phaser.Scene,
   x: number,
@@ -41,6 +45,10 @@ export function text(
   color: string = CSS.ink,
   o: { title?: boolean; max?: number; stroke?: number; ox?: number; wrap?: number } = {},
 ): Phaser.GameObjects.Text {
+  if (o.title) {
+    s = titled(s);
+    size = titleSize(size);
+  }
   const st: Style = { ...style(size, color, o.title) };
   if (o.stroke) Object.assign(st, { stroke: '#05060c', strokeThickness: o.stroke });
   if (o.wrap) Object.assign(st, { align: 'center', wordWrap: wrap(o.wrap) });
@@ -124,6 +132,12 @@ export function button(
 }
 
 /** Atlas resmi, dünya biriminde boyutla. */
-export function icon(scene: Phaser.Scene, x: number, y: number, name: string, scale = 1): Phaser.GameObjects.Image {
+export function icon(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  name: string,
+  scale = 1,
+): Phaser.GameObjects.Image {
   return scene.add.image(x, y, ATLAS, name).setScale(SCALE[name] * scale);
 }

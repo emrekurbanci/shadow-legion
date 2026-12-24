@@ -1,13 +1,16 @@
 import { defineConfig } from 'vitest/config';
 
+// İki oyun, tek site: Gölge Lejyonu kökte, Shadowfall Arena /arena/ altında. Portal paketinde yalnızca GAME.
+const GAMES: Record<string, string> = { main: 'index.html', arena: 'arena/index.html' };
+const only = process.env.GAME;
+
 export default defineConfig({
   base: '/shadow-legion/',
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 1600,
     rollupOptions: {
-      // İki oyun, tek site: Gölge Lejyonu kökte, Shadowfall Arena /arena/ altında
-      input: { main: 'index.html', arena: 'arena/index.html' },
+      input: only ? { [only]: GAMES[only] } : GAMES,
       output: {
         manualChunks(id: string) {
           if (id.includes('node_modules/phaser')) return 'phaser';

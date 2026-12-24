@@ -120,7 +120,15 @@ export function updateCombo(w: World, dt: number): void {
 }
 
 /** Dairesel alan hasarı. */
-export function area(w: World, x: number, y: number, R: number, dmg: number, knock: number, crit = false): void {
+export function area(
+  w: World,
+  x: number,
+  y: number,
+  R: number,
+  dmg: number,
+  knock: number,
+  crit = false,
+): void {
   const n = w.hash.query(x, y, R + MAX_R, w.qa);
   for (let i = 0; i < n; i++) {
     const e = w.enemies.all[w.qa[i]];
@@ -313,7 +321,16 @@ export function updateWeapons(w: World, dt: number): void {
   }
 }
 
-export function fireball(w: World, x: number, y: number, a: number, spd: number, dmg: number, src: number, life = 4.5): boolean {
+export function fireball(
+  w: World,
+  x: number,
+  y: number,
+  a: number,
+  spd: number,
+  dmg: number,
+  src: number,
+  life = 4.5,
+): boolean {
   const s = w.shots.acquire();
   if (!s) return false;
   s.kind = 1;
@@ -376,4 +393,3 @@ export function updateShots(w: World, dt: number): void {
     }
   }
 }
-

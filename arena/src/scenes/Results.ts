@@ -84,9 +84,15 @@ export class ResultsScene extends Phaser.Scene {
     });
 
     button(this, cx, 730, 380, 80, t('res.again'), () => this.scene.start('Run'), { size: 30 });
-    const f = button(this, cx - 98, 830, 184, 62, t('menu.forge'), () => this.scene.start('Forge'), { tone: 'gold', size: 20 });
+    const f = button(this, cx - 98, 830, 184, 62, t('menu.forge'), () => this.scene.start('Forge'), {
+      tone: 'gold',
+      size: 20,
+    });
     if (canForge()) f.add(this.add.circle(84, -25, 8, 0xff3d4e).setStrokeStyle(2, 0xffffff));
-    button(this, cx + 98, 830, 184, 62, t('res.menu'), () => this.scene.start('Menu'), { tone: 'dim', size: 20 });
+    button(this, cx + 98, 830, 184, 62, t('res.menu'), () => this.scene.start('Menu'), {
+      tone: 'dim',
+      size: 20,
+    });
     this.time.delayedCall(600, () => {
       this.input.keyboard?.once('keydown-ENTER', () => this.scene.start('Run'));
       this.input.keyboard?.once('keydown-SPACE', () => this.scene.start('Run'));

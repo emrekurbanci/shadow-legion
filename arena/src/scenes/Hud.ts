@@ -8,7 +8,7 @@ import { t } from '../i18n';
 import { params } from '../params';
 import { save } from '../save';
 import { HEAL } from '../sim/cards';
-import { button, icon, plate, style, text, wrap } from '../ui/kit';
+import { button, icon, plate, style, text, titled, wrap } from '../ui/kit';
 import { fmt, isTouch, safeTop, uiCamera, view } from '../ui/view';
 import type { RunScene } from './Run';
 
@@ -68,14 +68,37 @@ export class HudScene extends Phaser.Scene {
     this.blue = full(TEX.edge, 0x22c8ff, true);
 
     this.bars = this.add.graphics();
-    const num = (x: number, yy: number, size: number, ox: number, tint = 0xffffff): Phaser.GameObjects.BitmapText =>
+    const num = (
+      x: number,
+      yy: number,
+      size: number,
+      ox: number,
+      tint = 0xffffff,
+    ): Phaser.GameObjects.BitmapText =>
       this.add.bitmapText(x, yy, FONT, '', size).setOrigin(ox, 0.5).setTint(tint);
     // Seviye mührü
     const g = this.add.graphics();
     g.fillStyle(0x070912, 1);
-    g.fillPoints([[34, -2], [62, 26], [34, 54], [6, 26]].map(([a, b]) => new Phaser.Math.Vector2(a, b + y)), true);
+    g.fillPoints(
+      [
+        [34, -2],
+        [62, 26],
+        [34, 54],
+        [6, 26],
+      ].map(([a, b]) => new Phaser.Math.Vector2(a, b + y)),
+      true,
+    );
     g.lineStyle(2.5, 0x39cdf0, 1);
-    g.strokePoints([[34, 2], [58, 26], [34, 50], [10, 26]].map(([a, b]) => new Phaser.Math.Vector2(a, b + y)), true, true);
+    g.strokePoints(
+      [
+        [34, 2],
+        [58, 26],
+        [34, 50],
+        [10, 26],
+      ].map(([a, b]) => new Phaser.Math.Vector2(a, b + y)),
+      true,
+      true,
+    );
     this.lv$ = num(34, y + 25, 25, 0.5, 0xd9fdff);
     this.time$ = num(cx, y + 74, 30, 0.5);
     text(this, 14, y + 74, t('hud.kills'), 15, CSS.dim, { ox: 0, stroke: 4 });
@@ -113,8 +136,7 @@ export class HudScene extends Phaser.Scene {
     dg.fillStyle(0x0a1a2a, 0.78).fillCircle(0, 0, 43);
     dg.lineStyle(2, 0x1f5f78, 1).strokeCircle(0, 0, 43);
     this.dashBtn = this.add.container(0, 0, [dg, this.dashArc, this.dashIc]);
-    if (!isTouch())
-      this.dashBtn.add(text(this, 0, 57, t('hud.dashKey'), 13, CSS.dim, { stroke: 4 }));
+    if (!isTouch()) this.dashBtn.add(text(this, 0, 57, t('hud.dashKey'), 13, CSS.dim, { stroke: 4 }));
     this.dashBtn.setSize(112, 112).setInteractive({ useHandCursor: true });
     this.dashBtn.on('pointerdown', () => this.run.dash());
 
@@ -139,30 +161,44 @@ export class HudScene extends Phaser.Scene {
       ['pause', () => this.openPause()],
       ['hurt', () => void this.red.setAlpha(0.75)],
       ['combo', (n: number) => this.say(`${n} ${t('hud.combo')}`, CSS.cyan, 0.8, true)],
-      ['say', (k: string) => this.say(t(`hud.${k}`), k === 'champion' || k === 'revive' ? CSS.gold : CSS.blood, k === 'champion' ? 2.6 : 1.4, k === 'champion')],
-      ['boss', (type: number) => {
-        const name = t(`boss.${ENEMIES[type].id}`);
-        this.bossName.setText(name);
-        this.say(t('hud.boss', { name }), CSS.blood, 1.8);
-        this.red.setAlpha(0.9);
-      }],
+      [
+        'say',
+        (k: string) =>
+          this.say(
+            t(`hud.${k}`),
+            k === 'champion' || k === 'revive' ? CSS.gold : CSS.blood,
+            k === 'champion' ? 2.6 : 1.4,
+            k === 'champion',
+          ),
+      ],
+      [
+        'boss',
+        (type: number) => {
+          const name = t(`boss.${ENEMIES[type].id}`);
+          this.bossName.setText(titled(name));
+          this.say(t('hud.boss', { name }), CSS.blood, 1.8);
+          this.red.setAlpha(0.9);
+        },
+      ],
     ];
     for (const [k, f] of on) ev.on(k, f, this);
     this.events.once('shutdown', () => {
       for (const [k, f] of on) ev.off(k, f, this);
     });
     if (save.runs === 0) {
-      this.time.delayedCall(700, () => this.say(t(isTouch() ? 'menu.hintTouch' : 'menu.hintKeys'), CSS.ink, 4, false, 23));
+      this.time.delayedCall(700, () =>
+        this.say(t(isTouch() ? 'menu.hintTouch' : 'menu.hintKeys'), CSS.ink, 4, false, 23),
+      );
       this.time.delayedCall(9000, () => this.say(t('hud.dashTip'), CSS.cyan, 2.6, false, 25));
     }
   }
 
   private say(s: string, color: string, hold: number, glow = false, size = 36): void {
     this.tweens.killTweensOf(this.banner);
-    this.banner.setText(s).setFontSize(size).setColor(color).setAlpha(1).setScale(1.25);
+    this.banner.setText(titled(s)).setFontSize(size).setColor(color).setAlpha(1).setScale(1.25);
     this.tweens.add({ targets: this.banner, scale: 1, duration: 200, ease: 'Back.out' });
     this.tweens.add({ targets: this.banner, alpha: 0, delay: hold * 1000, duration: 380 });
-    if (glow) this.blue.setAlpha(0.85);
+    if (glow) this.blue.setAlpha(0.5);
   }
 
   update(_t: number, ms: number): void {
@@ -217,7 +253,9 @@ export class HudScene extends Phaser.Scene {
     if (p.lv !== L.lv) this.lv$.setText(String((L.lv = p.lv)));
     if (this.dbg) {
       const f = this.run.perf;
-      this.dbg.setText(`${f.fps.toFixed(0)} ${f.worst.toFixed(0)} ${w.enemies.count} ${w.fx.count} x${view.k}`);
+      this.dbg.setText(
+        `${f.fps.toFixed(0)} ${f.worst.toFixed(0)} ${w.enemies.count} ${w.fx.count} x${view.k}`,
+      );
     }
 
     // Atılma dolumu
@@ -265,7 +303,13 @@ export class HudScene extends Phaser.Scene {
     this.dim(0.74);
     const run = this.run;
     const chest = run.fromChest;
-    this.put(text(this, cx, 178, t(chest ? 'lv.chest' : 'lv.title'), 36, chest ? CSS.gold : CSS.cyan, { title: true, stroke: 6, max: VIEW.w - 40 }));
+    this.put(
+      text(this, cx, 178, t(chest ? 'lv.chest' : 'lv.title'), 36, chest ? CSS.gold : CSS.cyan, {
+        title: true,
+        stroke: 6,
+        max: VIEW.w - 40,
+      }),
+    );
     if (chest) this.put(icon(this, cx, 112, 'gem_4', 1.7));
     const H = 156;
     run.choices.forEach((ci, i) => {
@@ -294,19 +338,38 @@ export class HudScene extends Phaser.Scene {
       icon(this, -W / 2 + 68, 0, `ic_${id}`, 1.32),
       text(this, x, -48, t(`card.${id}.name`), 23, ink, { title: true, ox: 0, max: W - 230 }),
       this.add
-        .text(x, -26, t(`card.${id}.desc`, { v: d?.show ?? 0 }), { ...style(17, CSS.ink), fontStyle: '500', wordWrap: wrap(W - 156) })
+        .text(x, -26, t(`card.${id}.desc`, { v: d?.show ?? 0 }), {
+          ...style(17, CSS.ink),
+          fontStyle: '500',
+          wordWrap: wrap(W - 156),
+        })
         .setOrigin(0, 0),
     ]);
     if (d) {
       const pips = this.add.graphics();
       for (let k = 0; k < d.max; k++) {
         const px = x + 9 + k * 22;
-        const q = [[0, -8], [8, 0], [0, 8], [-8, 0]].map(([a, b]) => new Phaser.Math.Vector2(px + a, H / 2 - 26 + b));
+        const q = [
+          [0, -8],
+          [8, 0],
+          [0, 8],
+          [-8, 0],
+        ].map(([a, b]) => new Phaser.Math.Vector2(px + a, H / 2 - 26 + b));
         pips.fillStyle(k < lv ? edge : k === lv ? 0xffffff : 0x2a3050, k === lv ? 0.9 : 1);
         pips.fillPoints(q, true);
       }
       c.add(pips);
-      c.add(text(this, W / 2 - 20, -48, lv === 0 ? t('lv.new') : t('lv.level', { n: lv + 1 }), 15, lv === 0 ? CSS.gold : CSS.dim, { ox: 1 }));
+      c.add(
+        text(
+          this,
+          W / 2 - 20,
+          -48,
+          lv === 0 ? t('lv.new') : t('lv.level', { n: lv + 1 }),
+          15,
+          lv === 0 ? CSS.gold : CSS.dim,
+          { ox: 1 },
+        ),
+      );
     }
     c.setSize(W, H).setInteractive({ useHandCursor: true });
     c.on('pointerdown', () => c.setScale(0.97));
@@ -321,7 +384,9 @@ export class HudScene extends Phaser.Scene {
   private openPause(): void {
     this.close();
     this.dim();
-    this.put(text(this, cx, 170, t('pause.title'), 42, CSS.cyan, { title: true, stroke: 6, max: VIEW.w - 40 }));
+    this.put(
+      text(this, cx, 170, t('pause.title'), 42, CSS.cyan, { title: true, stroke: 6, max: VIEW.w - 40 }),
+    );
     const picks = this.run.world.picks;
     const own = CARDS.map((c, i) => [c.id, picks[i]] as const).filter(([, n]) => n > 0);
     if (own.length === 0) this.put(text(this, cx, 330, t('pause.empty'), 18, CSS.dim));
@@ -335,7 +400,8 @@ export class HudScene extends Phaser.Scene {
       this.put(text(this, x + 26, y + 26, String(n), 17, '#fff', { stroke: 5 }));
     });
     this.put(button(this, cx, 640, 330, 72, t('pause.resume'), () => this.run.pause(), { size: 27 }));
-    this.put(button(this, cx, 730, 330, 58, t('pause.quit'), () => this.run.quit(), { tone: 'dim', size: 20 }));
+    this.put(
+      button(this, cx, 730, 330, 58, t('pause.quit'), () => this.run.quit(), { tone: 'dim', size: 20 }),
+    );
   }
-
 }

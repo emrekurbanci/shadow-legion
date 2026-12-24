@@ -46,8 +46,15 @@ export class ForgeScene extends Phaser.Scene {
       const c = this.add.container(x, y, [
         g,
         icon(this, -W / 2 + 40, -34, ICON[f.id], f.id === 'gold' ? 2.6 : 0.92),
-        text(this, -W / 2 + 78, -50, t(`forge.${f.id}.name`), 18, CSS.ink, { title: true, ox: 0, max: W - 90 }),
-        text(this, -W / 2 + 78, -24, t(`forge.${f.id}.desc`, { v: f.per }), 14, CSS.cyan, { ox: 0, max: W - 90 }),
+        text(this, -W / 2 + 78, -50, t(`forge.${f.id}.name`), 18, CSS.ink, {
+          title: true,
+          ox: 0,
+          max: W - 90,
+        }),
+        text(this, -W / 2 + 78, -24, t(`forge.${f.id}.desc`, { v: f.per }), 14, CSS.cyan, {
+          ox: 0,
+          max: W - 90,
+        }),
       ]);
       const pips = this.add.graphics();
       const step = Math.min(21, (W - 32) / f.max);
@@ -57,7 +64,16 @@ export class ForgeScene extends Phaser.Scene {
       }
       c.add(pips);
       const pg = this.add.graphics();
-      plate(pg, -W / 2 + 14, 26, W - 28, 40, full ? 0x15301f : ok ? 0x33230f : 0x12162a, full ? 0x4fc37a : ok ? 0xe9b64f : 0x343d66, { cut: 8 });
+      plate(
+        pg,
+        -W / 2 + 14,
+        26,
+        W - 28,
+        40,
+        full ? 0x15301f : ok ? 0x33230f : 0x12162a,
+        full ? 0x4fc37a : ok ? 0xe9b64f : 0x343d66,
+        { cut: 8 },
+      );
       c.add(pg);
       if (full) c.add(text(this, 0, 46, t('forge.max'), 17, '#8df0ae', { title: true }));
       else {

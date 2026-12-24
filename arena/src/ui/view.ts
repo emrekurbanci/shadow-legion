@@ -44,7 +44,8 @@ export function uiCamera(scene: Phaser.Scene, onWidth?: (w: number) => void): vo
 /** WebGL yoksa Canvas'a düşülür; orada resimler renklendirilemez. */
 export const noTint = (scene: Phaser.Scene): boolean => scene.game.renderer.type === 1;
 
-export const isTouch = (): boolean => typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+export const isTouch = (): boolean =>
+  typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 
 /** Çentik payı (oyun birimi). */
 export function safeTop(): number {

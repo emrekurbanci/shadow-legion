@@ -1,5 +1,14 @@
 import Phaser from 'phaser';
-import { ATLAS, BALL_FRAMES, FLAME_FRAMES, HOME, IDLE_FRAMES, MOB_FRAMES, RUN_FRAMES, SCALE } from '../art/atlas';
+import {
+  ATLAS,
+  BALL_FRAMES,
+  FLAME_FRAMES,
+  HOME,
+  IDLE_FRAMES,
+  MOB_FRAMES,
+  RUN_FRAMES,
+  SCALE,
+} from '../art/atlas';
 import { FONT } from '../art/font';
 import { HD, LIGHT_HALF, TEX } from '../art/scenery';
 import { slashFrame, SLASH_KEY, SLASH_LEN, SLASH_R, WAVE_FRAME } from '../art/slash';
@@ -103,7 +112,22 @@ export class RunScene extends Phaser.Scene {
     this.state = 'play';
     this.choices = [];
     this.stop = this.slow = this.winMs = this.winN = this.winMax = this.chests = 0;
-    for (const k of ['actors', 'shades', 'order', 'flames', 'lamps', 'gems', 'zones', 'shots', 'fx', 'arcs', 'shards', 'ghosts', 'texts', 'gateGlow'] as const)
+    for (const k of [
+      'actors',
+      'shades',
+      'order',
+      'flames',
+      'lamps',
+      'gems',
+      'zones',
+      'shots',
+      'fx',
+      'arcs',
+      'shards',
+      'ghosts',
+      'texts',
+      'gateGlow',
+    ] as const)
       (this[k] as unknown[]) = [];
     const forge: ForgeLevels =
       params.power >= 0
@@ -132,7 +156,8 @@ export class RunScene extends Phaser.Scene {
       this.joy.destroy();
       this.scene.stop('Hud');
     });
-    if (params.bot || params.debug) (window as unknown as { __SFA: unknown }).__SFA = { run: this, world: this.world };
+    if (params.bot || params.debug)
+      (window as unknown as { __SFA: unknown }).__SFA = { run: this, world: this.world };
     setMood('run');
     this.render(0);
   }
@@ -160,7 +185,11 @@ export class RunScene extends Phaser.Scene {
         .setAlpha(0.9)
         .setDepth(D.decal);
     }
-    add.image(0, 0, TEX.sigil).setScale(1 / 1.75).setAlpha(0.8).setDepth(D.decal);
+    add
+      .image(0, 0, TEX.sigil)
+      .setScale(1 / 1.75)
+      .setAlpha(0.8)
+      .setDepth(D.decal);
     add
       .image(0, 0, TEX.light)
       .setDisplaySize(LIGHT_HALF * 2, LIGHT_HALF * 2)
@@ -171,8 +200,18 @@ export class RunScene extends Phaser.Scene {
       .setBlendMode(Phaser.BlendModes.ADD)
       .setDepth(D.glow);
 
-    const tile = (x: number, y: number, w: number, h: number, key: string, depth: number): Phaser.GameObjects.TileSprite =>
-      add.tileSprite(x, y, w, h, key).setTileScale(1 / HD).setDepth(depth);
+    const tile = (
+      x: number,
+      y: number,
+      w: number,
+      h: number,
+      key: string,
+      depth: number,
+    ): Phaser.GameObjects.TileSprite =>
+      add
+        .tileSprite(x, y, w, h, key)
+        .setTileScale(1 / HD)
+        .setDepth(depth);
     tile(0, -hh - WALL.h / 2, hw * 2 + WALL.side * 2, WALL.h, TEX.top, D.wall).tilePositionX = -WALL.side;
     tile(-hw - WALL.side / 2, 0, WALL.side, hh * 2, TEX.side, D.wall);
     tile(hw + WALL.side / 2, 0, WALL.side, hh * 2, TEX.side, D.wall).setFlipX(true);
@@ -180,17 +219,22 @@ export class RunScene extends Phaser.Scene {
     for (const g of GATES) {
       const glow = this.light(g.x + g.dx * 20, g.y + g.dy * 24, 1.35, 0xff4a22, 0.5);
       this.gateGlow.push(glow);
-      if (g.dy > 0) add.image(g.x, g.y, TEX.gate).setOrigin(0.5, 1).setScale(1 / HD).setDepth(D.wall + 0.1);
+      if (g.dy > 0)
+        add
+          .image(g.x, g.y, TEX.gate)
+          .setOrigin(0.5, 1)
+          .setScale(1 / HD)
+          .setDepth(D.wall + 0.1);
       else if (g.dx !== 0)
         add
-          .image(g.x - g.dx * 61, g.y, TEX.hole)
-          .setScale(1 / 1.5)
+          .image(g.x - g.dx * 62, g.y, TEX.hole)
+          .setScale(1 / HD)
           .setFlipX(g.dx < 0)
           .setDepth(D.wall + 0.1);
       else
         add
-          .image(g.x, g.y + 46, TEX.hole)
-          .setScale(1 / 1.5)
+          .image(g.x, g.y + 52, TEX.hole)
+          .setScale(1 / HD)
           .setRotation(-Math.PI / 2)
           .setDepth(D.front + 0.1);
     }
@@ -208,8 +252,10 @@ export class RunScene extends Phaser.Scene {
   }
 
   private pools(): void {
-    const mk = (frame: string, depth: number): Img => this.add.image(0, 0, ATLAS, frame).setVisible(false).setDepth(depth);
-    const many = (n: number, frame: string, depth: number): Img[] => Array.from({ length: n }, () => mk(frame, depth));
+    const mk = (frame: string, depth: number): Img =>
+      this.add.image(0, 0, ATLAS, frame).setVisible(false).setDepth(depth);
+    const many = (n: number, frame: string, depth: number): Img[] =>
+      Array.from({ length: n }, () => mk(frame, depth));
     this.halo = this.light(0, 0, 1.9, 0x39cdf0, 0.34);
     for (const t of this.world.torches) this.lamps.push(this.light(t.x, t.y - 14, 1.9, 0xff8a2e, 0.55));
     this.zones = many(LIMITS.zones, 'warn', D.zone);
@@ -224,10 +270,16 @@ export class RunScene extends Phaser.Scene {
     this.shots = many(LIMITS.shots, 'ball_0', D.shot);
     for (let i = 0; i < 4; i++) this.ghosts.push({ im: mk('run_0', D.shade), t: 0 });
     this.fx = many(LIMITS.fx, 'puff', D.fx);
-    this.hpBack = mk('px', D.front - 0.2).setOrigin(0, 0.5).setTint(0x05060c);
-    this.hpFill = mk('px', D.front - 0.1).setOrigin(0, 0.5).setTint(0xff4a4e);
+    this.hpBack = mk('px', D.front - 0.2)
+      .setOrigin(0, 0.5)
+      .setTint(0x05060c);
+    this.hpFill = mk('px', D.front - 0.1)
+      .setOrigin(0, 0.5)
+      .setTint(0xff4a4e);
     for (let i = 0; i < LIMITS.texts; i++)
-      this.texts.push(this.add.bitmapText(0, 0, FONT, '', 20).setOrigin(0.5).setVisible(false).setDepth(D.text));
+      this.texts.push(
+        this.add.bitmapText(0, 0, FONT, '', 20).setOrigin(0.5).setVisible(false).setDepth(D.text),
+      );
     this.sword = mk('ula', D.actor);
   }
 
@@ -487,7 +539,8 @@ export class RunScene extends Phaser.Scene {
     this.drawBlade(t, real);
     this.drawLoot(t);
     this.drawFx();
-    for (let i = 0; i < this.gateGlow.length; i++) this.gateGlow[i].setAlpha(0.42 + 0.12 * Math.sin(t * 3 + i * 1.9));
+    for (let i = 0; i < this.gateGlow.length; i++)
+      this.gateGlow[i].setAlpha(0.42 + 0.12 * Math.sin(t * 3 + i * 1.9));
   }
 
   private drawTorches(t: number): void {
@@ -618,8 +671,11 @@ export class RunScene extends Phaser.Scene {
     else if (e.act === 2 && !boss) s.scaleX *= 1.14;
     s.setAlpha(e.enter > 0 ? Math.min(1, 1.15 - e.enter * 0.9) : 1);
     s.setRotation(0);
-    if (e.hit > 0.045) s.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
-    else if (wind && Math.floor(t * 16) % 2 === 0) s.setTint(0x8a1408).setTintMode(Phaser.TintModes.ADD);
+    if (e.hit > 0.045) {
+      // Boss kocaman: tam beyaz ekranı patlatır, hafifçe parlar
+      if (boss) s.setTint(0x6a5a50).setTintMode(Phaser.TintModes.ADD);
+      else s.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+    } else if (wind && Math.floor(t * 16) % 2 === 0) s.setTint(0x8a1408).setTintMode(Phaser.TintModes.ADD);
     else if (e.elite) s.setTint(0x3a2404).setTintMode(Phaser.TintModes.ADD);
     else s.setTint(0xffffff).setTintMode(Phaser.TintModes.MULTIPLY);
     sh.setVisible(true).setPosition(e.x, e.y + (e.type === E.bat ? 6 : 0));
@@ -738,10 +794,14 @@ export class RunScene extends Phaser.Scene {
         continue;
       }
       if (b.kind === 0) {
-        s.setTexture(SLASH_KEY, WAVE_FRAME).setOrigin(0.5).setScale(b.r / 40);
+        s.setTexture(SLASH_KEY, WAVE_FRAME)
+          .setOrigin(0.5)
+          .setScale(b.r / 40);
         s.setAlpha(Math.min(1, b.t * 5));
       } else {
-        s.setTexture(ATLAS, BALL[Math.floor(t * 12 + i) % BALL_FRAMES]).setScale(SCALE.ball_0).setAlpha(1);
+        s.setTexture(ATLAS, BALL[Math.floor(t * 12 + i) % BALL_FRAMES])
+          .setScale(SCALE.ball_0)
+          .setAlpha(1);
       }
       s.setVisible(true).setPosition(b.x, b.y).setRotation(b.a);
     }
@@ -767,7 +827,9 @@ export class RunScene extends Phaser.Scene {
           s.setAlpha(Math.min(1, k * 2));
           break;
         case 1:
-          s.setFrame('puff').setScale(f.size * (1.25 - k * 0.6)).setAlpha(k * 0.62);
+          s.setFrame('puff')
+            .setScale(f.size * (1.25 - k * 0.6))
+            .setAlpha(k * 0.62);
           break;
         case 2:
           s.setFrame('ring')
@@ -782,15 +844,21 @@ export class RunScene extends Phaser.Scene {
         case 4: {
           const id = MOB[f.ref][1];
           this.put(s, id, f.x, f.y, f.size * (0.72 + 0.28 * k), f.face < 0);
-          s.setTintMode(k > 0.6 ? Phaser.TintModes.FILL : Phaser.TintModes.MULTIPLY).setTint(k > 0.6 ? 0xffffff : 0x7a2a3a);
+          s.setTintMode(k > 0.6 ? Phaser.TintModes.FILL : Phaser.TintModes.MULTIPLY).setTint(
+            k > 0.6 ? 0xffffff : 0x7a2a3a,
+          );
           s.setAlpha(Math.min(1, k * 1.7));
           break;
         }
         case 5:
-          s.setFrame('star').setScale(SCALE.star * f.size * (0.5 + k * 0.6)).setAlpha(k);
+          s.setFrame('star')
+            .setScale(SCALE.star * f.size * (0.5 + k * 0.6))
+            .setAlpha(k);
           break;
         default:
-          s.setFrame(FX[6]).setScale(SCALE.cut * f.size * (1.5 - k * 0.5), SCALE.cut * f.size * k * 1.6).setAlpha(1);
+          s.setFrame(FX[6])
+            .setScale(SCALE.cut * f.size * (1.5 - k * 0.5), SCALE.cut * f.size * k * 1.6)
+            .setAlpha(1);
       }
     }
     const ta = this.world.texts.all;
@@ -808,7 +876,10 @@ export class RunScene extends Phaser.Scene {
       const age = (d.crit ? 0.75 : 0.55) - d.t;
       // Kritik önce büyür sonra oturur
       const pop = d.crit ? 1.45 + Math.max(0, 0.12 - age) * 6 : 1 + Math.max(0, 0.08 - age) * 4;
-      s.setVisible(true).setPosition(d.x, d.y).setScale(pop).setAlpha(Math.min(1, d.t * 4));
+      s.setVisible(true)
+        .setPosition(d.x, d.y)
+        .setScale(pop)
+        .setAlpha(Math.min(1, d.t * 4));
     }
   }
 }

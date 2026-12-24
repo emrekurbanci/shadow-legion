@@ -1,4 +1,16 @@
-import { BOLT, CARDS, CARD_INDEX, DASH, FORGE, ORBIT, PLAYER, SLASH, WAVE, type CardId, type ForgeId } from '../config';
+import {
+  BOLT,
+  CARDS,
+  CARD_INDEX,
+  DASH,
+  FORGE,
+  ORBIT,
+  PLAYER,
+  SLASH,
+  WAVE,
+  type CardId,
+  type ForgeId,
+} from '../config';
 
 export type ForgeLevels = Record<ForgeId, number>;
 export const NO_FORGE = Object.fromEntries(FORGE.map((f) => [f.id, 0])) as ForgeLevels;

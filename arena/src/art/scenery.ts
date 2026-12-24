@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { ARENA, TORCHES } from '../config';
 import { oval, type Ctx } from './pen';
-import { floor, FLOOR, gate, GATE, sigil, SIGIL_R, WALL, wallBottom, wallSide, wallTop } from './stage';
+import { floor, FLOOR, gate, GATE, hole, sigil, SIGIL_R, WALL, wallBottom, wallSide, wallTop } from './stage';
 
 /** Arenanın tek seferlik büyük dokuları. */
 export const TEX = {
@@ -24,7 +24,14 @@ export const HD = 2;
 export const LIGHT_HALF = 800;
 const LIGHT_DIV = 4;
 
-function make(scene: Phaser.Scene, key: string, w: number, h: number, k: number, paint: (c: Ctx) => void): void {
+function make(
+  scene: Phaser.Scene,
+  key: string,
+  w: number,
+  h: number,
+  k: number,
+  paint: (c: Ctx) => void,
+): void {
   const tex = scene.textures.createCanvas(key, Math.round(w * k), Math.round(h * k));
   if (!tex) return;
   const c = tex.getContext();
@@ -73,7 +80,12 @@ function lightmap(c: Ctx): void {
     g.addColorStop(0, 'rgba(0,0,8,0.62)');
     g.addColorStop(1, 'rgba(0,0,8,0)');
     c.fillStyle = g;
-    c.fillRect(Math.min(x0, x1) - (x0 === x1 ? W : 0), Math.min(y0, y1) - (y0 === y1 ? V : 0), x0 === x1 ? W * 2 : Math.abs(x1 - x0), y0 === y1 ? V * 2 : Math.abs(y1 - y0));
+    c.fillRect(
+      Math.min(x0, x1) - (x0 === x1 ? W : 0),
+      Math.min(y0, y1) - (y0 === y1 ? V : 0),
+      x0 === x1 ? W * 2 : Math.abs(x1 - x0),
+      y0 === y1 ? V * 2 : Math.abs(y1 - y0),
+    );
   }
 }
 
@@ -84,23 +96,8 @@ export function buildScenery(scene: Phaser.Scene): (() => void)[] {
     () => make(scene, TEX.side, WALL.side, 320, HD, wallSide),
     () => make(scene, TEX.bottom, WALL.w, WALL.bottom, HD, wallBottom),
     () => make(scene, TEX.gate, GATE.w, GATE.h, HD, gate),
-    // Yan ve alt duvardaki geçitler: içinden kor ışığı sızan karanlık açıklık
-    () =>
-      make(scene, TEX.hole, 130, 120, 1.5, (c) => {
-        c.fillStyle = '#05060c';
-        c.fillRect(6, 0, 124, 120);
-        c.fillStyle = '#3a4166';
-        c.fillRect(6, 0, 118, 9);
-        c.fillRect(6, 111, 118, 9);
-        c.fillStyle = 'rgba(170,186,240,0.4)';
-        c.fillRect(6, 0, 118, 2);
-        const g = c.createRadialGradient(128, 60, 4, 118, 60, 108);
-        g.addColorStop(0, 'rgba(255,72,34,0.8)');
-        g.addColorStop(0.45, 'rgba(150,14,26,0.45)');
-        g.addColorStop(1, 'rgba(40,0,10,0)');
-        c.fillStyle = g;
-        c.fillRect(6, 9, 124, 102);
-      }),
+    // Yan ve alt duvardaki geçitler: üstten görünen kemerli tünel ağzı, içinden kor ışığı sızar
+    () => make(scene, TEX.hole, 130, 132, HD, hole),
     () => {
       const r = SIGIL_R + 16;
       for (const lit of [false, true])

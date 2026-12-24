@@ -126,10 +126,33 @@ export interface EnemyDef {
 
 export const ENEMIES: readonly EnemyDef[] = [
   { id: 'imp', ai: 'chase', r: 13, hp: 20, spd: 82, dmg: 7, xp: 1, mass: 0, tall: 50, color: 0xe0403a },
-  { id: 'bat', ai: 'bat', r: 10, hp: 9, spd: 158, dmg: 5, xp: 1, mass: 0, tall: 34, color: 0x97407a, group: 4 },
+  {
+    id: 'bat',
+    ai: 'bat',
+    r: 10,
+    hp: 9,
+    spd: 158,
+    dmg: 5,
+    xp: 1,
+    mass: 0,
+    tall: 34,
+    color: 0x97407a,
+    group: 4,
+  },
   { id: 'claw', ai: 'claw', r: 14, hp: 44, spd: 74, dmg: 12, xp: 2, mass: 0.2, tall: 50, color: 0x6a62a8 },
   { id: 'horned', ai: 'horned', r: 14, hp: 48, spd: 54, dmg: 9, xp: 3, mass: 0.2, tall: 62, color: 0xa33358 },
-  { id: 'brute', ai: 'brute', r: 25, hp: 210, spd: 46, dmg: 17, xp: 8, mass: 0.75, tall: 88, color: 0x6b7494 },
+  {
+    id: 'brute',
+    ai: 'brute',
+    r: 25,
+    hp: 210,
+    spd: 46,
+    dmg: 17,
+    xp: 8,
+    mass: 0.75,
+    tall: 88,
+    color: 0x6b7494,
+  },
   {
     id: 'chainbreaker',
     ai: 'boss',
@@ -176,7 +199,16 @@ export const ENEMIES: readonly EnemyDef[] = [
     every: 1.7,
   },
 ];
-export const E = { imp: 0, bat: 1, claw: 2, horned: 3, brute: 4, chainbreaker: 5, terror: 6, king: 7 } as const;
+export const E = {
+  imp: 0,
+  bat: 1,
+  claw: 2,
+  horned: 3,
+  brute: 4,
+  chainbreaker: 5,
+  terror: 6,
+  king: 7,
+} as const;
 export type EnemyId = keyof typeof E;
 
 export const AI = {

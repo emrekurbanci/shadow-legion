@@ -34,4 +34,4 @@ const game = new Phaser.Game({
 });
 
 addEventListener('resize', () => applySize(game));
-export default game;
+if (params.debug) (window as unknown as { __GAME: Phaser.Game }).__GAME = game;

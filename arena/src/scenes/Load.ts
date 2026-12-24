@@ -38,7 +38,12 @@ export class LoadScene extends Phaser.Scene {
       new Promise((r) => setTimeout(r, 1500)),
     ]).catch(() => undefined);
     await buildAtlas(this, (k) => bar(k * 0.7));
-    const rest = [...buildScenery(this), () => generateSlash(this), () => buildFont(this), () => heroBig(this)];
+    const rest = [
+      ...buildScenery(this),
+      () => generateSlash(this),
+      () => buildFont(this),
+      () => heroBig(this),
+    ];
     for (let i = 0; i < rest.length; i++) {
       rest[i]();
       bar(0.7 + (0.3 * (i + 1)) / rest.length);

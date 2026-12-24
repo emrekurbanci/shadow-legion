@@ -25,7 +25,9 @@ export class Joystick {
     i.on('pointermove', this.move, this);
     i.on('pointerup', this.up, this);
     i.on('pointerupoutside', this.up, this);
-    this.keys = (i.keyboard?.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT') as Record<string, Phaser.Input.Keyboard.Key>) ?? null;
+    this.keys =
+      (i.keyboard?.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT') as Record<string, Phaser.Input.Keyboard.Key>) ??
+      null;
   }
 
   enable(on: boolean): void {

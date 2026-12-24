@@ -14,7 +14,15 @@ let mood: Mood = 'off';
 const FX_VOL = 0.6;
 const MUS_VOL = 0.34;
 
-function tone(type: OscillatorType, f0: number, f1: number, dur: number, vol: number, at = 0, bus?: AudioNode): void {
+function tone(
+  type: OscillatorType,
+  f0: number,
+  f1: number,
+  dur: number,
+  vol: number,
+  at = 0,
+  bus?: AudioNode,
+): void {
   const c = ctx!;
   const t = c.currentTime + at;
   const o = c.createOscillator();
@@ -190,7 +198,10 @@ const FX = {
     0.3,
     () => [294, 440, 587, 698, 880, 1175].forEach((f, i) => tone('triangle', f, f, 0.4, 0.15, i * 0.07)),
   ],
-  level: [0.2, () => [294, 349, 440, 587, 880].forEach((f, i) => tone('triangle', f, f, 0.3, 0.16, i * 0.055))],
+  level: [
+    0.2,
+    () => [294, 349, 440, 587, 880].forEach((f, i) => tone('triangle', f, f, 0.3, 0.16, i * 0.055)),
+  ],
   combo: [
     0.3,
     () => {
@@ -249,7 +260,10 @@ const FX = {
       noise(0.7, 0.22, 300, 6000, 'bandpass');
     },
   ],
-  death: [1, () => [294, 277, 220, 175, 147].forEach((f, i) => tone('triangle', f, f * 0.97, 0.6, 0.2, i * 0.18))],
+  death: [
+    1,
+    () => [294, 277, 220, 175, 147].forEach((f, i) => tone('triangle', f, f * 0.97, 0.6, 0.2, i * 0.18)),
+  ],
   wall: [
     0.2,
     () => {

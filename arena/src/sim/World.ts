@@ -119,7 +119,8 @@ export class World {
         if (d < 420) kill(this, e, dx / d, dy / d);
       }
     }
-    for (let i = 0; i < this.gems.count; i++) if (this.gems.items[i].kind !== 4) this.gems.items[i].pull = true;
+    for (let i = 0; i < this.gems.count; i++)
+      if (this.gems.items[i].kind !== 4) this.gems.items[i].pull = true;
   }
 
   /** Atılma: hareket yönüne kısa, dokunulmaz sıçrayış. */

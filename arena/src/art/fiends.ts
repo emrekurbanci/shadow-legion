@@ -7,7 +7,16 @@ const EYE = '#fff2a8';
 const EMBER = '#ff5a1f';
 
 /** Çatık, kor gibi yanan göz. */
-export function eye(ctx: Ctx, x: number, y: number, w: number, h: number, tilt: number, halo = EMBER, fill = EYE): void {
+export function eye(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  tilt: number,
+  halo = EMBER,
+  fill = EYE,
+): void {
   const p = poly([
     [x - w, y - h * 0.2 - tilt],
     [x + w * 0.2, y - h * 0.5 + tilt * 0.4],
@@ -40,7 +49,20 @@ export function imp(ctx: Ctx, t: number): void {
     ctx.quadraticCurveTo(-18, -8, tx, ty);
     ctx.stroke();
   }
-  draw(ctx, [{ path: poly([[tx - 5, ty - 1], [tx + 1, ty - 8], [tx + 4, ty + 1]]), ...RED }], 1.8);
+  draw(
+    ctx,
+    [
+      {
+        path: poly([
+          [tx - 5, ty - 1],
+          [tx + 1, ty - 8],
+          [tx + 4, ty + 1],
+        ]),
+        ...RED,
+      },
+    ],
+    1.8,
+  );
   const leg = (ph: number, m: typeof FAR): Part[] => {
     const f = Math.sin(a + ph);
     const lift = Math.max(0, Math.cos(a + ph)) * 4;
@@ -53,14 +75,57 @@ export function imp(ctx: Ctx, t: number): void {
   draw(ctx, [{ path: limb(5, y(-19), 13 - s * 3, y(-13 + s * 2), 2.6, 2.2), ...FAR }], 2);
   draw(ctx, leg(0, RED), 2);
   // Gövde
-  draw(ctx, [{ path: blob([[-7, y(-20)], [6, y(-21)], [7, y(-13)], [2, y(-8)], [-6, y(-9)]], 0.9), ...RED }], 2);
+  draw(
+    ctx,
+    [
+      {
+        path: blob(
+          [
+            [-7, y(-20)],
+            [6, y(-21)],
+            [7, y(-13)],
+            [2, y(-8)],
+            [-6, y(-9)],
+          ],
+          0.9,
+        ),
+        ...RED,
+      },
+    ],
+    2,
+  );
   // Boynuz (uzak)
-  draw(ctx, [{ path: blob([[8, y(-38)], [13, y(-46)], [20, y(-47)], [16, y(-42)], [13, y(-34)]], 0.8), ...BONE }], 2);
+  draw(
+    ctx,
+    [
+      {
+        path: blob(
+          [
+            [8, y(-38)],
+            [13, y(-46)],
+            [20, y(-47)],
+            [16, y(-42)],
+            [13, y(-34)],
+          ],
+          0.8,
+        ),
+        ...BONE,
+      },
+    ],
+    2,
+  );
   // Kafa: sivri çene ve kulak
   draw(
     ctx,
     [
-      { path: poly([[-9, y(-32)], [-20, y(-37)], [-11, y(-25)]]), ...RED },
+      {
+        path: poly([
+          [-9, y(-32)],
+          [-20, y(-37)],
+          [-11, y(-25)],
+        ]),
+        ...RED,
+      },
       {
         path: blob(
           [
@@ -81,20 +146,59 @@ export function imp(ctx: Ctx, t: number): void {
     2,
   );
   // Boynuz (yakın)
-  draw(ctx, [{ path: blob([[-7, y(-36)], [-10, y(-45)], [-5, y(-53)], [-4, y(-46)], [1, y(-40)]], 0.8), ...BONE }], 2);
+  draw(
+    ctx,
+    [
+      {
+        path: blob(
+          [
+            [-7, y(-36)],
+            [-10, y(-45)],
+            [-5, y(-53)],
+            [-4, y(-46)],
+            [1, y(-40)],
+          ],
+          0.8,
+        ),
+        ...BONE,
+      },
+    ],
+    2,
+  );
   eye(ctx, 2, y(-29), 4, 5, 1.4);
   eye(ctx, 11, y(-29), 3, 5, -1.2);
   // Sırıtış
-  const m = poly([[-1, y(-22.5)], [13, y(-23)], [9, y(-18.6)], [3, y(-18.4)]]);
+  const m = poly([
+    [-1, y(-22.5)],
+    [13, y(-23)],
+    [9, y(-18.6)],
+    [3, y(-18.4)],
+  ]);
   ctx.fillStyle = '#25040d';
   ctx.fill(m);
   ctx.fillStyle = '#fff4dc';
-  for (let i = 0; i < 4; i++) ctx.fill(poly([[0.5 + i * 3, y(-22.6)], [3 + i * 3, y(-22.7)], [1.8 + i * 3, y(-20.2)]]));
+  for (let i = 0; i < 4; i++)
+    ctx.fill(
+      poly([
+        [0.5 + i * 3, y(-22.6)],
+        [3 + i * 3, y(-22.7)],
+        [1.8 + i * 3, y(-20.2)],
+      ]),
+    );
   // Ön kol ve pençe
   const hx = 12 + s * 3;
   const hy = y(-10 - s * 3);
   draw(ctx, [{ path: limb(-3, y(-18), hx, hy, 2.8, 2.4), ...RED }], 2);
-  for (const d of [-0.5, 0.1, 0.7]) line(ctx, [[hx, hy], [hx + Math.cos(d) * 5.5, hy + Math.sin(d) * 5.5]], 1.7, '#fff0cf');
+  for (const d of [-0.5, 0.1, 0.7])
+    line(
+      ctx,
+      [
+        [hx, hy],
+        [hx + Math.cos(d) * 5.5, hy + Math.sin(d) * 5.5],
+      ],
+      1.7,
+      '#fff0cf',
+    );
 }
 
 /** Gölge yarasası: küçük, hızlı; yalnızca gözleri ve kanat uçları seçilir. ~34 birim geniş. */
@@ -127,8 +231,22 @@ export function bat(ctx: Ctx, t: number): void {
   draw(
     ctx,
     [
-      { path: poly([[-6, y - 6], [-8, y - 15], [-1, y - 8]]), ...W },
-      { path: poly([[2, y - 8], [7, y - 15], [7, y - 5]]), ...W },
+      {
+        path: poly([
+          [-6, y - 6],
+          [-8, y - 15],
+          [-1, y - 8],
+        ]),
+        ...W,
+      },
+      {
+        path: poly([
+          [2, y - 8],
+          [7, y - 15],
+          [7, y - 5],
+        ]),
+        ...W,
+      },
       { path: oval(0.5, y, 8, 8.4), base: '#4a1d47', shade: '#210921', light: '#7a3568' },
     ],
     1.9,
@@ -137,8 +255,20 @@ export function bat(ctx: Ctx, t: number): void {
   eye(ctx, -1, y - 1.4, 2.6, 3.6, 1, '#ff2a3a', '#ffb3a0');
   eye(ctx, 5, y - 1.4, 2.2, 3.6, -0.9, '#ff2a3a', '#ffb3a0');
   ctx.fillStyle = '#fff4dc';
-  ctx.fill(poly([[0, y + 3.2], [2, y + 3.2], [1, y + 6.4]]));
-  ctx.fill(poly([[4, y + 3.2], [6, y + 3.2], [5, y + 6.2]]));
+  ctx.fill(
+    poly([
+      [0, y + 3.2],
+      [2, y + 3.2],
+      [1, y + 6.4],
+    ]),
+  );
+  ctx.fill(
+    poly([
+      [4, y + 3.2],
+      [6, y + 3.2],
+      [5, y + 6.2],
+    ]),
+  );
 }
 
 /** Pençeli gölge: kambur, uzun kollu; atılmadan önce büzülür. ~50 birim. */
@@ -172,8 +302,24 @@ export function claw(ctx: Ctx, t: number): void {
     for (const d of [-0.35, 0.05, 0.45, 0.85]) {
       const ex = hx + Math.cos(d) * 11;
       const ey = hy + Math.sin(d) * 11;
-      line(ctx, [[hx, hy], [ex, ey]], 3.4, '#070912');
-      line(ctx, [[hx, hy], [ex, ey]], 1.8, m === FAR ? '#a5987c' : '#fff3d8');
+      line(
+        ctx,
+        [
+          [hx, hy],
+          [ex, ey],
+        ],
+        3.4,
+        '#070912',
+      );
+      line(
+        ctx,
+        [
+          [hx, hy],
+          [ex, ey],
+        ],
+        1.8,
+        m === FAR ? '#a5987c' : '#fff3d8',
+      );
     }
   };
   draw(ctx, leg(Math.PI, FAR), 2);
@@ -210,9 +356,26 @@ export function claw(ctx: Ctx, t: number): void {
   draw(
     ctx,
     [
-      { path: poly([[2, y(-41)], [0, y(-52)], [9, y(-43)]]), ...DARK },
       {
-        path: blob([[2, y(-34)], [6, y(-43)], [16, y(-43)], [25, y(-36)], [22, y(-30)], [10, y(-26)]], 0.8),
+        path: poly([
+          [2, y(-41)],
+          [0, y(-52)],
+          [9, y(-43)],
+        ]),
+        ...DARK,
+      },
+      {
+        path: blob(
+          [
+            [2, y(-34)],
+            [6, y(-43)],
+            [16, y(-43)],
+            [25, y(-36)],
+            [22, y(-30)],
+            [10, y(-26)],
+          ],
+          0.8,
+        ),
         ...DARK,
       },
     ],
@@ -221,7 +384,14 @@ export function claw(ctx: Ctx, t: number): void {
   eye(ctx, 11, y(-37), 3.4, 4, 1.1, '#ff2036', '#ffc0ac');
   eye(ctx, 19, y(-36.5), 2.5, 3.6, -0.6, '#ff2036', '#ffc0ac');
   ctx.fillStyle = '#fff4dc';
-  for (let i = 0; i < 4; i++) ctx.fill(poly([[11 + i * 3, y(-31.6 + i * 0.2)], [13.6 + i * 3, y(-31.8 + i * 0.2)], [12.2 + i * 3, y(-28.4)]]));
+  for (let i = 0; i < 4; i++)
+    ctx.fill(
+      poly([
+        [11 + i * 3, y(-31.6 + i * 0.2)],
+        [13.6 + i * 3, y(-31.8 + i * 0.2)],
+        [12.2 + i * 3, y(-28.4)],
+      ]),
+    );
   arm(1, DARK);
 }
 
@@ -260,14 +430,44 @@ export function horned(ctx: Ctx, t: number): void {
     ],
     2.1,
   );
-  line(ctx, [[3, y(-34)], [5, y(-18)], [4 + sway, -7]], 1.2, '#2e0a20');
-  line(ctx, [[-4, y(-30)], [-6, y(-14)]], 1.2, '#2e0a20');
+  line(
+    ctx,
+    [
+      [3, y(-34)],
+      [5, y(-18)],
+      [4 + sway, -7],
+    ],
+    1.2,
+    '#2e0a20',
+  );
+  line(
+    ctx,
+    [
+      [-4, y(-30)],
+      [-6, y(-14)],
+    ],
+    1.2,
+    '#2e0a20',
+  );
   // Omuz kürkü
   draw(
     ctx,
     [
       {
-        path: blob([[-14, y(-32)], [-10, y(-42)], [0, y(-45)], [10, y(-42)], [14, y(-33)], [8, y(-35)], [3, y(-31)], [-2, y(-35)], [-8, y(-30)]], 0.5),
+        path: blob(
+          [
+            [-14, y(-32)],
+            [-10, y(-42)],
+            [0, y(-45)],
+            [10, y(-42)],
+            [14, y(-33)],
+            [8, y(-35)],
+            [3, y(-31)],
+            [-2, y(-35)],
+            [-8, y(-30)],
+          ],
+          0.5,
+        ),
         base: '#3a2b45',
         shade: '#1a1222',
         light: '#5d4a70',
@@ -279,8 +479,26 @@ export function horned(ctx: Ctx, t: number): void {
   const horn = (dir: number): Part => ({
     path: blob(
       dir > 0
-        ? [[9, y(-54)], [18, y(-60)], [27, y(-56)], [27, y(-46)], [22, y(-42)], [23, y(-50)], [18, y(-54)], [12, y(-49)]]
-        : [[-3, y(-54)], [-12, y(-61)], [-22, y(-57)], [-23, y(-46)], [-17, y(-41)], [-18, y(-50)], [-12, y(-54)], [-6, y(-49)]],
+        ? [
+            [9, y(-54)],
+            [18, y(-60)],
+            [27, y(-56)],
+            [27, y(-46)],
+            [22, y(-42)],
+            [23, y(-50)],
+            [18, y(-54)],
+            [12, y(-49)],
+          ]
+        : [
+            [-3, y(-54)],
+            [-12, y(-61)],
+            [-22, y(-57)],
+            [-23, y(-46)],
+            [-17, y(-41)],
+            [-18, y(-50)],
+            [-12, y(-54)],
+            [-6, y(-49)],
+          ],
       0.85,
     ),
     base: '#7c6450',
@@ -322,7 +540,14 @@ export function horned(ctx: Ctx, t: number): void {
   // El ve ateş topu
   const hx = 19;
   const hy = y(-27 + s * 2);
-  draw(ctx, [{ path: limb(6, y(-33), hx - 3, hy + 3, 3.6, 2.6), ...ROBE }, { path: oval(hx - 1, hy + 2, 2.8), ...BONE }], 2);
+  draw(
+    ctx,
+    [
+      { path: limb(6, y(-33), hx - 3, hy + 3, 3.6, 2.6), ...ROBE },
+      { path: oval(hx - 1, hy + 2, 2.8), ...BONE },
+    ],
+    2,
+  );
   flame(ctx, hx + 1, hy - 3, 6.5, t);
 }
 
@@ -372,7 +597,19 @@ export function brute(ctx: Ctx, t: number): void {
     const hx = ph ? 9 : -9;
     return [
       { path: limb(hx, -24, hx + f * 5, -8 - lift, 8.5, 7), ...m },
-      { path: blob([[hx + f * 5 - 9, -1 - lift], [hx + f * 5 - 7, -9 - lift], [hx + f * 5 + 6, -9 - lift], [hx + f * 5 + 12, -2 - lift], [hx + f * 5 + 6, 1 - lift]], 0.7), ...m },
+      {
+        path: blob(
+          [
+            [hx + f * 5 - 9, -1 - lift],
+            [hx + f * 5 - 7, -9 - lift],
+            [hx + f * 5 + 6, -9 - lift],
+            [hx + f * 5 + 12, -2 - lift],
+            [hx + f * 5 + 6, 1 - lift],
+          ],
+          0.7,
+        ),
+        ...m,
+      },
     ];
   };
   const fist = (dir: number, m: typeof SKIN, far: boolean): void => {
@@ -387,7 +624,16 @@ export function brute(ctx: Ctx, t: number): void {
       ],
       2.3,
     );
-    for (let i = -1; i <= 1; i++) line(ctx, [[hx - 3 + i * 5, hy + 6], [hx - 2 + i * 5, hy + 10]], 1.6, '#070912');
+    for (let i = -1; i <= 1; i++)
+      line(
+        ctx,
+        [
+          [hx - 3 + i * 5, hy + 6],
+          [hx - 2 + i * 5, hy + 10],
+        ],
+        1.6,
+        '#070912',
+      );
   };
   draw(ctx, leg(Math.PI, FAR), 2.3);
   fist(-1, { ...SKIN, base: '#5f1526', light: '#7c2030' }, true);
@@ -396,42 +642,186 @@ export function brute(ctx: Ctx, t: number): void {
   draw(
     ctx,
     [
-      { path: blob([[-20, y(-46)], [0, y(-60)], [20, y(-46)], [21, y(-28)], [12, y(-17)], [-12, y(-17)], [-21, y(-28)]], 0.95), ...SKIN },
-      { path: blob([[-21, y(-47)], [-10, y(-62)], [10, y(-62)], [21, y(-47)], [15, y(-34)], [0, y(-29)], [-15, y(-34)]], 0.7), ...IRON },
+      {
+        path: blob(
+          [
+            [-20, y(-46)],
+            [0, y(-60)],
+            [20, y(-46)],
+            [21, y(-28)],
+            [12, y(-17)],
+            [-12, y(-17)],
+            [-21, y(-28)],
+          ],
+          0.95,
+        ),
+        ...SKIN,
+      },
+      {
+        path: blob(
+          [
+            [-21, y(-47)],
+            [-10, y(-62)],
+            [10, y(-62)],
+            [21, y(-47)],
+            [15, y(-34)],
+            [0, y(-29)],
+            [-15, y(-34)],
+          ],
+          0.7,
+        ),
+        ...IRON,
+      },
       { path: limb(-17, y(-20), 17, y(-20), 3.6, 3.6), base: '#6a4326', shade: '#33200f', light: '#9c6a3e' },
     ],
     2.4,
   );
-  line(ctx, [[0, y(-58)], [0, y(-31)]], 1.6, '#1d2032');
-  for (const [px, py] of [[-12, -50], [12, -50], [-9, -37], [9, -37]]) {
+  line(
+    ctx,
+    [
+      [0, y(-58)],
+      [0, y(-31)],
+    ],
+    1.6,
+    '#1d2032',
+  );
+  for (const [px, py] of [
+    [-12, -50],
+    [12, -50],
+    [-9, -37],
+    [9, -37],
+  ]) {
     ctx.fillStyle = '#8d96b4';
     ctx.fill(oval(px, y(py), 1.7));
   }
-  glow(ctx, poly([[0, y(-52)], [4, y(-46)], [0, y(-40)], [-4, y(-46)]]), '#ffcf8a', '#ff4a1a', 9);
+  glow(
+    ctx,
+    poly([
+      [0, y(-52)],
+      [4, y(-46)],
+      [0, y(-40)],
+      [-4, y(-46)],
+    ]),
+    '#ffcf8a',
+    '#ff4a1a',
+    9,
+  );
   draw(ctx, [{ path: oval(0, y(-20), 5, 4.6), base: '#e9b64f', shade: '#94631f', light: '#fff0b4' }], 1.8);
   // Kafa: miğfer, boynuzlar
   draw(
     ctx,
     [
-      { path: blob([[11, y(-72)], [19, y(-77)], [24, y(-86)], [15, y(-83)], [7, y(-78)]], 0.7), ...BONE },
-      { path: blob([[-9, y(-72)], [-17, y(-77)], [-23, y(-87)], [-13, y(-84)], [-5, y(-78)]], 0.7), ...BONE },
-      { path: blob([[-10, y(-62)], [-11, y(-74)], [0, y(-81)], [12, y(-74)], [12, y(-62)], [2, y(-57)]], 0.85), ...IRON },
+      {
+        path: blob(
+          [
+            [11, y(-72)],
+            [19, y(-77)],
+            [24, y(-86)],
+            [15, y(-83)],
+            [7, y(-78)],
+          ],
+          0.7,
+        ),
+        ...BONE,
+      },
+      {
+        path: blob(
+          [
+            [-9, y(-72)],
+            [-17, y(-77)],
+            [-23, y(-87)],
+            [-13, y(-84)],
+            [-5, y(-78)],
+          ],
+          0.7,
+        ),
+        ...BONE,
+      },
+      {
+        path: blob(
+          [
+            [-10, y(-62)],
+            [-11, y(-74)],
+            [0, y(-81)],
+            [12, y(-74)],
+            [12, y(-62)],
+            [2, y(-57)],
+          ],
+          0.85,
+        ),
+        ...IRON,
+      },
     ],
     2.2,
   );
   ctx.fillStyle = '#10101c';
-  ctx.fill(poly([[-7, y(-71)], [12, y(-71)], [11, y(-65)], [3, y(-64)], [2, y(-59)], [0, y(-64)], [-6, y(-65)]]));
+  ctx.fill(
+    poly([
+      [-7, y(-71)],
+      [12, y(-71)],
+      [11, y(-65)],
+      [3, y(-64)],
+      [2, y(-59)],
+      [0, y(-64)],
+      [-6, y(-65)],
+    ]),
+  );
   eye(ctx, -1.6, y(-68), 3, 3.4, 0.9);
   eye(ctx, 7.6, y(-68), 2.6, 3.4, -0.8);
   // Dikenli omuzluk
   draw(
     ctx,
     [
-      { path: poly([[-34, y(-62)], [-24, y(-59)], [-28, y(-52)]]), ...BONE },
-      { path: poly([[-24, y(-72)], [-18, y(-62)], [-26, y(-60)]]), ...BONE },
-      { path: blob([[-32, y(-50)], [-27, y(-61)], [-15, y(-61)], [-11, y(-51)], [-19, y(-44)]], 0.9), ...IRON },
-      { path: poly([[31, y(-63)], [21, y(-59)], [26, y(-52)]]), ...BONE },
-      { path: blob([[12, y(-52)], [16, y(-61)], [27, y(-60)], [30, y(-50)], [21, y(-45)]], 0.9), ...IRON },
+      {
+        path: poly([
+          [-34, y(-62)],
+          [-24, y(-59)],
+          [-28, y(-52)],
+        ]),
+        ...BONE,
+      },
+      {
+        path: poly([
+          [-24, y(-72)],
+          [-18, y(-62)],
+          [-26, y(-60)],
+        ]),
+        ...BONE,
+      },
+      {
+        path: blob(
+          [
+            [-32, y(-50)],
+            [-27, y(-61)],
+            [-15, y(-61)],
+            [-11, y(-51)],
+            [-19, y(-44)],
+          ],
+          0.9,
+        ),
+        ...IRON,
+      },
+      {
+        path: poly([
+          [31, y(-63)],
+          [21, y(-59)],
+          [26, y(-52)],
+        ]),
+        ...BONE,
+      },
+      {
+        path: blob(
+          [
+            [12, y(-52)],
+            [16, y(-61)],
+            [27, y(-60)],
+            [30, y(-50)],
+            [21, y(-45)],
+          ],
+          0.9,
+        ),
+        ...IRON,
+      },
     ],
     2.2,
   );

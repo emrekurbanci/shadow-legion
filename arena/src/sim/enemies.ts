@@ -157,7 +157,15 @@ export function updateSpawner(w: World, dt: number): void {
 }
 
 // ---------- Yerdeki tehlikeler ----------
-export function warnCircle(w: World, x: number, y: number, r: number, sec: number, dmg: number, src: number): Zone | null {
+export function warnCircle(
+  w: World,
+  x: number,
+  y: number,
+  r: number,
+  sec: number,
+  dmg: number,
+  src: number,
+): Zone | null {
   const z = w.zones.acquire();
   if (!z) return null;
   z.kind = 0;
@@ -261,7 +269,15 @@ function hornedAi(w: World, e: Enemy, dx: number, dy: number, d: number, dt: num
   const a = Math.atan2(w.p.y - 16 - (e.y - 34), w.p.x - e.x);
   const n = e.elite ? 3 : 1;
   for (let i = 0; i < n; i++)
-    fireball(w, e.x + dx * 18, e.y - 34 + dy * 10, a + (i - (n - 1) / 2) * 0.26, AI.hornShot, AI.hornDmg, e.type);
+    fireball(
+      w,
+      e.x + dx * 18,
+      e.y - 34 + dy * 10,
+      a + (i - (n - 1) / 2) * 0.26,
+      AI.hornShot,
+      AI.hornDmg,
+      e.type,
+    );
   w.ev.push(EV.SHOOT, e.x, e.y);
 }
 
@@ -306,7 +322,11 @@ function beginAttack(w: World, e: Enemy, rage: number): void {
       const a = w.rng.next() * TAU;
       const r = i === 0 ? 0 : 90 + w.rng.next() * 170;
       // İlki oyuncunun gittiği yere düşer
-      const c = w.clamp(p.x + (i ? Math.cos(a) * r : p.vx * 0.6), p.y + (i ? Math.sin(a) * r : p.vy * 0.6), 20);
+      const c = w.clamp(
+        p.x + (i ? Math.cos(a) * r : p.vx * 0.6),
+        p.y + (i ? Math.sin(a) * r : p.vy * 0.6),
+        20,
+      );
       warnCircle(w, c.x, c.y, BOSS.fireR, BOSS.fireWarn + i * 0.1, BOSS.fireDmg, e.type);
     }
     e.actT *= 0.5;
@@ -393,7 +413,16 @@ function bossAi(w: World, e: Enemy, dx: number, dy: number, d: number, dt: numbe
         e.acc += 0.3;
         const a = Math.atan2(w.p.y - 16 - (e.y - 60), w.p.x - e.x);
         for (let i = 0; i < BOSS.fanN; i++)
-          fireball(w, e.x, e.y - 60, a + (i - (BOSS.fanN - 1) / 2) * 0.2, BOSS.fanSpd, BOSS.shotDmg, e.type, 3.4);
+          fireball(
+            w,
+            e.x,
+            e.y - 60,
+            a + (i - (BOSS.fanN - 1) / 2) * 0.2,
+            BOSS.fanSpd,
+            BOSS.shotDmg,
+            e.type,
+            3.4,
+          );
         w.ev.push(EV.SHOOT, e.x, e.y, 1);
       }
     } else if (k === 'spiral') {
@@ -402,7 +431,15 @@ function bossAi(w: World, e: Enemy, dx: number, dy: number, d: number, dt: numbe
       if (e.acc <= 0) {
         e.acc += BOSS.spiralGap;
         for (let i = 0; i < BOSS.spiralArms; i++)
-          fireball(w, e.x, e.y - 60, e.ang + (i * TAU) / BOSS.spiralArms, BOSS.spiralSpd, BOSS.shotDmg, e.type);
+          fireball(
+            w,
+            e.x,
+            e.y - 60,
+            e.ang + (i * TAU) / BOSS.spiralArms,
+            BOSS.spiralSpd,
+            BOSS.shotDmg,
+            e.type,
+          );
         w.ev.push(EV.SHOOT, e.x, e.y);
       }
     }

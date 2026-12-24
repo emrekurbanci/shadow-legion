@@ -44,7 +44,8 @@ export function parseSave(txt: string | null): Save {
     return s;
   }
   if (typeof raw !== 'object' || raw === null) return s;
-  const num = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : d);
+  const num = (v: unknown, d: number): number =>
+    typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : d;
   s.gold = Math.floor(num(raw.gold, 0));
   s.runs = Math.floor(num(raw.runs, 0));
   s.champ = Math.floor(num(raw.champ, 0));
@@ -54,7 +55,8 @@ export function parseSave(txt: string | null): Save {
   const b = (raw.best ?? {}) as Record<string, unknown>;
   for (const k of ['t', 'kills', 'lv', 'combo'] as const) s.best[k] = num(b[k], 0);
   if (typeof raw.lang === 'string') s.lang = raw.lang;
-  for (const k of ['sfx', 'music', 'shake'] as const) if (typeof raw[k] === 'boolean') s[k] = raw[k] as boolean;
+  for (const k of ['sfx', 'music', 'shake'] as const)
+    if (typeof raw[k] === 'boolean') s[k] = raw[k] as boolean;
   return s;
 }
 

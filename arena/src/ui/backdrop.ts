@@ -19,8 +19,12 @@ export function backdrop(scene: Phaser.Scene, dark = 0): Backdrop {
   const wall = scene.add.tileSprite(cx, wallY - 230 * 0.75, 1800, 230 * 1.5, TEX.top).setTileScale(1.5 / HD);
   wall.tilePositionX = 640 * 0.5 - 1800 / 1.5 / 2 + 160;
   scene.add.rectangle(cx, 20, 1800, 80, 0x05060c);
-  scene.add.image(cx, wallY, TEX.gate).setOrigin(0.5, 1).setScale(1.55 / HD);
-  const sig = (key: string): Phaser.GameObjects.Image => scene.add.image(cx, 640, key).setScale(1.42 / 1.75, 0.62 / 1.75);
+  scene.add
+    .image(cx, wallY, TEX.gate)
+    .setOrigin(0.5, 1)
+    .setScale(1.55 / HD);
+  const sig = (key: string): Phaser.GameObjects.Image =>
+    scene.add.image(cx, 640, key).setScale(1.42 / 1.75, 0.62 / 1.75);
   sig(TEX.sigil).setAlpha(0.8);
   const shade = scene.add.graphics();
   shade.fillGradientStyle(0x04050b, 0x04050b, 0x04050b, 0x04050b, 0.15, 0.15, 0.86, 0.86);
