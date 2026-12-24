@@ -55,6 +55,8 @@ export interface MotionInput {
   hurt?: number;
   /** Savuruş menzilindeki en yakın düşmanın açısı */
   foe?: number | null;
+  /** Özel duruşta baktığı yön (radyan; 0 kameraya) */
+  yaw?: number;
 }
 
 /**
@@ -370,8 +372,8 @@ export class Motion {
       return s.t < 0.36
         ? { pose: copy(STAGGER), key: 'stagger', yaw: this.yaw, stiff: 1.5 }
         : { pose: copy(KNEEL), key: 'kneel', yaw: this.yaw, stiff: 0.62 };
-    if (s.act === 'raise') return { pose: copy(RAISE), key: 'raise', yaw: 0.3, stiff: 1.1 };
-    if (s.act === 'iai' && s.t < 0.3) return { pose: copy(IAI), key: 'iai', yaw: 0.95, stiff: 3 };
+    if (s.act === 'raise') return { pose: copy(RAISE), key: 'raise', yaw: s.yaw ?? 0.3, stiff: 1.1 };
+    if (s.act === 'iai' && s.t < 0.3) return { pose: copy(IAI), key: 'iai', yaw: s.yaw ?? 0.95, stiff: 3 };
     if (s.dash) return { pose: copy(DASH), key: 'dash', yaw: yawOf(s.dash.a), stiff: 2.6, turnW: 60 };
 
     const q = s.slash;

@@ -1,4 +1,5 @@
 import type { CardId } from '../config';
+import { EVO_ICONS } from './hazards';
 import { blob, draw, glow, limb, line, oval, poly, TAU, type Ctx, type Pt } from './pen';
 
 /** Ganimet, büyü parçaları ve kart simgeleri. (0,0) ortası. */
@@ -820,6 +821,7 @@ export const ICONS: Record<CardId | 'heal' | 'chest' | 'ult' | 'boss' | 'clock',
     crystal2(ctx, -15, -13, 0.8, false);
     crystal2(ctx, 16, -11, 0.8, false);
   },
+  ...EVO_ICONS,
   heal(ctx) {
     ctx.scale(2.1, 2.1);
     healOrb(ctx);

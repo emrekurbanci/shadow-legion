@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { BOSS_IDS, type BossId } from '../config';
 import { poly, type Ctx } from './pen';
 import { picture } from './pictures';
 import { seeded } from './runes';
@@ -12,13 +13,32 @@ export const FILM = {
   bands: 'bands',
 } as const;
 export const BAND = { w: 760, h: 250 } as const;
-/** Bant resmi 1140x375'lik beş kare: gözler (kısık, açık) ve üç boss */
-const CELLS = ['e0', 'e1', 'b0', 'b1', 'b2'];
+/** Bant resmi iki sütun, 1140x375'lik on kare: gözler (kısık, açık) ve sekiz boss */
+const CELLS = ['e0', 'e1', ...BOSS_IDS];
+/** Boss'un yüzünün karedeki yeri ve boyu (piksel): ruh resmi buradan kırpılır */
+const FACE: Record<BossId, readonly [x: number, y: number, r: number]> = {
+  chainbreaker: [600, 186, 172],
+  golem: [543, 212, 158],
+  brood: [571, 190, 176],
+  terror: [568, 186, 178],
+  witch: [557, 196, 172],
+  cerberus: [564, 160, 152],
+  twin: [478, 187, 186],
+  king: [600, 196, 172],
+};
 export async function loadBands(scene: Phaser.Scene): Promise<void> {
   await picture(scene, FILM.bands);
   const t = scene.textures.get(FILM.bands);
-  CELLS.forEach((n, i) => t.add(n, 0, 0, 375 * i, 1140, 375));
+  CELLS.forEach((n, i) => {
+    const [x, y] = [1140 * (i % 2), 375 * (i >> 1)];
+    t.add(n, 0, x, y, 1140, 375);
+    const f = FACE[n as BossId];
+    if (f) t.add(`p_${n}`, 0, x + f[0] - f[2], y + f[1] - f[2], f[2] * 2, f[2] * 2);
+  });
 }
+/** Boss'un kare portresi */
+export const portrait = (scene: Phaser.Scene, id: BossId, size: number): Phaser.GameObjects.Image =>
+  scene.add.image(0, 0, FILM.bands, `p_${id}`).setDisplaySize(size, size);
 
 function make(
   scene: Phaser.Scene,

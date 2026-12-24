@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { CARDS } from '../config';
+import { beam, cold, MENU_ICONS, orb, rock, slit, web } from './hazards';
 import { bolt, chest, coin, crystal, healOrb, ICONS, shard, softDot, star } from './items';
 import { FRAMES, foreArm, heroine, poseOf, upperArm, type Mode } from './heroine';
 import { ula } from './ula';
@@ -40,6 +41,7 @@ const cut = (
 
 /** `props`: alevler, ateş topları ve üç boyutlu meşale (kod: forge3d/arena). `flat`: iki boyutlu yedek şövalye. */
 function jobs(props: CanvasImageSource, lamps: CanvasImageSource, flat: boolean): Job[] {
+  const blue = cold(props, FLAME_FRAMES * 112, 176);
   const one = (name: string, box: Box, paint: (c: Ctx) => void, scale = 2): Job => ({
     name,
     box,
@@ -54,13 +56,15 @@ function jobs(props: CanvasImageSource, lamps: CanvasImageSource, flat: boolean)
         ),
       ),
     ),
-    one('arm_u', [-9, -10, 18, 9], upperArm),
-    one('arm_f', [-6, -8, 18, 7], foreArm),
+    ...(flat ? [one('arm_u', [-9, -10, 18, 9], upperArm), one('arm_f', [-6, -8, 18, 7], foreArm)] : []),
     ...Array.from({ length: FLAME_FRAMES }, (_, i) =>
       cut(`flame_${i}`, props, [i * 112, 0, 112, 176], 56, 150, 2.7),
     ),
     ...Array.from({ length: BALL_FRAMES }, (_, i) =>
       cut(`ball_${i}`, props, [i * 144, 176, 144, 96], 104, 48, 2.9),
+    ),
+    ...Array.from({ length: FLAME_FRAMES }, (_, i) =>
+      cut(`cold_${i}`, blue, [i * 112, 0, 112, 176], 56, 150, 3.6),
     ),
     cut('brazier', props, [0, 274, 91, 137], 48.5, 116.5, 2),
     cut('brazier_x', props, [95, 274, 91, 137], 48.5, 116.5, 2),
@@ -81,10 +85,11 @@ function jobs(props: CanvasImageSource, lamps: CanvasImageSource, flat: boolean)
       c.bezierCurveTo(4, 5, -3, 5, -6, 0);
       c.fill();
     }),
-    one('ula', [-28, -22, 76, 22], ula),
+    ...(flat ? [one('ula', [-28, -22, 76, 22], ula)] : []),
     one('bolt_0', [-34, -336, 34, 10], (c) => bolt(c, 0), 1.5),
     one('bolt_1', [-34, -336, 34, 10], (c) => bolt(c, 1), 1.5),
     ...CARDS.map((k) => one(`ic_${k.id}`, square(33), (c) => ICONS[k.id](c))),
+    ...Object.entries(MENU_ICONS).map(([k, f]) => one(`ic_${k}`, square(33), f)),
     one('ic_heal', square(33), (c) => ICONS.heal(c)),
     one('ic_chest', square(33), (c) => ICONS.chest(c)),
     one('ic_ult', square(33), (c) => ICONS.ult(c)),
@@ -96,6 +101,11 @@ function jobs(props: CanvasImageSource, lamps: CanvasImageSource, flat: boolean)
     one('gem_3', square(12), coin),
     one('gem_4', [-34, -34, 34, 28], chest),
     one('shard', [-16, -24, 16, 22], shard),
+    one('orb', square(22), orb),
+    one('rock', square(38), rock, 1.6),
+    one('web', square(102), web, 1),
+    one('beam', [0, -26, 128, 26], beam, 0.75),
+    one('slit', [-128, -19, 128, 19], slit, 1),
     // Beyaz efektler (tint ile renklenir)
     one(
       'puff',
@@ -287,7 +297,7 @@ export async function buildAtlas(
 ): Promise<void> {
   const props = scene.textures.get('props').getSourceImage() as HTMLImageElement;
   const lamps = scene.textures.get('lamps').getSourceImage() as HTMLImageElement;
-  await pack(scene, ATLAS, flat ? SIZE : SIZE / 2, jobs(props, lamps, flat), onProgress);
+  await pack(scene, ATLAS, flat ? SIZE * 1.25 : SIZE * 0.625, jobs(props, lamps, flat), onProgress);
 }
 
 /** Karenin 1 dünya birimi = 1 piksel olması için gereken ölçek */

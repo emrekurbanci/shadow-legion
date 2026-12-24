@@ -179,3 +179,50 @@ export function icon(
 ): Phaser.GameObjects.Image {
   return scene.add.image(x, y, ATLAS, name).setScale(SCALE[name] * scale);
 }
+
+/** Küçük menü karosu: üstte simge, altta ad; `dot` yeni bir şey var demektir. */
+export function tile(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  ic: string,
+  label: string,
+  onClick: () => void,
+  o: { tone?: Tone; dot?: boolean; k?: number } = {},
+): Phaser.GameObjects.Container {
+  const [fill, edge, ink] = TONES[o.tone ?? 'dim'];
+  const g = scene.add.graphics();
+  plate(g, -w / 2, -h / 2, w, h, fill, edge, { cut: 10, alpha: 0.95 });
+  const c = scene.add.container(x, y, [
+    g,
+    icon(scene, 0, -11, ic, o.k ?? 0.72),
+    text(scene, 0, h / 2 - 15, label, 14.5, ink, { title: true, max: w - 12 }),
+  ]);
+  if (o.dot) c.add(scene.add.circle(w / 2 - 6, -h / 2 + 6, 8, 0xff3d4e).setStrokeStyle(2, 0xffffff));
+  c.setSize(w, h).setInteractive({ useHandCursor: true });
+  onTap(c, () => {
+    play('click');
+    onClick();
+  });
+  return c;
+}
+
+/** İlerleme çubuğu */
+export function meter(
+  g: Phaser.GameObjects.Graphics,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  k: number,
+  color: number,
+): void {
+  g.fillStyle(0x05060c, 0.95).fillRect(x - 2, y - 2, w + 4, h + 4);
+  g.fillStyle(0x1b2140, 1).fillRect(x, y, w, h);
+  const f = Math.max(0, Math.min(1, k)) * w;
+  if (f < 0.5) return;
+  g.fillStyle(color, 1).fillRect(x, y, f, h);
+  g.fillStyle(0xffffff, 0.28).fillRect(x, y, f, h * 0.36);
+}

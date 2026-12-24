@@ -30,15 +30,13 @@ export const DUEL = {
   rest: 9,
   /** Molada dolan can (en yüksek canın oranı) */
   heal: 0.4,
-  /** Boss canı: başlangıç, tur başına artış, artışın hızlanması */
-  hp: 0.45,
-  hpStep: 0.26,
-  hpGrow: 0.035,
-  /** Boss'ların canı birbirinden çok farklı: yarışta dövüşler benzer sürsün */
-  even: { chainbreaker: 1.1, terror: 0.75, king: 0.5 } as Record<string, number>,
+  /** Boss canı: ilk boss; tur başına artış ve artışın hızlanması (çarpan) */
+  hp: 1150,
+  hpStep: 1,
+  hpGrow: 0.42,
   /** Zorluk saati: sürünün canı ve hasarı */
   from: 40,
-  perRound: 92,
+  perRound: 104,
   /** Boss dövüşürken gelen küçükler: saniyede, en çok, tur başına artış */
   mobs: 0.75,
   mobsMax: 9,

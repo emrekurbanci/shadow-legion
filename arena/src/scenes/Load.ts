@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { buildAtlas } from '../art/atlas';
 import { buildFilm, loadBands } from '../art/film';
 import { buildFont } from '../art/font';
-import { loadBosses, loadMobs } from '../art/mobs';
+import { loadMobs } from '../art/mobs';
 import { loadArena, picture } from '../art/pictures';
 import { arenaNow } from '../arenas';
 import { buildScenery } from '../art/scenery';
@@ -32,7 +32,9 @@ export class LoadScene extends Phaser.Scene {
       g.fillStyle(0x39cdf0, 1).fillRect(cx - 110, 522, 220 * k, 5);
     };
     bar(0);
-    void this.work(bar).then(() => this.scene.start(params.bot ? 'Run' : 'Menu'));
+    // İlk kez gelen doğrudan dövüşe girer: dünya ilk dokunuşu bekler
+    const first = params.bot || (save.runs === 0 && !params.menu);
+    void this.work(bar).then(() => this.scene.start(first ? 'Run' : 'Menu', { day: false }));
   }
 
   private async work(bar: (k: number) => void): Promise<void> {
@@ -61,6 +63,5 @@ export class LoadScene extends Phaser.Scene {
       bar(0.9 + (0.1 * (i + 1)) / rest.length);
       await pause();
     }
-    void loadBosses(this);
   }
 }

@@ -88,7 +88,7 @@ void main(){
 const FS = `#version 300 es
 precision highp float;
 in vec3 vN; in vec2 vU; in vec3 vC; flat in int vT; in vec3 vV;
-uniform sampler2D uT; uniform vec2 uInk; uniform vec3 uL; uniform vec3 uR1; uniform vec3 uR1C; uniform vec3 uR2; uniform vec3 uR2C; uniform float uGlow;
+uniform sampler2D uT; uniform vec2 uInk; uniform vec3 uL; uniform vec3 uR1; uniform vec3 uR1C; uniform vec3 uR2; uniform vec3 uR2C; uniform float uGlow; uniform float uDark;
 out vec4 o;
 vec3 metal(vec3 N, vec3 V, float nl, vec3 a, vec3 b, vec3 c, vec3 d){
   vec3 R = reflect(-V, N); float h = R.y*.5+.5 + (nl-.5)*.5;
@@ -98,6 +98,7 @@ void main(){
   vec4 t = texture(uT, vU);
   if (t.a < .5 && (vT < 3 || vT > 5)) discard;
   if (uInk.x != 0. || uInk.y != 0.) {
+    if (uDark > .5) { if (vT == 6 || vT == 5) discard; o = vec4(vT == 1 ? vec3(.2,.08,.3) : vec3(.05,.01,.1), 1.); return; }
     vec3 k = vT == 1 ? vec3(.42,.18,.2) : vT == 2 ? vec3(.2,.22,.42) : vT == 4 ? vec3(.42,.21,.07) : vec3(.08,.07,.17);
     if (vT == 6 || vT == 5) discard;
     o = vec4(k, 1.); return;
@@ -114,6 +115,19 @@ void main(){
   else if (vT == 1) { vec3 b = t.rgb * vC; c = mix(b * vec3(.94,.72,.73), b, smoothstep(.47,.52,nl)); rim = .3; }
   else if (vT == 2) { vec3 b = mix(vec3(.38,.5,.92), vec3(.95,.965,1.), smoothstep(.3,1.,t.r)); c = mix(b * vec3(.4,.45,.76), b * vec3(.64,.71,.93), smoothstep(.3,.38,nl)); c = mix(c, b, smoothstep(.57,.63,nl)); c += texture(uT, vU + vec2(.125,0.)).r * .2 * smoothstep(.5,.6,nl); }
   else { vec3 b = t.rgb * vC; c = mix(b * vec3(.42,.38,.64), b * vec3(.68,.64,.86), smoothstep(.24,.34,nl)); c = mix(c, b, smoothstep(.47,.53,nl)); if (vT == 0) c += step(.62, t.g) * step(.55, t.b) * t.rgb * .35 * uGlow; }
+  // Ayna Şövalye: aynı kalıp, gece renkleri
+  if (uDark > .5) {
+    float L = dot(c, vec3(.3,.59,.11)); float q = L * L;
+    if (vT == 1) c = mix(vec3(.34,.22,.46), vec3(.86,.78,.95), L);
+    else if (vT == 2) c = mix(vec3(.10,.01,.07), vec3(.92,.13,.38), q);
+    else if (vT == 3) c = mix(vec3(.05,.03,.10), vec3(.46,.36,.68), q);
+    else if (vT == 4) c = mix(vec3(.28,.03,.18), vec3(1.,.42,.72), q);
+    else if (vT == 5) c = vec3(1.,.25,.55) * (.7 + .6 * L);
+    else if (vT == 6) c = c.rgb * vec3(1.05,.45,.8);
+    else if (vT == 7) c = mix(vec3(.10,.01,.14), vec3(1.,.55,.85), q) + vec3(.34,.02,.2) * uGlow;
+    else c = mix(vec3(.05,.015,.10), vec3(.52,.16,.62), q);
+    if (vT != 6) rim = max(rim, .45);
+  }
   float e = smoothstep(.52,.68, 1. - max(dot(N,V),0.)) * rim;
   c += (uR1C * smoothstep(.02,.35,dot(N,uR1)) + uR2C * smoothstep(.02,.35,dot(N,uR2))) * e;
   o = vec4(min(c, vec3(1.)), 1.);
@@ -146,6 +160,8 @@ export class HeroModel {
   readonly rim1C: [number, number, number] = [1, 0.5, 0.24];
   readonly rim2 = new Vector3(-0.85, 0.2, -0.5).normalize();
   readonly rim2C: [number, number, number] = [0.22, 0.72, 1];
+  /** Gece renkleri (Ayna Şövalye) */
+  dark = false;
 
   private readonly gl: WebGL2RenderingContext;
   private readonly body: WebGLProgram;
@@ -589,6 +605,7 @@ export class HeroModel {
       gl.uniform3fv(this.u(p, 'uR1C'), this.rim1C);
       gl.uniform3fv(this.u(p, 'uR2C'), this.rim2C);
       gl.uniform1f(this.u(p, 'uGlow'), this.glow);
+      gl.uniform1f(this.u(p, 'uDark'), this.dark ? 1 : 0);
     };
     const ink = [(line * 2.6) / W, (line * 2.6) / H];
     gl.useProgram(this.body);

@@ -18,6 +18,8 @@ export interface StoryData {
   kind: Kind;
   /** Bitince açılacak sahne */
   next?: string;
+  /** Açılacak sahneye verilen bilgi */
+  data?: object;
   /** Dövüşün üstünde oynadıysa bitince çağrılır */
   done?: () => void;
 }

@@ -6,6 +6,7 @@ import { pickLang, setLang } from './i18n';
 import { params } from './params';
 import { save } from './save';
 import { ForgeScene } from './scenes/Forge';
+import { GoalsScene } from './scenes/Goals';
 import { HudScene } from './scenes/Hud';
 import { LoadScene } from './scenes/Load';
 import { MenuScene } from './scenes/Menu';
@@ -13,6 +14,7 @@ import { ModesScene } from './scenes/Modes';
 import { ResultsScene } from './scenes/Results';
 import { RunScene } from './scenes/Run';
 import { SettingsScene } from './scenes/Settings';
+import { SoulsScene } from './scenes/Souls';
 import { StoryScene } from './scenes/Story';
 import { applySize, measure, view } from './ui/view';
 
@@ -36,6 +38,8 @@ const game = new Phaser.Game({
     MenuScene,
     ModesScene,
     ForgeScene,
+    SoulsScene,
+    GoalsScene,
     SettingsScene,
     RunScene,
     HudScene,

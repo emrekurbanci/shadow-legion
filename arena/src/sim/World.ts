@@ -3,11 +3,44 @@ import { EventBuf } from '../../../src/systems/Events';
 import { Rng } from '../../../src/systems/Rng';
 import { SpatialHash } from '../../../src/systems/SpatialHash';
 import { DUEL, FURY, type ModeId } from '../modes';
-import { ARENA, BOSSES, CARDS, COMBO, DASH, ENEMIES, LIMITS, PLAYER, SPAWN, ULT } from '../config';
-import { xpNeed } from './cards';
-import { area, kill, scatter, strike, updateCombo, updateShots, updateWeapons } from './combat';
+import {
+  AI,
+  ARENA,
+  BOSS_AT,
+  CARDS,
+  CARD_INDEX,
+  CHEST,
+  COMBO,
+  DASH,
+  E,
+  ENEMIES,
+  EVO,
+  LIMITS,
+  MOON,
+  PLAYER,
+  SOUL,
+  SPAWN,
+  ULT,
+  soulLevel,
+  type BossId,
+  type CardId,
+} from '../config';
+import { trail, updateZones } from './bosses';
+import { take, xpNeed } from './cards';
+import { duelOrder, pickBosses, pickCast, type Cast } from './cast';
+import {
+  area,
+  kill,
+  rift,
+  scatter,
+  strike,
+  updateCombo,
+  updateFuses,
+  updateShots,
+  updateWeapons,
+} from './combat';
 import { newTorches, updateDrops, updateTorches } from './drops';
-import { updateEnemies, updateSpawner, updateZones } from './enemies';
+import { updateEnemies, updateSpawner } from './enemies';
 import { DmgText, Enemy, Fx, Gem, Player, Shot, Zone, type Torch } from './entities';
 import { EV } from './events';
 import { flash, ring, updateFx } from './fx';
@@ -15,9 +48,65 @@ import { NO_FORGE, Stats, type ForgeLevels } from './stats';
 
 const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
 
+/** Koşunun ayarları: günün savaşı ve Kızıl Ay bunlarla değişir (hepsi çarpan). */
+export interface Mods {
+  foeHp: number;
+  foeSpd: number;
+  foeDmg: number;
+  /** Kapılardan çıkan sayı */
+  rate: number;
+  /** Şampiyonların aralığı */
+  elite: number;
+  /** Hazine iblisinin aralığı */
+  goblin: number;
+  dmg: number;
+  xp: number;
+  gold: number;
+  heal: number;
+  ult: number;
+}
+export const NO_MODS: Mods = {
+  foeHp: 1,
+  foeSpd: 1,
+  foeDmg: 1,
+  rate: 1,
+  elite: 1,
+  goblin: 1,
+  dmg: 1,
+  xp: 1,
+  gold: 1,
+  heal: 1,
+  ult: 1,
+};
+
+/** Koşu nasıl kurulur; verilmeyenler tohumdan seçilir. */
+export interface Setup {
+  forge?: ForgeLevels;
+  mode?: ModeId;
+  cast?: Cast;
+  bosses?: readonly BossId[];
+  /** Kuşanılan ruhlar ve seviyeleri */
+  souls?: Partial<Record<BossId, number>>;
+  /** Boss'lar bu koşudan önce kaç kez devrildi: alınan ruhun seviyesi buna bakar */
+  kills?: Partial<Record<BossId, number>>;
+  /** Henüz açılmamış kartlar */
+  locked?: readonly CardId[];
+  /** Koşuya bu kartlarla başlanır */
+  start?: readonly CardId[];
+  moon?: number;
+  mods?: Partial<Mods>;
+}
+
 /** Saf (Phaser'sız) simülasyon. Çizim, ses ve his yalnızca bunu okur. */
 export class World {
   readonly rng: Rng;
+  readonly forge: ForgeLevels;
+  readonly mode: ModeId;
+  readonly cast: Cast;
+  /** Boss sırası */
+  readonly order: readonly BossId[];
+  readonly moon: number;
+  readonly mods: Mods;
   t = 0;
   kills = 0;
   gold = 0;
@@ -44,9 +133,10 @@ export class World {
   boss: Enemy | null = null;
   bossIdx = 0;
   bossAt = 0;
-  nextBoss: number = BOSSES[0].at;
+  nextBoss: number = BOSS_AT[0];
   nextElite: number = SPAWN.eliteFirst;
   nextRush: number = SPAWN.rushFirst;
+  nextGold: number = AI.goldFirst;
   spawnAcc = 0;
 
   /** 3 Dakika: süre doldu. Boss Yarışı: devrilen boss sayısı ve molanın kalanı */
@@ -59,6 +149,59 @@ export class World {
   viewHH = 480;
   fxScale = 1;
   cap: number = LIMITS.enemies - 30;
+  /** Resmi inmiş mi: inmemiş canavar kapıdan çıkmaz */
+  ready: (type: number) => boolean = () => true;
+
+  // ---------- Ruhlar ----------
+  /** Düşman türüne göre bu koşuda işleyen ruh seviyesi */
+  readonly souls = new Uint8Array(ENEMIES.length);
+  private readonly soulKills: Partial<Record<BossId, number>>;
+  readonly webR = SOUL.webR;
+  quake = false;
+  private feastN = 0;
+  private trailT = 0;
+  /** Gölge ikizin son savuruşu: yeri, açısı, üstünden geçen süre */
+  shadeX = 0;
+  shadeY = 0;
+  shadeA = 0;
+  shadeT = 9;
+
+  // ---------- Evrimler ----------
+  /** Bin Kesik: sırada bekleyen kesik ve sayacı */
+  flurry = 0;
+  flurryT = 0;
+  /** Hayalet Adım'ın yarığı: iki ucu ve kalan süresi */
+  readonly riftAt: [number, number, number, number] = [0, 0, 0, 0];
+  riftT = 0;
+
+  // ---------- Kartlar ----------
+  /** Seçime girebilen kartlar */
+  readonly open: boolean[];
+  /** Bir sonraki seçimde kesin çıkacak kart (yeni açılan) */
+  fresh = -1;
+  /** Açılmayı bekleyen ikramiyeli sandıklar: içindeki kartlar */
+  readonly jackpots: number[][] = [];
+
+  /** Hedefler ve günlük görevler için sayaçlar */
+  readonly tally = {
+    dash: 0,
+    ult: 0,
+    gold: 0,
+    elites: 0,
+    chests: 0,
+    torches: 0,
+    evos: 0,
+    combos: 0,
+    dashes: 0,
+    hurts: 0,
+  };
+  readonly byType = new Uint16Array(ENEMIES.length);
+  /** Ağın içindeyken hız çarpanı */
+  sticky = 1;
+  /** Bekleyen küçük patlamalar */
+  readonly fuses: number[] = [];
+  /** Boss sonrası temizlik sürüyor: ölenler bölünmez */
+  sweeping = false;
 
   readonly p = new Player();
   readonly st = new Stats();
@@ -76,18 +219,32 @@ export class World {
   readonly qb = new Int32Array(256);
   private readonly c = { x: 0, y: 0 };
 
-  constructor(
-    seed?: number,
-    readonly forge: ForgeLevels = NO_FORGE,
-    readonly mode: ModeId = 'war',
-  ) {
+  constructor(seed?: number, set: Setup = {}) {
     this.rng = new Rng(seed);
-    this.st.derive(this.picks, forge);
+    const forge = (this.forge = set.forge ?? NO_FORGE);
+    const mode = (this.mode = set.mode ?? 'war');
+    this.cast = set.cast ?? pickCast(this.rng);
+    this.soulKills = { ...set.kills };
+    this.order = set.bosses ?? (mode === 'boss' ? duelOrder(this.rng) : pickBosses(this.rng, this.soulKills));
+    const m = (this.moon = set.moon ?? 0);
+    const mods = (this.mods = { ...NO_MODS, ...set.mods });
+    mods.foeHp *= 1 + m * MOON.hp;
+    mods.rate *= 1 + m * MOON.rate;
+    mods.foeDmg *= 1 + m * MOON.dmg;
+    mods.gold *= 1 + m * MOON.gold;
+    if (m >= MOON.heal) mods.heal *= 0.5;
+    if (m >= MOON.elite) mods.elite *= 0.65;
+    for (const id in set.souls) this.souls[E[id as BossId]] = set.souls[id as BossId] ?? 0;
+    this.open = CARDS.map((c) => !set.locked?.includes(c.id));
+    this.nextGold *= mods.goblin;
+    this.derive();
     const p = this.p;
     p.y = 40;
     p.hp = p.maxHp = this.st.maxHp;
+    p.dashN = this.st.dashMax;
     p.need = xpNeed(1);
     p.revives = forge.revive;
+    for (const id of set.start ?? []) take(this, CARD_INDEX[id]);
     if (mode === 'war') return;
     this.nextBoss = Infinity;
     this.pending = mode === 'fury' ? FURY.picks : DUEL.picks;
@@ -103,14 +260,50 @@ export class World {
     return this.t;
   }
   get xpMul(): number {
-    return this.mode === 'fury' ? FURY.xp : this.mode === 'boss' ? DUEL.xp : 1;
+    return this.mods.xp * (this.mode === 'fury' ? FURY.xp : this.mode === 'boss' ? DUEL.xp : 1);
+  }
+  get healMul(): number {
+    return this.mods.heal;
+  }
+  get webSlow(): number {
+    return this.st.web;
+  }
+
+  /** Kartlar, demirhane ve ruhlardan çıkan değerleri yeniler. */
+  derive(): void {
+    this.st.derive(this.picks, this.forge, this.souls, this.mods.dmg);
+    this.st.gold *= this.mods.gold;
+  }
+
+  /** Devrilen boss'un ruhu bu koşunun sonuna dek işler. */
+  absorb(type: number): void {
+    const id = ENEMIES[type].id as BossId;
+    const n = (this.soulKills[id] = (this.soulKills[id] ?? 0) + 1);
+    this.souls[type] = Math.max(this.souls[type], soulLevel(n));
+    this.derive();
+    this.p.dashN = Math.max(this.p.dashN, this.st.dashMax);
+    this.ev.push(EV.SOUL, this.p.x, this.p.y, type);
+  }
+
+  /** Sandıktan kaç yükseltme çıkacağı */
+  chest(least = 1): number {
+    const r = this.rng.next();
+    return Math.max(least, r < CHEST.five ? 5 : r < CHEST.five + CHEST.three ? 3 : 1);
+  }
+
+  /** Kan Cadısı'nın ruhu: belirli sayıda leş can verir. */
+  feast(): void {
+    if (this.st.feast <= 0 || ++this.feastN < this.st.feast) return;
+    this.feastN = 0;
+    this.p.hp = Math.min(this.p.maxHp, this.p.hp + 3);
   }
 
   /** Düşman hasarı zamanla artar. */
   get dmgMul(): number {
     const t = this.age;
-    const late = Math.max(0, t - SPAWN.endless);
-    const k = this.mode === 'fury' ? FURY.dmg : 1;
+    // Sonsuz sürünün sertleşmesi: Boss Yarışı'nın kendi eğrisi var
+    const late = this.mode === 'boss' ? 0 : Math.max(0, t - SPAWN.endless);
+    const k = this.mods.foeDmg * (this.mode === 'fury' ? FURY.dmg : 1);
     return k * (1 + t * SPAWN.dmgPerSec + late * late * SPAWN.dmgLate);
   }
 
@@ -140,32 +333,47 @@ export class World {
 
   /** Boss ölünce saha temizlenir, kristaller toplanır. */
   sweep(except: Enemy): void {
-    for (let i = this.shots.count - 1; i >= 0; i--)
-      if (this.shots.items[i].kind === 1) this.shots.release(this.shots.items[i]);
-    this.zones.releaseAll();
+    this.hush();
+    this.sweeping = true;
     for (let i = this.enemies.count - 1; i >= 0; i--) {
       const e = this.enemies.items[i];
-      if (e && e !== except && !e.elite) {
+      if (e && e !== except && !e.elite && e.type !== E.gold) {
         const dx = e.x - except.x;
         const dy = e.y - except.y;
         const d = Math.hypot(dx, dy) || 1;
         if (d < 420) kill(this, e, dx / d, dy / d);
       }
     }
+    this.sweeping = false;
     for (let i = 0; i < this.gems.count; i++)
       if (this.gems.items[i].kind !== 4) this.gems.items[i].pull = true;
+  }
+
+  /** Düşman ateşini ve yerdeki tehlikeleri siler. */
+  private hush(): void {
+    for (let i = this.shots.count - 1; i >= 0; i--) {
+      const k = this.shots.items[i].kind;
+      if (k === 1 || k > 2) this.shots.release(this.shots.items[i]);
+    }
+    for (let i = this.zones.count - 1; i >= 0; i--)
+      if (this.zones.items[i].kind !== 6) this.zones.release(this.zones.items[i]);
+    this.sticky = 1;
   }
 
   /** Atılma: hareket yönüne kısa, dokunulmaz sıçrayış. */
   dash(ix: number, iy: number): boolean {
     const p = this.p;
-    if (p.dashCd > 0 || p.dashT > 0 || this.over) return false;
+    if (p.dashN < 1 || p.dashT > 0 || this.over) return false;
     const m = Math.hypot(ix, iy);
     p.dashX = m > 0.1 ? ix / m : p.face;
     p.dashY = m > 0.1 ? iy / m : 0;
     p.dashT = DASH.sec;
     p.safe = DASH.safe;
-    p.dashCd = this.st.dashCd;
+    p.dashN--;
+    if (p.dashCd <= 0) p.dashCd = this.st.dashCd;
+    p.dashX0 = p.x;
+    p.dashY0 = p.y;
+    this.tally.dashes++;
     if (Math.abs(p.dashX) > 0.1) p.face = p.dashX > 0 ? 1 : -1;
     this.ev.push(EV.DASH, p.x, p.y);
     return true;
@@ -174,7 +382,7 @@ export class World {
   /** Ulti dolumu; `n` leş değerinde. */
   charge(n: number): void {
     if (this.ultT >= 0 || this.ult >= 1) return;
-    this.ult += n / (ULT.need + ULT.more * this.ultUses);
+    this.ult += (n * this.mods.ult) / ((ULT.need + ULT.more * this.ultUses) * this.st.ultNeed);
     if (this.ult < 1) return;
     this.ult = 1;
     this.ev.push(EV.ULT_READY, this.p.x, this.p.y);
@@ -199,10 +407,8 @@ export class World {
       const p = this.p;
       this.ev.push(EV.ULT_HIT, p.x, p.y);
       ring(this, p.x, p.y, 620, 0x7df3ff, 0.6);
-      const dmg = (ULT.dmg + ULT.perLv * p.lv) * this.st.dmg;
-      for (let i = this.shots.count - 1; i >= 0; i--)
-        if (this.shots.items[i].kind === 1) this.shots.release(this.shots.items[i]);
-      this.zones.releaseAll();
+      const dmg = (ULT.dmg + ULT.perLv * p.lv) * this.st.dmg * this.st.ultDmg;
+      this.hush();
       const en = this.enemies;
       for (let i = en.count - 1; i >= 0; i--) {
         const e = en.items[i];
@@ -211,7 +417,8 @@ export class World {
         const dy = e.y - p.y;
         const d = Math.hypot(dx, dy) || 1;
         const boss = ENEMIES[e.type].ai === 'boss';
-        strike(this, e, dmg + (boss ? e.maxHp * ULT.boss : 0), dx / d, dy / d, 0.2);
+        const more = boss ? e.maxHp * ULT.boss * this.st.ultDmg : 0;
+        strike(this, e, dmg + more, dx / d, dy / d, 0.2);
       }
     }
     if (this.ultT >= ULT.total) this.ultT = -1;
@@ -227,12 +434,19 @@ export class World {
     const st = this.st;
     this.t += dt;
 
-    p.vx = ix * st.spd;
-    p.vy = iy * st.spd;
+    p.vx = ix * st.spd * this.sticky;
+    p.vy = iy * st.spd * this.sticky;
     if (p.dashT > 0) {
       p.dashT -= dt;
       p.x += p.dashX * DASH.spd * dt;
       p.y += p.dashY * DASH.spd * dt;
+      if (p.dashT <= 0 && st.evo.phantom) {
+        this.riftAt[0] = p.dashX0;
+        this.riftAt[1] = p.dashY0;
+        this.riftAt[2] = p.x;
+        this.riftAt[3] = p.y;
+        this.riftT = EVO.riftDelay;
+      }
     } else {
       p.x += p.vx * dt;
       p.y += p.vy * dt;
@@ -245,8 +459,16 @@ export class World {
     p.y = c.y;
     if (p.inv > 0) p.inv -= dt;
     if (p.safe > 0) p.safe -= dt;
-    if (p.dashCd > 0) p.dashCd -= dt;
+    if (p.dashN < st.dashMax && (p.dashCd -= dt) <= 0) {
+      p.dashN++;
+      p.dashCd = p.dashN < st.dashMax ? st.dashCd : 0;
+    }
     p.hp = Math.min(p.maxHp, p.hp + st.regen * dt);
+    this.shadeT += dt;
+    if (st.trail > 0 && p.moving && (this.trailT -= dt) <= 0) {
+      this.trailT = SOUL.trailGap;
+      trail(this);
+    }
 
     updateSpawner(this, dt);
     updateEnemies(this, dt);
@@ -256,9 +478,18 @@ export class World {
       this.hash.insert(e.slot, e.x, e.y);
     }
     updateWeapons(this, dt);
+    if (this.riftT > 0 && (this.riftT -= dt) <= 0) rift(this);
     updateShots(this, dt);
     updateZones(this, dt);
+    updateFuses(this, dt);
     updateCombo(this, dt);
+    if (this.quake) {
+      // Taş Muhafız'ın ruhu
+      this.quake = false;
+      ring(this, p.x, p.y, SOUL.quakeR * 1.1, 0x5ae0f0, 0.4);
+      area(this, p.x, p.y, SOUL.quakeR, st.quake, 0.24);
+      this.ev.push(EV.SLAM, p.x, p.y);
+    }
     updateDrops(this, dt);
     updateTorches(this, dt);
     updateFx(this, dt);

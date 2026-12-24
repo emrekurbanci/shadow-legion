@@ -20,7 +20,8 @@ export async function preloadHero(): Promise<void> {
 }
 
 const KEY = 'hero3d';
-const GHOSTS = 4;
+/** Atılmanın dört gölgesi ve gölge ikizin duruşu */
+const GHOSTS = 5;
 
 export interface HeroInput extends MotionInput {
   x: number;
@@ -47,9 +48,17 @@ export class Hero3D {
     px: number,
     /** Görünür büyütme: ara sahnelerde yakın plan */
     readonly k = 1,
+    /** Ayna Şövalye: gece renkleri */
+    dark = false,
   ) {
     this.px = px;
     this.model = new HeroModel(file!, px * k, UPM);
+    if (dark) {
+      const m = this.model;
+      m.dark = true;
+      [m.rim1C[0], m.rim1C[1], m.rim1C[2]] = [1, 0.16, 0.42];
+      [m.rim2C[0], m.rim2C[1], m.rim2C[2]] = [0.62, 0.3, 1];
+    }
     const c = this.model.canvas;
     // Tek dokuyu paylaşan iki şövalye olmasın
     this.key = `${KEY}${Hero3D.serial++}`;

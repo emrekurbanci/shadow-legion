@@ -3,27 +3,35 @@ import { loadArena, picture } from '../art/pictures';
 import { ARENAS, ARENA_IDS, arenaNow, lockOf, SKY_AT, type ArenaId } from '../arenas';
 import { params } from '../params';
 import { play, setMood } from '../audio';
-import { CSS, VIEW } from '../config';
+import { CSS, MOON, VIEW } from '../config';
 import { t } from '../i18n';
-import { MODE_IDS, type ModeId } from '../modes';
-import { persist, save } from '../save';
+import type { ModeId } from '../modes';
+import { dayId, dayOf, turnDay, type Day } from '../meta/daily';
+import { modeLock } from '../meta/goals';
+import { moonMax, persist, save } from '../save';
 import { backdrop, type Backdrop } from '../ui/backdrop';
 import { button, icon, onTap, plate, text, titled } from '../ui/kit';
+import { goalN } from '../ui/Toast';
 import { fmt, safeTop, view } from '../ui/view';
 import { startRun } from './Menu';
 
 const cx = VIEW.w / 2;
 /** Arena resmi */
-const PIC = { y: 214, w: 484, h: 230 } as const;
-const CARD = { y: 414, h: 104, gap: 13, w: 500 } as const;
-const LOOK: Record<ModeId, [icon: string, edge: number, fill: number, ink: string]> = {
+const PIC = { y: 202, w: 484, h: 222 } as const;
+const CARD = { y: 378, h: 92, gap: 8, w: 500 } as const;
+/** Satırlar: üç mod ve Günün Savaşı */
+type Row = ModeId | 'day';
+const ROWS: readonly Row[] = ['war', 'day', 'boss', 'fury'];
+const LOOK: Record<Row, [icon: string, edge: number, fill: number, ink: string]> = {
   war: ['ic_edge', 0x39cdf0, 0x0b2232, '#9beeff'],
+  day: ['ic_sun', 0xff5a8a, 0x33101f, '#ffc2d4'],
   boss: ['ic_boss', 0xe9b64f, 0x2a1d0f, '#ffdf9a'],
   fury: ['ic_clock', 0xff6a4a, 0x2c0f10, '#ffb9a6'],
 };
 
-const record = (m: ModeId): string => {
+const record = (m: Row): string => {
   const { best, rec } = save;
+  if (m === 'day') return save.day.best > 0 ? fmt(save.day.best) : '';
   if (m === 'war') return best.t > 0 ? fmt(best.t) : '';
   if (m === 'fury') return rec.fury > 0 ? String(rec.fury) : '';
   return rec.boss.n > 0 ? `${rec.boss.n} · ${fmt(rec.boss.t)}` : '';
@@ -33,14 +41,15 @@ const record = (m: ModeId): string => {
 export class ModesScene extends Phaser.Scene {
   private bg!: Backdrop;
   private at = 0;
-  private mode: ModeId = 'war';
+  private mode: Row = 'war';
+  private day!: Day;
   private pic!: Phaser.GameObjects.Image;
   private name$!: Phaser.GameObjects.Text;
   private lock$!: Phaser.GameObjects.Text;
   private shade!: Phaser.GameObjects.Rectangle;
   private dots!: Phaser.GameObjects.Graphics;
   private go!: Phaser.GameObjects.Container;
-  private rows: { c: Phaser.GameObjects.Container; g: Phaser.GameObjects.Graphics; m: ModeId }[] = [];
+  private rows: { c: Phaser.GameObjects.Container; g: Phaser.GameObjects.Graphics; m: Row }[] = [];
   private busy = false;
 
   constructor() {
@@ -51,13 +60,16 @@ export class ModesScene extends Phaser.Scene {
     setMood('menu');
     this.busy = false;
     this.rows = [];
-    this.mode = save.mode;
+    turnDay(save);
+    this.day = dayOf(dayId());
+
+    this.mode = modeLock(save.mode, save) ? 'war' : save.mode;
     // İlk açılışta kaleyi zaten görmüş olan oyuncuya bahçe gösterilir
     this.at = ARENA_IDS.indexOf(save.arena === '' && !params.arena ? 'garden' : arenaNow(save));
     this.bg = backdrop(this, 0.6);
     this.cameras.main.fadeIn(180, 4, 5, 11);
     const top = Math.max(0, safeTop() + 14);
-    text(this, cx, 52 + top * 0.4, t('modes.title'), 38, CSS.cyan, { title: true, stroke: 7, max: 480 });
+    text(this, cx, 46 + top * 0.4, t('modes.title'), 36, CSS.cyan, { title: true, stroke: 7, max: 480 });
 
     // Yer
     const f = this.add.graphics();
@@ -77,6 +89,8 @@ export class ModesScene extends Phaser.Scene {
     this.lock$ = text(this, cx, PIC.y - 14, '', 19, CSS.gold, { stroke: 6, max: 440 });
     this.dots = this.add.graphics();
     const step = (d: number): void => {
+      // Günün yeri değişmez
+      if (this.mode === 'day') return;
       this.at = (this.at + d + ARENA_IDS.length) % ARENA_IDS.length;
       this.show();
     };
@@ -90,9 +104,9 @@ export class ModesScene extends Phaser.Scene {
     });
 
     // Mod
-    MODE_IDS.forEach((m, i) => this.row(m, CARD.y + i * (CARD.h + CARD.gap)));
+    ROWS.forEach((m, i) => this.row(m, CARD.y + i * (CARD.h + CARD.gap)));
 
-    this.go = button(this, cx, 800, 380, 82, t('modes.go'), () => this.start(), { size: 33 });
+    this.go = button(this, cx, 806, 380, 80, t('modes.go'), () => this.start(), { size: 33 });
     this.tweens.add({
       targets: this.go,
       scale: 1.03,
@@ -101,7 +115,7 @@ export class ModesScene extends Phaser.Scene {
       repeat: -1,
       ease: 'Sine.inOut',
     });
-    button(this, cx, 894, 220, 54, t('set.back'), () => this.scene.start('Menu'), { tone: 'dim', size: 20 });
+    button(this, cx, 896, 220, 52, t('set.back'), () => this.scene.start('Menu'), { tone: 'dim', size: 20 });
     const kb = this.input.keyboard;
     kb?.on('keydown-LEFT', () => step(-1));
     kb?.on('keydown-RIGHT', () => step(1));
@@ -118,19 +132,34 @@ export class ModesScene extends Phaser.Scene {
         .catch(() => undefined);
   }
 
-  private row(m: ModeId, y: number): void {
+  private row(m: Row, y: number): void {
     const [ic, , , ink] = LOOK[m];
     const W = CARD.w;
     const g = this.add.graphics();
-    const x = -W / 2 + 112;
+    const x = -W / 2 + 104;
+    const lock = m === 'day' ? null : modeLock(m, save);
+    const moon = m === 'war' && moonMax(save) > 0;
+    const sub = lock
+      ? t('modes.locked', { goal: t(`goal.${lock.m}`, { n: goalN(lock) }) })
+      : m === 'day'
+        ? this.day.twists.map((q) => t(`twist.${q}`)).join('\n')
+        : t(`mode.${m}.d`);
     const c = this.add.container(cx, y, [
       g,
-      icon(this, -W / 2 + 56, 0, ic, 1.1),
-      text(this, x, -28, t(`mode.${m}`), 23, ink, { title: true, ox: 0, max: record(m) ? 250 : 370 }),
-      text(this, x, 14, t(`mode.${m}.d`), 15, CSS.ink, { ox: 0, wrap: W - 134 }),
+      icon(this, -W / 2 + 52, 0, ic, 1),
+      text(this, x, moon ? -28 : -26, t(`mode.${m}`), 21, ink, {
+        title: true,
+        ox: 0,
+        max: record(m) ? 250 : 370,
+      }),
+      text(this, x, moon ? -4 : 13, sub, moon ? 13 : 14, lock ? CSS.gold : CSS.ink, {
+        ox: 0,
+        ...(moon ? { max: W - 122 } : { wrap: W - 122 }),
+      }),
     ]);
+    if (lock) c.each((o: Phaser.GameObjects.Components.Alpha) => o.setAlpha(0.6));
     const r = record(m);
-    if (r) c.add(text(this, W / 2 - 18, -28, r, 17, CSS.gold, { ox: 1, max: 130 }));
+    if (r) c.add(text(this, W / 2 - 16, -28, r, 16, CSS.gold, { ox: 1, max: 130 }));
     c.setSize(W, CARD.h).setInteractive({ useHandCursor: true });
     onTap(
       c,
@@ -141,14 +170,39 @@ export class ModesScene extends Phaser.Scene {
       { press: 0.98 },
     );
     this.rows.push({ c, g, m });
+    if (moon) this.moonRow(x, y + 25);
+  }
+
+  /** Kızıl Ay basamağı: Kral'ı deviren zorluğu kendi seçer. */
+  private moonRow(x: number, y: number): void {
+    const at = cx + x + 148;
+    const n = text(this, at, y, '', 15, '#ff9a8a', { title: true, max: 190 });
+    const show = (): void => {
+      const { on } = save.moon;
+      const s = on ? `${t('moon.name', { n: on })}  +%${Math.round(on * MOON.gold * 100)}` : t('moon.off');
+      n.setText(titled(s)).setScale(1);
+      n.setScale(Math.min(1, 200 / n.width)).setColor(on ? '#ff9a8a' : CSS.dim);
+      plus.setAlpha(on < moonMax(save) ? 1 : 0.35);
+      minus.setAlpha(on > 0 ? 1 : 0.35);
+    };
+    const step = (d: number): void => {
+      save.moon.on = Math.max(0, Math.min(moonMax(save), save.moon.on + d));
+      persist();
+      this.pick('war');
+      show();
+    };
+    const minus = button(this, at - 126, y, 44, 30, '‹', () => step(-1), { size: 20, tone: 'dim' });
+    const plus = button(this, at + 126, y, 44, 30, '›', () => step(1), { size: 20, tone: 'dim' });
+    show();
   }
 
   private turn(d: number): void {
-    const i = MODE_IDS.indexOf(this.mode);
-    this.pick(MODE_IDS[(i + d + MODE_IDS.length) % MODE_IDS.length]);
+    const i = ROWS.indexOf(this.mode);
+    this.pick(ROWS[(i + d + ROWS.length) % ROWS.length]);
   }
 
-  private pick(m: ModeId): void {
+  private pick(m: Row): void {
+    const was = this.mode;
     this.mode = m;
     for (const r of this.rows) {
       const on = r.m === m;
@@ -156,22 +210,24 @@ export class ModesScene extends Phaser.Scene {
       const [W, H] = [CARD.w, CARD.h];
       r.g.clear();
       plate(r.g, -W / 2, -H / 2, W, H, on ? fill : 0x0b0f1e, on ? edge : 0x39406a, {
-        cut: 14,
+        cut: 13,
         line: on ? 3 : 1.5,
       });
-      if (on) r.g.lineStyle(1, edge, 0.4).strokeRect(-W / 2 + 7, -H / 2 + 7, W - 14, H - 14);
-      plate(r.g, -W / 2 + 16, -40, 80, 80, 0x070912, on ? edge : 0x39406a, { cut: 10 });
-      r.c.setAlpha(on ? 1 : 0.72);
+      if (on) r.g.lineStyle(1, edge, 0.4).strokeRect(-W / 2 + 6, -H / 2 + 6, W - 12, H - 12);
+      plate(r.g, -W / 2 + 15, -37, 74, 74, 0x070912, on ? edge : 0x39406a, { cut: 9 });
+      r.c.setAlpha(on ? 1 : 0.74);
     }
+    if (this.dots && (m === 'day') !== (was === 'day')) this.show();
   }
 
   private get id(): ArenaId {
-    return ARENA_IDS[this.at];
+    return this.mode === 'day' ? this.day.arena : ARENA_IDS[this.at];
   }
 
   private show(): void {
     const a = ARENAS[this.id];
-    const lock = lockOf(a.id, save);
+    const day = this.mode === 'day';
+    const lock = day ? null : lockOf(a.id, save);
     const ok = this.textures.exists(a.mini);
     this.pic.setVisible(ok);
     if (ok) this.pic.setTexture(a.mini).setDisplaySize(PIC.w, PIC.h);
@@ -184,6 +240,7 @@ export class ModesScene extends Phaser.Scene {
     this.lock$.setScale(Math.min(1, 440 / Math.max(1, this.lock$.width)));
     this.go.setAlpha(lock ? 0.45 : 1);
     this.dots.clear();
+    this.dots.setVisible(!day);
     ARENA_IDS.forEach((_, i) =>
       this.dots
         .fillStyle(i === this.at ? 0x7df3ff : 0x4a5482, 1)
@@ -198,20 +255,29 @@ export class ModesScene extends Phaser.Scene {
   /** Arenanın resmi inerken bekletir; bağlantı koparsa bellekteki yerde başlar. */
   private start(): void {
     if (this.busy) return;
-    if (lockOf(this.id, save)) {
-      this.tweens.add({ targets: this.lock$, x: cx + 8, duration: 50, yoyo: true, repeat: 3 });
+    const day = this.mode === 'day';
+    const shake = (o: Phaser.GameObjects.Components.Transform, x: number): void =>
+      void this.tweens.add({ targets: o, x: x + 8, duration: 50, yoyo: true, repeat: 3 });
+    if (this.mode !== 'day' && modeLock(this.mode, save)) {
+      shake(this.rows.find((r) => r.m === this.mode)!.c, cx);
+      return;
+    }
+    if (!day && lockOf(this.id, save)) {
+      shake(this.lock$, cx);
       return;
     }
     this.busy = true;
-    save.mode = this.mode;
-    save.arena = this.id;
-    persist();
+    if (this.mode !== 'day') {
+      save.mode = this.mode;
+      save.arena = this.id;
+      persist();
+    }
     const wait = this.time.delayedCall(250, () => this.lock$.setText('...').setScale(1.6));
     void loadArena(this, this.id)
       .catch(() => undefined)
       .then(() => {
         wait.remove();
-        if (this.scene.isActive()) startRun(this);
+        if (this.scene.isActive()) startRun(this, day);
       });
   }
 

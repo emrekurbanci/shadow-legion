@@ -1,5 +1,5 @@
-import { ARENA, ENEMIES } from '../config';
-import { roll, take } from './cards';
+import { AI, ARENA, CARDS, E, ENEMIES, PLAYER } from '../config';
+import { evoHint, roll, take } from './cards';
 import type { World } from './World';
 
 /** Test ve denge botu: kılıç menzilinde kalır, tehlikeden kaçar, kristal toplar. Oyuncu oynarken çalışmaz. */
@@ -34,12 +34,22 @@ export class Bot {
       const dy = p.y - e.y;
       const d = Math.sqrt(dx * dx + dy * dy) || 1;
       const gap = d - e.r;
-      if (gap < bd) {
-        bd = gap;
+      const def = ENEMIES[e.type];
+      // Sunak, koza ve hazine iblisi zararsızdır: üstlerine gidilir
+      const prey = def.ground || e.type === E.gold;
+      const want = prey && gap < 330 ? gap * 0.35 : gap;
+      if (want < bd) {
+        bd = want;
         this.tx = e.x;
         this.ty = e.y;
       }
-      const danger = ENEMIES[e.type].ai === 'boss' ? keep + 60 : keep;
+      if (prey) continue;
+      if (e.type === E.wisp && e.act === 1 && d < AI.wispR + 20) {
+        fx += (dx / d) * 2.6;
+        fy += (dy / d) * 2.6;
+        continue;
+      }
+      const danger = def.ai === 'boss' ? keep + 60 : keep;
       if (gap < danger) {
         const k = ((danger - gap) / danger) * (1 + e.r / 30);
         fx += (dx / d) * k * 1.5;
@@ -47,7 +57,7 @@ export class Bot {
         if (gap < 26) near++;
       }
       // Hücuma hazırlanan boss'un yolundan yana çekil
-      if (e.act > 0 && ENEMIES[e.type].ai === 'boss') {
+      if (e.act > 0 && def.ai === 'boss') {
         const side = -Math.sin(e.ang) * dx + Math.cos(e.ang) * dy >= 0 ? 1 : -1;
         fx += -Math.sin(e.ang) * side * 1.6;
         fy += Math.cos(e.ang) * side * 1.6;
@@ -61,11 +71,28 @@ export class Bot {
       if (z.kind === 0 && d < z.r + 24) {
         fx += (dx / d) * 2.4;
         fy += (dy / d) * 2.4;
-      } else if (z.kind === 1 && d > z.r && d - z.r < 46 && p.dashCd <= 0) this.dash = true;
+      } else if (z.kind === 1 && d > z.r && d - z.r < 46 && p.dashN > 0) this.dash = true;
+      else if (z.kind === 4 && d < z.r + 26) {
+        fx += (dx / d) * 1.6;
+        fy += (dy / d) * 1.6;
+      } else if (z.kind === 3 || z.kind === 5) {
+        // Işın ve çizgi: dikine uzaklaş; ışının döndüğü yöne doğru gitme
+        const ux = Math.cos(z.a);
+        const uy = Math.sin(z.a);
+        const al = dx * ux + dy * uy;
+        const off = dy * ux - dx * uy;
+        const near5 = z.kind === 5 ? Math.abs(al) < z.len : al > 0 && al < z.len;
+        const wide = z.kind === 5 ? z.r + PLAYER.r + 22 : 90;
+        if (!near5 || Math.abs(off) > wide) continue;
+        const s = z.kind === 3 && Math.abs(off) < 40 ? -Math.sign(z.va || 1) : off >= 0 ? 1 : -1;
+        fx += -uy * s * 2.3;
+        fy += ux * s * 2.3;
+        if (z.kind === 5 && z.wait < 0.2 && Math.abs(off) < z.r && p.dashN > 0) this.dash = true;
+      }
     }
     for (let i = 0; i < w.shots.count; i++) {
       const s = w.shots.items[i];
-      if (s.kind !== 1) continue;
+      if (s.kind !== 1 && s.kind < 3) continue;
       const v = Math.hypot(s.vx, s.vy) || 1;
       const ux = s.vx / v;
       const uy = s.vy / v;
@@ -76,8 +103,9 @@ export class Bot {
       const ox = dx - al * ux;
       const oy = dy - al * uy;
       const off = Math.hypot(ox, oy);
-      if (off > 30) continue;
-      const k = (1 - off / 30) * 1.7;
+      const wide = 22 + s.r;
+      if (off > wide) continue;
+      const k = (1 - off / wide) * 1.7;
       fx += (off < 1 ? -uy : ox / off) * k;
       fy += (off < 1 ? ux : oy / off) * k;
     }
@@ -122,16 +150,20 @@ export class Bot {
     }
     this.ix = fx;
     this.iy = fy;
-    if (near >= 3 && p.dashCd <= 0) this.dash = true;
+    if (near >= 3 && p.dashN > 0) this.dash = true;
     this.ult = w.ult >= 1 && (w.enemies.count > 24 || w.boss !== null || p.hp < p.maxHp * 0.4);
   }
 
-  /** Bekleyen yükseltmeleri rastgele seçer. */
-  cards(w: World): void {
+  /** Bekleyen yükseltmeleri rastgele seçer; `chase` ise evrim yollarını kovalar. */
+  cards(w: World, chase = false): void {
+    w.jackpots.length = 0;
     while (w.pending > 0) {
       w.pending--;
       roll(w, this.out);
-      take(w, this.out[w.rng.int(this.out.length)]);
+      const evo = this.out.find((i) => i >= 0 && CARDS[i].from);
+      const hint = this.out.find((i) => i >= 0 && evoHint(w, i) >= 0);
+      const own = this.out.find((i) => i >= 0 && w.picks[i] > 0);
+      take(w, evo ?? (chase ? (hint ?? own) : undefined) ?? this.out[w.rng.int(this.out.length)]);
     }
   }
 }

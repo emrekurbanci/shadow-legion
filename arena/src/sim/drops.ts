@@ -1,4 +1,5 @@
 import { DROP, PLAYER, TORCHES, XP } from '../config';
+import { jackpot } from './cards';
 import { EV } from './events';
 import { ring, smoke, sparks } from './fx';
 import type { World } from './World';
@@ -60,18 +61,21 @@ export function updateDrops(w: World, dt: number): void {
       p.xp += g.v * w.xpMul;
       w.ev.push(EV.GEM, g.x, g.y, g.kind);
     } else if (g.kind === 2) {
-      p.hp = Math.min(p.maxHp, p.hp + PLAYER.healOrb);
+      p.hp = Math.min(p.maxHp, p.hp + PLAYER.healOrb * w.healMul);
       sparks(w, p.x, p.y - 20, 0x7dffb0, 8, 120);
       w.ev.push(EV.HEAL, g.x, g.y);
     } else if (g.kind === 3) {
       w.gold += g.v * w.st.gold;
       w.ev.push(EV.COIN, g.x, g.y, g.v);
     } else {
-      // Rün sandığı: bedava bir yükseltme
-      w.pending++;
-      ring(w, p.x, p.y, 120, 0xf0c76a, 0.5);
-      sparks(w, p.x, p.y - 20, 0xf0c76a, 18, 240);
-      w.ev.push(EV.CHEST, g.x, g.y);
+      // Rün sandığı: tek seçim ya da ikramiye (üç, beş yükseltme birden)
+      w.tally.chests++;
+      const n = Math.max(1, g.v);
+      if (n > 1) w.jackpots.push(jackpot(w, n));
+      else w.pending++;
+      ring(w, p.x, p.y, n > 1 ? 190 : 120, 0xf0c76a, 0.5);
+      sparks(w, p.x, p.y - 20, 0xf0c76a, n > 1 ? 34 : 18, 240);
+      w.ev.push(EV.CHEST, g.x, g.y, n);
     }
     gs.release(g);
   }
@@ -96,6 +100,7 @@ export function updateTorches(w: World, dt: number): void {
     if (dx * dx + dy * dy > R * R || p.slashT > p.slashDur + 0.02) continue;
     t.lit = false;
     t.t = DROP.relight;
+    w.tally.torches++;
     sparks(w, t.x, t.y - 34, 0xffa23a, 14, 230, 1.2);
     smoke(w, t.x, t.y - 26, 0x3a3040, 4);
     const r = w.rng.next();

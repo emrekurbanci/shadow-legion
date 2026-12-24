@@ -1,7 +1,25 @@
 import { ARENA_IDS, type ArenaId } from './arenas';
-import { FORGE, type ForgeId } from './config';
+import { BOSS_IDS, ENEMIES, FORGE, MOON, type BossId, type ForgeId } from './config';
+import { addDay, claimQuests, DAY_WAR, turnDay, type Quest } from './meta/daily';
+import { claim, GOALS, pending, soulSlots, type Goal, type Metric, type Tally } from './meta/goals';
 import { MODE_IDS, type ModeId } from './modes';
 import { NO_FORGE, type ForgeLevels } from './sim/stats';
+
+/** Ömür boyu sayaçlar (kombo ve seviye: bütün modlardaki en iyi) */
+const STATS = [
+  'kills',
+  'bosses',
+  'elites',
+  'chests',
+  'gold',
+  'evos',
+  'dash',
+  'ult',
+  'torches',
+  'combo',
+  'lv',
+] as const;
+export type Stat = Record<(typeof STATS)[number], number>;
 
 export interface Save {
   v: 1;
@@ -25,7 +43,31 @@ export interface Save {
   mode: ModeId;
   /** Öteki modların rekorları: devrilen boss (ve sonuncusunun devrildiği an), 3 dakikada leş */
   rec: { boss: { n: number; t: number }; fury: number };
+  stat: Stat;
+  /** Boss'lar kaç kez devrildi: ruhların seviyesi buna bakar */
+  souls: Partial<Record<BossId, number>>;
+  /** Kuşanılan ruhlar */
+  worn: BossId[];
+  /** Tamamlanan hedefler */
+  goals: string[];
+  /** Görülen canavarlar: yenileri öne alınır */
+  seen: string[];
+  /** Kızıl Ay: seçili basamak ve Kral'ın devrildiği en yüksek basamak */
+  moon: { on: number; won: number };
+  /** Hediye alınan gün sayısı */
+  days: number;
+  day: {
+    id: string;
+    stat: Partial<Record<Metric, number>>;
+    done: boolean[];
+    gift: boolean;
+    /** Günün Savaşı'nda en uzun dayanma; ödülü alındı mı */
+    best: number;
+    war: boolean;
+  };
 }
+
+const zero = (): Stat => Object.fromEntries(STATS.map((k) => [k, 0])) as Stat;
 
 export const newSave = (): Save => ({
   v: 1,
@@ -43,6 +85,14 @@ export const newSave = (): Save => ({
   arena: '',
   mode: 'war',
   rec: { boss: { n: 0, t: 0 }, fury: 0 },
+  stat: zero(),
+  souls: {},
+  worn: [],
+  goals: [],
+  seen: [],
+  moon: { on: 0, won: 0 },
+  days: 0,
+  day: { id: '', stat: {}, done: [false, false, false], gift: false, best: 0, war: false },
 });
 
 const KEY = 'sfa_save';
@@ -75,8 +125,59 @@ export function parseSave(txt: string | null): Save {
   const r = (raw.rec ?? {}) as Record<string, unknown>;
   const rb = (r.boss ?? {}) as Record<string, unknown>;
   s.rec = { boss: { n: Math.floor(num(rb.n, 0)), t: num(rb.t, 0) }, fury: Math.floor(num(r.fury, 0)) };
+
+  const obj = (v: unknown): Record<string, unknown> =>
+    typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+  const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+  const old = raw.stat === undefined;
+  if (old) older(s);
+  else {
+    const st = obj(raw.stat);
+    for (const k of STATS) s.stat[k] = num(st[k], 0);
+  }
+  const so = obj(raw.souls);
+  for (const id of BOSS_IDS) if (num(so[id], 0) >= 1) s.souls[id] = Math.floor(num(so[id], 0));
+  s.goals = [...new Set(list(raw.goals))].filter((id): id is string => GOALS.some((g) => g.id === id));
+  s.seen = [...new Set(list(raw.seen))].filter((id): id is string => ENEMIES.some((e) => e.id === id));
+  s.worn = [...new Set(list(raw.worn))]
+    .filter((id): id is BossId => (s.souls[id as BossId] ?? 0) > 0)
+    .slice(0, soulSlots(s));
+  const m = obj(raw.moon);
+  s.moon.won = Math.min(MOON.max, Math.floor(num(m.won, 0)));
+  s.moon.on = Math.min(moonMax(s), Math.floor(num(m.on, 0)));
+  s.days = Math.floor(num(raw.days, 0));
+  const d = obj(raw.day);
+  if (typeof d.id === 'string' && /^\d{4}-\d\d-\d\d$/.test(d.id)) {
+    const ds = obj(d.stat);
+    const done = list(d.done);
+    s.day = {
+      id: d.id,
+      stat: Object.fromEntries(Object.entries(ds).map(([k, v]) => [k, num(v, 0)])),
+      done: [0, 1, 2].map((i) => done[i] === true),
+      gift: d.gift === true,
+      best: num(d.best, 0),
+      war: d.war === true,
+    };
+  }
+  // Eski kayıt: çoktan ulaşılmış hedefler baştan tamam sayılır
+  if (old) claim(s, pending(s));
   return s;
 }
+
+/** Sayaçlar eklenmeden önceki kayıt: en iyi koşusundan bildiklerimiz sayılır, açık olan kapanmaz. */
+function older(s: Save): void {
+  if (s.runs === 0) return;
+  const { best, champ, rec, stat } = s;
+  stat.kills = Math.max(best.kills, rec.fury);
+  stat.lv = best.lv;
+  stat.combo = best.combo;
+  stat.bosses = champ * 3 + (best.t > 150 ? 1 : 0) + rec.boss.n;
+  stat.elites = Math.floor(best.t / 48);
+  stat.chests = stat.elites + stat.bosses;
+}
+
+/** Seçilebilen en yüksek Kızıl Ay basamağı: Kral'dan sonra birincisi, her zaferde bir sonraki */
+export const moonMax = (s: Save): number => (s.champ < 1 ? 0 : Math.min(MOON.max, s.moon.won + 1));
 
 function read(): string | null {
   try {
@@ -109,6 +210,65 @@ export interface RunResult {
   bossT: number;
   /** 3 Dakika tamamlandı mı */
   done: boolean;
+  /** Hedefler ve günlük görevler için sayılar */
+  tally?: Tally;
+  /** Koşuda görülen canavarlar */
+  seen?: readonly string[];
+  /** Günün Savaşı mıydı */
+  day?: boolean;
+}
+
+/** Koşu sonunda açılanlar */
+export interface Spoils {
+  record: boolean;
+  goals: Goal[];
+  quests: Quest[];
+  /** Hedef, görev ve günün savaşından gelen altın */
+  bonus: number;
+  /** Bu koşuda ilk kez devrilen ya da seviye atlayan ruhlar */
+  souls: { id: BossId; n: number }[];
+  /** Kızıl Ay'ın yeni basamağı (0 = yok) */
+  moon: number;
+}
+
+/** Koşuyu bütün yönleriyle kayda işler: rekor, ruhlar, hedefler, günün görevleri. */
+export function reckon(s: Save, r: RunResult): Spoils {
+  const top = moonMax(s);
+  const record = settle(s, r);
+  const out: Spoils = { record, goals: [], quests: [], bonus: 0, souls: [], moon: 0 };
+  const q = r.tally;
+  if (!q) return out;
+  const { stat } = s;
+  for (const k of ['kills', 'bosses', 'elites', 'chests', 'gold', 'evos', 'dash', 'ult', 'torches'] as const)
+    stat[k] += q[k];
+  stat.lv = Math.max(stat.lv, q.lv);
+  stat.combo = Math.max(stat.combo, q.combo);
+  for (const id of new Set(q.fell)) {
+    const n = (s.souls[id] ?? 0) + q.fell.filter((x) => x === id).length;
+    s.souls[id] = n;
+    out.souls.push({ id, n });
+  }
+  // İlk ruh kendiliğinden kuşanılır
+  if (s.worn.length === 0 && out.souls.length) s.worn.push(out.souls[0].id);
+  for (const id of r.seen ?? []) if (!s.seen.includes(id)) s.seen.push(id);
+  if (q.king) s.moon.won = Math.max(s.moon.won, q.moon);
+  if (moonMax(s) > top) out.moon = moonMax(s);
+  out.goals = pending(s);
+  out.bonus += claim(s, out.goals);
+  turnDay(s);
+  addDay(s, q);
+  const d = claimQuests(s);
+  out.quests = d.list;
+  out.bonus += d.gold;
+  if (r.day) {
+    s.day.best = Math.max(s.day.best, r.t);
+    if (!s.day.war && r.t >= DAY_WAR.t) {
+      s.day.war = true;
+      s.gold += DAY_WAR.gold;
+      out.bonus += DAY_WAR.gold;
+    }
+  }
+  return out;
 }
 
 /** Koşuyu kayda işler; yeni rekor mu döner. */

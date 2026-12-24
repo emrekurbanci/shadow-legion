@@ -1,4 +1,4 @@
-/** Geliştirme linkleri: ?bot=1 (kendi oynar) ?seed=N ?t=SN (o saniyeden başla) ?lang=tr ?debug=1 ?power=0..1 (kalıcı güç) ?mode=boss|fury ?arena=garden|sky|dawn */
+/** Geliştirme linkleri: ?bot=1 (kendi oynar) ?seed=N ?t=SN (o saniyeden başla) ?lang=tr ?debug=1 ?power=0..1 (kalıcı güç) ?mode=boss|fury ?arena=garden|sky|dawn ?boss=golem (ilk boss) ?menu=1 (ilk açılışta da menü) */
 const q = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
 const num = (k: string): number => Number(q.get(k)) || 0;
 export const params = {
@@ -11,4 +11,6 @@ export const params = {
   k: num('k'),
   mode: q.get('mode') ?? '',
   arena: q.get('arena') ?? '',
+  boss: q.get('boss') ?? '',
+  menu: q.get('menu') === '1',
 };

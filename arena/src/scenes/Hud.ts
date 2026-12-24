@@ -3,14 +3,18 @@ import { SCALE } from '../art/atlas';
 import { FONT } from '../art/font';
 import { TEX } from '../art/scenery';
 import { play } from '../audio';
-import { BOSSES, CARDS, COMBO, CSS, E, ENEMIES, ULT, VIEW, type CardDef } from '../config';
+import { CARDS, COMBO, CSS, E, ENEMIES, SOULS, ULT, VIEW, type BossId, type CardDef } from '../config';
 import { t } from '../i18n';
 import { FURY } from '../modes';
 import { params } from '../params';
 import { save } from '../save';
-import { HEAL } from '../sim/cards';
+import type { Goal } from '../meta/goals';
+import { evoHint, HEAL } from '../sim/cards';
+import { nextBossId } from '../sim/enemies';
 import { CutIn } from '../ui/CutIn';
 import { button, icon, onTap, plate, style, text, titled, wrap } from '../ui/kit';
+import { Prize } from '../ui/Prize';
+import { Toast } from '../ui/Toast';
 import { fmt, isTouch, safeTop, uiCamera, view } from '../ui/view';
 import { INTRO_SEC, type RunScene } from './Run';
 
@@ -19,17 +23,18 @@ const BAR = { x: 64, w: 404 } as const;
 const BOSS_W = 380;
 /** Kartlar açılınca bu kadar saniye kilitli kalır: koşarken ekrana basan parmak okumadan seçmesin */
 const READ = 0.7;
-/** Boss bandındaki kare sırası */
-const BANDS: number[] = [E.chainbreaker, E.terror, E.king];
 export const KIND: Record<CardDef['kind'], [edge: number, fill: number, ink: string]> = {
   blade: [0x39cdf0, 0x0b2232, '#9beeff'],
   rune: [0xa86bff, 0x1c1238, '#d4b4ff'],
   body: [0xe9b64f, 0x2a1d0f, '#ffdf9a'],
+  evo: [0xff5a8a, 0x3a0c26, '#ffd0e0'],
 };
+/** Boss gelmeden bu kadar saniye önce haber verilir */
+const SOON = 15;
 
 /** Dövüşün üstündeki göstergeler, atılma düğmesi, kart ve duraklatma ekranları. */
 /** Altın harfle duyurulanlar; tehlikeler kan kırmızısı, yetenek camgöbeği. */
-const GOLDEN = new Set(['champion', 'revive', 'timeup']);
+const GOLDEN = new Set(['champion', 'revive', 'timeup', 'goldIn']);
 
 export class HudScene extends Phaser.Scene {
   private run!: RunScene;
@@ -61,6 +66,10 @@ export class HudScene extends Phaser.Scene {
   private top = 0;
   private hp = 1;
   private restN = -1;
+  private toast!: Toast;
+  private prize: Prize | null = null;
+  private soon$!: Phaser.GameObjects.Text;
+  private soonN = -1;
   private last = { t: -1, kills: -1, gold: -1, lv: -1, combo: -1 };
 
   constructor() {
@@ -73,6 +82,8 @@ export class HudScene extends Phaser.Scene {
 
   create(): void {
     this.overlay = [];
+    this.prize = null;
+    this.restN = this.soonN = -1;
     this.last = { t: -1, kills: -1, gold: -1, lv: -1, combo: -1 };
     this.hp = 1;
     const y = (this.top = 8 + safeTop());
@@ -128,8 +139,10 @@ export class HudScene extends Phaser.Scene {
     this.bossName = text(this, cx, y + 106, '', 19, '#ffb3a6', { title: true, stroke: 5 });
     // Boss Yarışı: molada sıradaki boss ve geri sayım
     this.rest$ = text(this, cx, 232, '', 21, CSS.gold, { stroke: 6, max: VIEW.w - 40 }).setVisible(false);
+    this.soon$ = text(this, cx, y + 104, '', 17, '#ffb3a6', { stroke: 5 }).setVisible(false);
+    this.toast = new Toast(this, () => this.top + 192);
     this.banner = this.add
-      .text(cx, 270, '', {
+      .text(cx, 306, '', {
         ...style(38, CSS.ink, true),
         stroke: '#05060c',
         strokeThickness: 8,
@@ -192,6 +205,7 @@ export class HudScene extends Phaser.Scene {
       this.combo$,
       this.comboL,
       this.bossName,
+      this.soon$,
       pb,
     ];
     uiCamera(this, (w, h) => {
@@ -208,6 +222,25 @@ export class HudScene extends Phaser.Scene {
     const on: [string, (...a: never[]) => void][] = [
       ['cards', () => this.openCards()],
       ['close', () => this.close()],
+      ['prize', (got: number[]) => this.openPrize(got)],
+      ['skip', () => this.prize?.tap()],
+      [
+        'goal',
+        (q: Goal) => {
+          play('goal');
+          this.toast.goal(q);
+        },
+      ],
+      [
+        'soul',
+        (type: number) => {
+          const id = ENEMIES[type].id as BossId;
+          const lv = this.run.world.souls[type];
+          const { v, w } = SOULS[id];
+          this.toast.soul(type, lv, t(`soul.${id}`, { v: v[lv - 1], w: w?.[lv - 1] ?? 0 }));
+        },
+      ],
+      ['evo', (i: number) => this.say(t(`card.${CARDS[i].id}.name`), CSS.gold, 1.8, true, 42)],
       ['pause', () => this.openPause()],
       ['hurt', () => void this.red.setAlpha(0.75)],
       ['combo', (n: number) => this.say(`${n} ${t('hud.combo')}`, CSS.cyan, 0.8, true)],
@@ -216,9 +249,9 @@ export class HudScene extends Phaser.Scene {
         (k: string) =>
           this.say(
             t(`hud.${k}`),
-            GOLDEN.has(k) ? CSS.gold : k === 'ultReady' ? CSS.cyan : CSS.blood,
+            GOLDEN.has(k) ? CSS.gold : k === 'ultReady' ? CSS.cyan : k === 'goldOut' ? CSS.dim : CSS.blood,
             k === 'champion' ? 2.6 : 1.4,
-            k === 'champion' || k === 'timeup' || k === 'ultReady',
+            k === 'champion' || k === 'timeup' || k === 'ultReady' || k === 'goldIn',
           ),
       ],
       [
@@ -233,7 +266,7 @@ export class HudScene extends Phaser.Scene {
         'ult',
         () => {
           this.hush();
-          this.cut.start('ult', 0, t('ult.name'), t('ult.sub'));
+          this.cut.start('ult', '', t('ult.name'), t('ult.sub'));
         },
       ],
       [
@@ -242,8 +275,7 @@ export class HudScene extends Phaser.Scene {
           const name = t(`boss.${ENEMIES[type].id}`);
           this.bossName.setText(titled(name));
           this.hush();
-          if (!params.bot)
-            this.cut.start('boss', BANDS.indexOf(type), name, t(`boss.${ENEMIES[type].id}.sub`));
+          if (!params.bot) this.cut.start('boss', ENEMIES[type].id, name, t(`boss.${ENEMIES[type].id}.sub`));
           else this.say(t('hud.boss', { name }), CSS.blood, 1.8);
           this.red.setAlpha(0.9);
         },
@@ -253,12 +285,37 @@ export class HudScene extends Phaser.Scene {
     this.events.once('shutdown', () => {
       for (const [k, f] of on) ev.off(k, f, this);
     });
-    if (save.runs === 0) {
-      this.time.delayedCall(700, () =>
-        this.say(t(isTouch() ? 'menu.hintTouch' : 'menu.hintKeys'), CSS.ink, 4, false, 23),
-      );
-      this.time.delayedCall(9000, () => this.say(t('hud.dashTip'), CSS.cyan, 2.6, false, 25));
-    }
+    if (save.runs === 0) this.teach();
+  }
+
+  /** İlk koşu: yürüme, sonra atılma öğretilir. */
+  private teach(): void {
+    const tip = text(this, cx, 640, t(isTouch() ? 'menu.hintTouch' : 'menu.hintKeys'), 21, CSS.ink, {
+      stroke: 7,
+      wrap: 440,
+    });
+    const hand = this.add.graphics();
+    hand.fillStyle(0x9ff6ff, 0.9).fillCircle(0, 0, 17);
+    hand.lineStyle(3, 0xffffff, 1).strokeCircle(0, 0, 25);
+    hand.setPosition(cx - 60, 740).setVisible(isTouch());
+    this.tweens.add({ targets: hand, x: cx + 60, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    const poll = this.time.addEvent({
+      delay: 80,
+      loop: true,
+      callback: () => {
+        if (this.run.hold) return;
+        poll.remove();
+        hand.destroy();
+        this.tweens.add({
+          targets: tip,
+          alpha: 0,
+          delay: 1600,
+          duration: 400,
+          onComplete: () => tip.destroy(),
+        });
+        this.time.delayedCall(9000, () => this.say(t('hud.dashTip'), CSS.cyan, 2.6, false, 25));
+      },
+    });
   }
 
   /** Yazıyı hemen kaldırır (kesme bandı başlarken). */
@@ -340,11 +397,23 @@ export class HudScene extends Phaser.Scene {
       const n = Math.ceil(w.restT);
       if (n !== this.restN) {
         this.restN = n;
-        const name = t(`boss.${BOSSES[w.round % BOSSES.length].id}`);
+        const name = t(`boss.${nextBossId(w)}`);
         this.rest$.setText(`${t('hud.next', { name })}  ${n}`);
         this.rest$.setScale(Math.min(1, (VIEW.w - 40) / this.rest$.width));
       }
     }
+    // Hayatta Kal: boss'a son saniyeler
+    const eta = w.mode === 'war' && !b ? Math.ceil(w.nextBoss - w.t) : 99;
+    const near = eta > 0 && eta <= SOON;
+    this.soon$.setVisible(near);
+    if (near && eta !== this.soonN) {
+      this.soonN = eta;
+      this.soon$.setText(t('hud.soon', { n: eta })).setScale(eta <= 5 ? 1.2 : 1);
+    }
+    this.arrows(g);
+    const ui = this.run.state === 'cards' || this.run.state === 'chest' || this.run.state === 'paused';
+    this.toast.update(dt, ui || this.run.intro.t >= 0 || w.ultT >= 0);
+    this.prize?.update(dt);
     if (w.kills !== L.kills) this.kills$.setText(String((L.kills = w.kills)));
     const gold = Math.floor(w.gold);
     if (gold !== L.gold) this.gold$.setText(String((L.gold = gold)));
@@ -357,14 +426,22 @@ export class HudScene extends Phaser.Scene {
     }
 
     // Atılma dolumu
-    const k = p.dashCd <= 0 ? 1 : 1 - p.dashCd / w.st.dashCd;
+    const spare = p.dashN;
+    const k = spare >= w.st.dashMax ? 1 : 1 - Math.max(0, p.dashCd) / w.st.dashCd;
     const a = this.dashArc.clear();
-    a.lineStyle(5, k >= 1 ? 0x7df3ff : 0x2b7d99, 1);
+    // Birden çok hakkı varsa üstünde noktalar
+    for (let i = 0; w.st.dashMax > 1 && i < w.st.dashMax; i++)
+      a.fillStyle(i < spare ? 0x7df3ff : 0x24485a, 1).fillCircle(
+        (i - (w.st.dashMax - 1) / 2) * 15,
+        -56,
+        i < spare ? 5 : 4,
+      );
+    a.lineStyle(5, k >= 1 || spare > 0 ? 0x7df3ff : 0x2b7d99, 1);
     a.beginPath();
     a.arc(0, 0, 43, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k, false);
     a.strokePath();
-    this.dashIc.setAlpha(k >= 1 ? 1 : 0.35);
-    this.dashIc.setScale(SCALE.ic_dash * (k >= 1 ? 1.15 + 0.05 * Math.sin(w.t * 6) : 1));
+    this.dashIc.setAlpha(spare > 0 ? 1 : 0.35);
+    this.dashIc.setScale(SCALE.ic_dash * (spare > 0 ? 1.15 + 0.05 * Math.sin(w.t * 6) : 1));
 
     // Ulti dolumu
     const ready = w.ult >= 1;
@@ -396,8 +473,43 @@ export class HudScene extends Phaser.Scene {
     }
   }
 
+  /** Ekran dışındaki hazine iblisi ve boss için kenarda ok. */
+  private arrows(g: Phaser.GameObjects.Graphics): void {
+    const w = this.run.world;
+    const p = w.p;
+    for (let i = 0; i < w.enemies.count; i++) {
+      const e = w.enemies.items[i];
+      const gold = e.type === E.gold;
+      if (!gold && e !== w.boss) continue;
+      const dx = (e.x - p.x) / w.viewHW;
+      const dy = (e.y - p.y) / w.viewHH;
+      const m = Math.max(Math.abs(dx), Math.abs(dy));
+      if (m < 1) continue;
+      const [hw, hh] = [view.w / 2 - 34, VIEW.h / 2 - 150];
+      const x = cx + (dx / m) * hw;
+      const y = VIEW.h / 2 + 20 + (dy / m) * hh;
+      const a = Math.atan2(dy * w.viewHH, dx * w.viewHW);
+      const s = 13 + 3 * Math.sin(w.t * 9);
+      const pt = (r: number, q: number): Phaser.Math.Vector2 =>
+        new Phaser.Math.Vector2(x + Math.cos(a + q) * r, y + Math.sin(a + q) * r);
+      g.fillStyle(0x05060c, 0.85).fillPoints([pt(s * 1.75, 0), pt(s * 1.4, 2.35), pt(s * 1.4, -2.35)], true);
+      g.fillStyle(gold ? 0xffc83a : 0xff4a2e, 1).fillPoints([pt(s * 1.3, 0), pt(s, 2.3), pt(s, -2.3)], true);
+    }
+  }
+
   // ---------- pencereler ----------
+  /** İkramiyeli sandık */
+  private openPrize(got: number[]): void {
+    this.close();
+    const { picks } = this.run.world;
+    // Aynı kart iki kez çıktıysa seviyeler sırayla yazılır
+    const levels = got.map((c, i) => (c < 0 ? 0 : picks[c] - got.slice(i + 1).filter((x) => x === c).length));
+    this.prize = new Prize(this, got, levels, KIND, () => this.run.closePrize());
+    this.overlay.push(...this.prize.parts);
+  }
+
   private close(): void {
+    this.prize = null;
     this.tweens.killTweensOf(this.overlay);
     for (const o of this.overlay) o.destroy();
     this.overlay = [];
@@ -466,7 +578,28 @@ export class HudScene extends Phaser.Scene {
         })
         .setOrigin(0, 0),
     ]);
-    if (d) {
+    const hint = d && !d.from ? evoHint(this.run.world, ci) : -1;
+    if (d?.from) {
+      // Evrim: iki kaynağı altta görünür
+      const y = H / 2 - 28;
+      d.from.forEach((q, k) => c.add(icon(this, x + 14 + k * 58, y, `ic_${q}`, 0.62)));
+      c.add(text(this, x + 43, y, '+', 20, CSS.gold));
+      c.add(text(this, W / 2 - 20, -48, t('lv.evo'), 16, CSS.gold, { ox: 1 }));
+      this.tweens.add({
+        targets: c.list[1],
+        scale: SCALE[`ic_${id}`] * 1.5,
+        duration: 480,
+        yoyo: true,
+        repeat: -1,
+      });
+    } else if (d) {
+      if (hint >= 0) {
+        const q = CARDS[hint].id;
+        c.add([
+          icon(this, W / 2 - 34, H / 2 - 28, `ic_${q}`, 0.6),
+          text(this, W / 2 - 58, H / 2 - 27, t('lv.hint'), 13.5, '#ffb0cc', { ox: 1, max: 150 }),
+        ]);
+      }
       const pips = this.add.graphics();
       for (let k = 0; k < d.max; k++) {
         const px = x + 9 + k * 22;

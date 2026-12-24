@@ -1,21 +1,47 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ARENAS, ARENA_IDS, arenaNow, lockOf, SKY_AT } from '../../arena/src/arenas';
-import { AI, ARENA, CARDS, ENEMIES, ULT } from '../../arena/src/config';
+import {
+  AI,
+  ARENA,
+  BOSS_IDS,
+  CARD_INDEX,
+  CARDS,
+  E,
+  ENEMIES,
+  ROLES,
+  ULT,
+  type CardId,
+  type EnemyId,
+} from '../../arena/src/config';
 import { dicts } from '../../arena/src/i18n';
+import { dayOf, GIFTS, modsOf, questValue, takeGift, turnDay } from '../../arena/src/meta/daily';
+import {
+  claim,
+  GOALS,
+  lockedCards,
+  modeLock,
+  nearest,
+  pending,
+  soulSlots,
+  tallyOf,
+} from '../../arena/src/meta/goals';
 import { DUEL, FURY, type ModeId } from '../../arena/src/modes';
-import { newSave, parseSave, settle } from '../../arena/src/save';
+import { moonMax, newSave, parseSave, reckon, settle, type RunResult } from '../../arena/src/save';
 import { Bot } from '../../arena/src/sim/Bot';
-import { roll, take } from '../../arena/src/sim/cards';
+import { evoReady, roll, take } from '../../arena/src/sim/cards';
+import { duelOrder, pickBosses, pickCast } from '../../arena/src/sim/cast';
+import { strike } from '../../arena/src/sim/combat';
+import { dropAt } from '../../arena/src/sim/drops';
 import { spawnAt } from '../../arena/src/sim/enemies';
 import { EV } from '../../arena/src/sim/events';
-import { NO_FORGE } from '../../arena/src/sim/stats';
 import { World } from '../../arena/src/sim/World';
+import { Rng } from '../../src/systems/Rng';
 import { logicalSize } from '../../arena/src/ui/view';
 
 const DT = 1 / 60;
 function play(seed: number, sec: number): World {
-  const w = new World(seed, { ...NO_FORGE });
+  const w = new World(seed);
   const bot = new Bot();
   for (let i = 0; i < sec * 60 && !w.over; i++) {
     bot.think(w, DT);
@@ -46,7 +72,7 @@ describe('Arena simülasyonu', () => {
   });
 
   it('ulti dolmadan atılmaz, dolunca çevredekileri biçer', () => {
-    const w = new World(1, { ...NO_FORGE });
+    const w = new World(1);
     w.cap = 0;
     expect(w.castUlt()).toBe(false);
     for (let i = 0; i < 8; i++) spawnAt(w, 0, w.p.x + 60 + i * 8, w.p.y);
@@ -59,7 +85,7 @@ describe('Arena simülasyonu', () => {
   });
 
   it('dev, yere vurduktan sonra kalakalır', () => {
-    const w = new World(1, { ...NO_FORGE });
+    const w = new World(1);
     w.cap = 0;
     w.p.maxHp = w.p.hp = 1e6;
     const e = spawnAt(w, 4, w.p.x + 40, w.p.y)!;
@@ -73,7 +99,7 @@ describe('Arena simülasyonu', () => {
   });
 
   it('kartlar: üç farklı seçenek, alınan işlenir', () => {
-    const w = new World(5, { ...NO_FORGE });
+    const w = new World(5);
     const out: number[] = [];
     for (let i = 0; i < 40; i++) {
       roll(w, out);
@@ -82,6 +108,316 @@ describe('Arena simülasyonu', () => {
     }
     expect(w.picks.reduce((a, b) => a + b, 0)).toBeGreaterThan(30);
     CARDS.forEach((c, i) => expect(w.picks[i]).toBeLessThanOrEqual(c.max));
+  });
+});
+
+/** Boş bir dünya: kapılardan kimse çıkmaz */
+function empty(seed = 1, set = {}): World {
+  const w = new World(seed, set);
+  w.cap = 0;
+  w.nextBoss = w.nextElite = w.nextRush = w.nextGold = 1e9;
+  w.p.hp = w.p.maxHp = 1e6;
+  return w;
+}
+const run = (w: World, sec: number, ix = 0, iy = 0, each?: () => void): void => {
+  for (let i = 0; i < sec * 60 && !w.over; i++) {
+    w.step(DT, ix, iy);
+    each?.();
+  }
+};
+const own = (w: World, cards: Partial<Record<CardId, number>>): void => {
+  for (const [k, n] of Object.entries(cards)) w.picks[CARD_INDEX[k as CardId]] = n;
+  w.derive();
+};
+
+describe('Yeni canavarlar', () => {
+  it('kadro: her göreve kendi listesinden canavar, görülmemişler öne', () => {
+    const seen = new Set<string>();
+    for (let s = 0; s < 40; s++) {
+      const c = pickCast(new Rng(s), undefined, new Set(['hound', 'wraith']));
+      for (const [role, id] of Object.entries(c.first))
+        expect(ROLES[role as keyof typeof ROLES]).toContain(id);
+      for (const id of Object.values(c.first)) seen.add(id);
+    }
+    expect(seen.size).toBeGreaterThan(9);
+    expect(
+      pickCast(new Rng(3), new Set<EnemyId>(['imp', 'bat', 'claw', 'horned', 'brute', 'split'])).first.fast,
+    ).toBe('bat');
+  });
+
+  it('muhafız önden geleni karşılar, arkadan geleni yer', () => {
+    const w = empty();
+    w.p.slashCd = 1e9;
+    const e = spawnAt(w, E.guard, w.p.x + 60, w.p.y)!;
+    e.ang = Math.PI;
+    const hp = e.hp;
+    strike(w, e, 10, 1, 0, 0, true);
+    const front = hp - e.hp;
+    e.hp = hp;
+    e.ang = 0;
+    strike(w, e, 10, 1, 0, 0, true);
+    expect(front).toBeLessThan((hp - e.hp) * 0.5);
+  });
+
+  it('oburcuk bölünür, kor kafa kesilince yanındakileri yakar, koza çatlar', () => {
+    const w = empty();
+    w.p.slashCd = 1e9;
+    strike(w, spawnAt(w, E.split, 300, 300)!, 1e6, 1, 0, 0);
+    expect(w.enemies.count).toBe(3);
+    w.enemies.releaseAll();
+    const near = spawnAt(w, E.imp, -300, 300)!;
+    run(w, 0.05);
+    strike(w, spawnAt(w, E.wisp, -280, 300)!, 1e6, 1, 0, 0);
+    run(w, 0.4);
+    expect(near.active).toBe(false);
+    w.enemies.releaseAll();
+    spawnAt(w, E.egg, 400, -300);
+    run(w, AI.eggSec + 0.2);
+    expect(w.enemies.count).toBe(2);
+    expect(w.enemies.items[0].type).not.toBe(E.egg);
+  });
+
+  it('hazine iblisi kaçar; yakalanınca ikramiyeli sandık bırakır', () => {
+    const w = empty();
+    w.p.slashCd = 1e9;
+    const e = spawnAt(w, E.gold, w.p.x + 80, w.p.y)!;
+    run(w, 1);
+    expect(Math.hypot(e.x - w.p.x, e.y - w.p.y)).toBeGreaterThan(120);
+    strike(w, e, 1e6, 1, 0, 0);
+    const chest = w.gems.items.slice(0, w.gems.count).find((g) => g.kind === 4)!;
+    expect(chest.v).toBeGreaterThanOrEqual(3);
+    expect(w.tally.gold).toBe(1);
+  });
+});
+
+describe("Boss'lar", () => {
+  it("sıra: üçüncüsü Kral; Boss Yarışı'nda sekizi de birer kez", () => {
+    for (let s = 0; s < 20; s++) {
+      const l = pickBosses(new Rng(s));
+      expect(l[2]).toBe('king');
+      expect([...l].sort()).toEqual([...BOSS_IDS].sort());
+      const d = duelOrder(new Rng(s));
+      expect(d.at(-1)).toBe('king');
+      expect([...d].sort()).toEqual([...BOSS_IDS].sort());
+    }
+    expect(pickBosses(new Rng(1), {}, new Set(BOSS_IDS.filter((b) => b !== 'twin')))).not.toContain('twin');
+  });
+
+  it.each([...BOSS_IDS])('%s: bütün saldırıları döner, arenadan çıkmaz, oyuncuya vurabilir', (id) => {
+    const w = empty(3, { bosses: [id] });
+    w.nextBoss = 0;
+    const used = new Set<number>();
+    let hurts = 0;
+    let out = 0;
+    run(w, 60, 0, 0, () => {
+      const b = w.boss;
+      if (!b) return;
+      w.p.slashCd = 1e9;
+      if (b.act === 2) used.add(b.atk % ENEMIES[b.type].attacks!.length);
+      if (b.enter <= 0) out = Math.max(out, Math.abs(b.x) - ARENA.hw, Math.abs(b.y) - ARENA.hh);
+      hurts = w.tally.hurts;
+      expect(Number.isFinite(b.x + b.y + b.hp + b.z)).toBe(true);
+    });
+    expect(used.size).toBe(ENEMIES[E[id]].attacks!.length);
+    expect(hurts).toBeGreaterThan(5);
+    expect(out).toBeLessThan(1);
+  });
+
+  it('devrilen boss ruhunu bırakır; seviyesi önceki devirişlere bakar', () => {
+    const w = empty(1, { bosses: ['terror'], kills: { terror: 2 } });
+    w.nextBoss = 0;
+    run(w, 1.5);
+    expect(w.st.dashMax).toBe(1);
+    strike(w, w.boss!, 1e9, 1, 0, 0);
+    expect(w.souls[E.terror]).toBe(2);
+    expect(w.st.dashMax).toBe(2);
+    expect(w.p.dashN).toBe(2);
+    expect(w.dash(1, 0)).toBe(true);
+    run(w, 0.3);
+    expect(w.dash(1, 0)).toBe(true);
+    run(w, 0.3);
+    expect(w.dash(1, 0)).toBe(false);
+  });
+});
+
+describe('Evrimler ve ruhlar', () => {
+  it('koşulu tutan evrim seçimde hep başta gelir', () => {
+    const w = empty();
+    const out: number[] = [];
+    own(w, { wave: 5 });
+    expect(evoReady(w, CARD_INDEX.storm)).toBe(false);
+    own(w, { reach: 1 });
+    roll(w, out);
+    expect(out[0]).toBe(CARD_INDEX.storm);
+    take(w, out[0]);
+    expect(w.st.evo.storm).toBe(true);
+    roll(w, out);
+    expect(out).not.toContain(CARD_INDEX.storm);
+  });
+
+  it.each([
+    ['storm', { wave: 5, reach: 1 }],
+    ['judge', { bolt: 5, crit: 1 }],
+    ['bastion', { orbit: 5, armor: 1 }],
+    ['cyclone', { whirl: 5, edge: 1 }],
+    ['thousand', { twin: 3, swift: 1 }],
+    ['phantom', { dash: 5, boots: 1 }],
+  ] as const)('%s daha çok hasar verir', (evo, cards) => {
+    const deal = (on: boolean): number => {
+      const w = empty(4);
+      own(w, { ...cards, ...(on ? { [evo]: 1 } : {}) });
+      for (let i = 0; i < 40; i++) {
+        const e = spawnAt(
+          w,
+          E.brute,
+          w.p.x + Math.cos(i) * (70 + i * 3),
+          w.p.y + Math.sin(i) * (70 + i * 3),
+        )!;
+        e.hp = e.maxHp = 1e7;
+      }
+      let sum = 0;
+      for (let k = 0; k < 6; k++) {
+        w.dash(k % 2 ? 1 : -1, 0);
+        run(w, 1);
+      }
+      for (let i = 0; i < w.enemies.count; i++) sum += 1e7 - w.enemies.items[i].hp;
+      return sum;
+    };
+    expect(deal(true)).toBeGreaterThan(deal(false) * 1.1);
+  });
+
+  it('ruhlar: ateş izi yakar, cadı can verir, taş sarsar, kilitli kart çıkmaz', () => {
+    const w = empty(1, { souls: { cerberus: 1, witch: 3, golem: 1 }, locked: ['bolt'] });
+    w.p.slashCd = 1e9;
+    run(w, 0.5, 1, 0);
+    expect(w.zones.items.slice(0, w.zones.count).some((z) => z.kind === 6)).toBe(true);
+    w.p.hp = 10;
+    for (let i = 0; i < 8; i++) strike(w, spawnAt(w, E.imp, 500, 500)!, 1e6, 1, 0, 0);
+    expect(w.p.hp).toBeCloseTo(13);
+    expect(w.st.quake).toBeGreaterThan(0);
+    const out: number[] = [];
+    for (let i = 0; i < 60; i++) {
+      roll(w, out);
+      expect(out).not.toContain(CARD_INDEX.bolt);
+    }
+    w.fresh = CARD_INDEX.bolt;
+    w.open[CARD_INDEX.bolt] = true;
+    roll(w, out);
+    expect(out).toContain(CARD_INDEX.bolt);
+  });
+
+  it('ikramiyeli sandık: değeri kadar yükseltme birden', () => {
+    const w = empty();
+    dropAt(w, 4, w.p.x, w.p.y - 12, 5, 0);
+    run(w, 0.1);
+    expect(w.jackpots).toHaveLength(1);
+    expect(w.jackpots[0]).toHaveLength(5);
+    expect(w.picks.reduce((a, b) => a + b, 0)).toBe(5);
+    expect(w.pending).toBe(0);
+  });
+});
+
+describe('Hedefler, günlük ve kayıt', () => {
+  const result = (w: World, over: Partial<RunResult> = {}): RunResult => ({
+    t: w.t,
+    kills: w.kills,
+    lv: w.p.lv,
+    combo: w.comboBest,
+    gold: 10,
+    champion: w.champion,
+    mode: w.mode,
+    bosses: w.bossKills,
+    bossT: w.bossDown,
+    done: w.done,
+    tally: tallyOf(w),
+    seen: ['imp', 'hound'],
+    ...over,
+  });
+
+  it('yeni oyuncu: kartlar ve modlar kilitli; koşu sonunda açılır, ruh kuşanılır', () => {
+    const s = newSave();
+    expect(lockedCards(s)).toHaveLength(6);
+    expect(modeLock('boss', s)).not.toBeNull();
+    const w = empty(2, { bosses: ['golem'] });
+    w.nextBoss = 0;
+    run(w, 1.3);
+    strike(w, w.boss!, 1e9, 1, 0, 0);
+    w.t = 71;
+    w.kills = 160;
+    const out = reckon(s, result(w));
+    const ids = out.goals.map((q) => q.id);
+    expect(ids).toEqual(expect.arrayContaining(['time60', 'kills150', 'bosses1']));
+    expect(out.souls).toEqual([{ id: 'golem', n: 1 }]);
+    expect(s.worn).toEqual(['golem']);
+    expect(modeLock('boss', s)).toBeNull();
+    expect(lockedCards(s)).not.toContain('orbit');
+    expect(s.seen).toEqual(['imp', 'hound']);
+    // Aynı hedef ikinci kez ödül vermez
+    expect(claim(s, out.goals)).toBe(0);
+    expect(parseSave(JSON.stringify(s))).toEqual(s);
+  });
+
+  it("Kral'dan sonra Kızıl Ay basamakları tek tek açılır", () => {
+    const s = newSave();
+    s.runs = 5;
+    expect(moonMax(s)).toBe(0);
+    const w = empty(2);
+    w.champion = true;
+    expect(reckon(s, result(w)).moon).toBe(1);
+    expect(moonMax(s)).toBe(1);
+    const w2 = empty(2, { moon: 1 });
+    w2.champion = true;
+    expect(reckon(s, result(w2)).moon).toBe(2);
+    expect(s.moon.won).toBe(1);
+    expect(new World(1, { moon: 5 }).dmgMul).toBeGreaterThan(new World(1).dmgMul);
+  });
+
+  it('en yakın hedefler: aynı ölçünün ilki, en ilerlemiş olan başta', () => {
+    const s = newSave();
+    s.best.t = 140;
+    s.goals = ['time60'];
+    const l = nearest(s, 3);
+    expect(l[0].q.id).toBe('time150');
+    expect(new Set(l.map((x) => x.q.m)).size).toBe(l.length);
+    expect(new Set(GOALS.map((q) => q.id)).size).toBe(GOALS.length);
+  });
+
+  it('eski kayıt: ulaşılmış hedefler baştan tamam, bozuk alan düşürmez', () => {
+    const s = parseSave('{"gold":10,"runs":9,"champ":1,"best":{"t":262,"kills":812,"lv":17,"combo":140}}');
+    expect(s.goals).toEqual(expect.arrayContaining(['time60', 'kills150', 'combo60', 'bosses1', 'runs3']));
+    expect(pending(s)).toHaveLength(0);
+    expect(lockedCards(s)).toHaveLength(0);
+    const bad = parseSave(
+      '{"runs":2,"stat":{"kills":"x"},"souls":{"golem":-3,"yok":4,"king":2},"worn":["king","twin","king"],"goals":["yok",3,"souls2"],"moon":{"on":9},"day":{"id":"bugün"}}',
+    );
+    expect([bad.stat.kills, bad.souls, bad.worn, bad.goals, bad.moon.on, bad.day.id]).toEqual([
+      0,
+      { king: 2 },
+      ['king'],
+      ['souls2'],
+      0,
+      '',
+    ]);
+    expect(soulSlots(bad)).toBe(2);
+  });
+
+  it('gün: aynı gün aynı savaş; görev bir kez ödenir, hediye günde bir', () => {
+    const d = dayOf('2027-01-05');
+    expect(d).toEqual(dayOf('2027-01-05'));
+    const kinds = new Set(Array.from({ length: 30 }, (_, i) => dayOf(`2027-01-${i + 1}`).twists.join()));
+    expect(kinds.size).toBeGreaterThan(6);
+    expect(Object.values(modsOf(d)).every((v) => v! > 0)).toBe(true);
+    const s = newSave();
+    s.runs = 4;
+    turnDay(s, '2027-01-05');
+    const q = d.quests[0];
+    s.day.stat[q.m] = q.n - 1;
+    expect(questValue(s, q)).toBe(q.n - 1);
+    expect(takeGift(s)).toBe(GIFTS[0]);
+    expect(takeGift(s)).toBe(0);
+    turnDay(s, '2027-01-06');
+    expect(s.day.stat).toEqual({});
+    expect(takeGift(s)).toBe(GIFTS[1]);
   });
 });
 
@@ -98,6 +434,7 @@ describe('Arena görselleri', () => {
       for (const anims of Object.values(t.k))
         for (const views of Object.values(anims)) {
           expect(views.length).toBe(3);
+          expect(views[0].length).toBeGreaterThan(0);
           for (const c of views.flat()) {
             expect(c.length).toBe(7);
             expect(c[0]).toBeLessThan(t.n);
@@ -109,7 +446,12 @@ describe('Arena görselleri', () => {
     const all = readdirSync(dir)
       .filter((n) => n.endsWith('.json'))
       .flatMap((n) => Object.keys((JSON.parse(readFileSync(dir + n, 'utf8')) as { k: object }).k));
-    expect(all.sort()).toEqual(ENEMIES.map((e) => e.id).sort());
+    // Ayna Şövalye'nin sayfası yok: gerçek zamanlı çizilir
+    expect(all.sort()).toEqual(
+      ENEMIES.map((e) => e.id)
+        .filter((id) => id !== 'twin')
+        .sort(),
+    );
   });
 });
 
@@ -137,7 +479,7 @@ describe('Ekran ölçüsü', () => {
 
 describe('Modlar', () => {
   const run = (mode: ModeId, seed: number, sec: number): { w: World; ev: number[] } => {
-    const w = new World(seed, { ...NO_FORGE }, mode);
+    const w = new World(seed, { mode });
     const bot = new Bot();
     const ev: number[] = [];
     for (let i = 0; i < sec * 60 && !w.over; i++) {

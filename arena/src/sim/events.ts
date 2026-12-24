@@ -39,4 +39,24 @@ export const EV = {
   TIMEUP: 36,
   /** Boss Yarışı: mola başladı (v = devrilen boss) */
   REST: 37,
+  /** Çizgi kesik ya da boss kılıcı */
+  CLEAVE: 38,
+  BEAM: 39,
+  /** Kalkana çarpan darbe */
+  BLOCK: 40,
+  /** Hazine iblisi göründü / kaçtı */
+  GOLD_IN: 41,
+  GOLD_OUT: 42,
+  /** Boss ruhu alındı (v = tür) */
+  SOUL: 43,
+  /** Evrim alındı (v = kart) */
+  EVO: 44,
+  /** Sunak attı */
+  PULSE: 45,
+  /** Koza çatladı */
+  HATCH: 46,
+  /** Oyuncunun yarığı, kasırgası */
+  RIFT: 47,
+  /** Gölge ikizin savuruşu (v = açı) */
+  SHADE: 48,
 } as const;

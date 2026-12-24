@@ -54,12 +54,12 @@ export class CutIn {
       .setVisible(false);
   }
 
-  start(kind: Kind, frame: number, name: string, sub: string): void {
+  start(kind: Kind, frame: string, name: string, sub: string): void {
     this.kind = kind;
     const ult = kind === 'ult';
     const tint = ult ? 0x39cdf0 : 0xff3a2a;
     this.bg.setFillStyle(ult ? 0x050f26 : 0x16040a);
-    this.pic.setTexture(FILM.bands, ult ? 'e0' : `b${frame}`);
+    this.pic.setTexture(FILM.bands, ult ? 'e0' : frame);
     this.wind.setTint(ult ? 0x5fdcff : 0xff7a3a);
     this.edges.forEach((e, i) => e.setFillStyle(i < 2 ? tint : 0xffffff));
     this.name

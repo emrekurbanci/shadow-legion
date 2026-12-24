@@ -290,6 +290,80 @@ const FX = {
       for (let i = 0; i < 7; i++) tone('sine', vary(2600, 0.3), 1800, 0.12, 0.035, 0.08 + i * 0.05);
     },
   ],
+  // ---- yeni canavarlar, ruhlar, evrimler ----
+  block: [
+    0.08,
+    () => {
+      tone('square', vary(1850), 1500, 0.07, 0.05);
+      tone('triangle', vary(2700), 2300, 0.16, 0.06);
+      noise(0.05, 0.16, 5200, 2600, 'highpass');
+    },
+  ],
+  cleave: [
+    0.09,
+    () => {
+      noise(0.26, 0.34, 1200, 7200, 'bandpass', 0, undefined, 1.1);
+      tone('sawtooth', 420, 110, 0.2, 0.08);
+      tone('sine', 120, 44, 0.24, 0.24);
+    },
+  ],
+  beam: [
+    0.6,
+    () => {
+      tone('sawtooth', 92, 88, 2.2, 0.1);
+      tone('sawtooth', 139, 131, 2.2, 0.07);
+      tone('sine', 740, 700, 2.1, 0.05);
+      noise(2.2, 0.16, 1200, 2600, 'bandpass', 0, undefined, 1.6);
+    },
+  ],
+  hatch: [
+    0.1,
+    () => {
+      noise(0.12, 0.26, 2400, 500);
+      noise(0.26, 0.2, 700, 160, 'lowpass', 0.05);
+      tone('sine', 300, 90, 0.2, 0.12, 0.04);
+    },
+  ],
+  pulse: [
+    0.3,
+    () => {
+      tone('sine', 74, 52, 0.5, 0.26);
+      tone('sine', 70, 48, 0.4, 0.2, 0.17);
+    },
+  ],
+  goldIn: [0.6, () => [1319, 1568, 2093, 2637].forEach((f, i) => tone('sine', f, f, 0.3, 0.07, i * 0.055))],
+  rift: [
+    0.15,
+    () => {
+      noise(0.3, 0.26, 3000, 9000, 'bandpass', 0, undefined, 1.2);
+      tone('sine', 1500, 300, 0.24, 0.07);
+    },
+  ],
+  soul: [
+    1,
+    () => {
+      for (const [f, at] of [
+        [185, 0],
+        [277, 0.1],
+        [370, 0.2],
+        [554, 0.3],
+        [740, 0.42],
+      ])
+        tone('triangle', f, f * 1.01, 1.1 - at, 0.12, at);
+      noise(1.1, 0.14, 300, 5200, 'bandpass', 0, undefined, 1.4);
+      tone('sine', 62, 40, 0.9, 0.3);
+    },
+  ],
+  evo: [
+    1,
+    () => {
+      for (const f of [175, 262, 349]) tone('sawtooth', f, f * 2, 0.5, 0.06);
+      [698, 880, 1047, 1397, 1760].forEach((f, i) => tone('sine', f, f, 0.6, 0.09, 0.34 + i * 0.05));
+      noise(0.55, 0.26, 400, 8000, 'bandpass', 0, undefined, 0.8);
+      tone('sine', 130, 34, 0.7, 0.44, 0.36);
+    },
+  ],
+  goal: [0.4, () => [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, 0.34, 0.13, i * 0.075))],
   // ---- ara sahneler ----
   click: [0.03, () => tone('triangle', 440, 660, 0.05, 0.12)],
   buy: [0.1, () => [392, 587, 784].forEach((f, i) => tone('triangle', f, f, 0.24, 0.13, i * 0.05))],
@@ -341,6 +415,15 @@ const MAP: Partial<Record<number, Sfx>> = {
   [EV.ULT]: 'ult',
   [EV.ULT_HIT]: 'ultHit',
   [EV.ULT_READY]: 'ultReady',
+  [EV.CLEAVE]: 'cleave',
+  [EV.BEAM]: 'beam',
+  [EV.BLOCK]: 'block',
+  [EV.GOLD_IN]: 'goldIn',
+  [EV.SOUL]: 'soul',
+  [EV.EVO]: 'evo',
+  [EV.PULSE]: 'pulse',
+  [EV.HATCH]: 'hatch',
+  [EV.RIFT]: 'rift',
 };
 
 export function playEvents(ev: EventBuf): void {

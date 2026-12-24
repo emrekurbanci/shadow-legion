@@ -13,7 +13,7 @@ export const CSS = {
   violet: '#c79bff',
 } as const;
 
-export const LIMITS = { enemies: 260, shots: 160, gems: 260, fx: 420, texts: 36, zones: 48 } as const;
+export const LIMITS = { enemies: 260, shots: 160, gems: 260, fx: 420, texts: 36, zones: 96 } as const;
 
 export const PLAYER = {
   r: 13,
@@ -117,8 +117,51 @@ export const GATES: readonly { x: number; y: number; dx: number; dy: number }[] 
 ];
 
 // ---------- Sürü ----------
-export type Ai = 'chase' | 'bat' | 'claw' | 'horned' | 'brute' | 'boss';
-export type Attack = 'slam' | 'charge' | 'ring' | 'fan' | 'bats' | 'fire' | 'spiral';
+export type Ai =
+  | 'chase'
+  | 'bat'
+  | 'claw'
+  | 'horned'
+  | 'brute'
+  | 'hound'
+  | 'wisp'
+  | 'wraith'
+  | 'guard'
+  | 'egg'
+  | 'totem'
+  | 'gold'
+  | 'boss';
+export type Attack =
+  | 'slam'
+  | 'charge'
+  | 'ring'
+  | 'fan'
+  | 'bats'
+  | 'fire'
+  | 'spiral'
+  /** İç içe halkalar hâlinde yükselen taşlar */
+  | 'pillars'
+  /** Oyuncunun gittiği yere art arda kaya */
+  | 'boulder'
+  /** Ağ: içinde yavaşlanır */
+  | 'web'
+  | 'eggs'
+  /** Sıçrar, oyuncunun üstüne iner */
+  | 'leap'
+  /** Peşinden gelen kan küreleri */
+  | 'orbs'
+  /** Dönen ışın */
+  | 'beam'
+  /** Kaybolur, başka yerde belirir */
+  | 'blink'
+  | 'breath'
+  | 'howl'
+  /** Arka arkaya çizgi boyunca atılma */
+  | 'slashes'
+  | 'waves'
+  /** Gölge ikizler: arenayı kesen çizgiler */
+  | 'clones'
+  | 'whirl';
 
 export interface EnemyDef {
   id: string;
@@ -138,6 +181,12 @@ export interface EnemyDef {
   /** Boss saldırı sırası */
   attacks?: Attack[];
   every?: number;
+  /** Art arda kaç hücum daha (öfkeliyken bir fazla) */
+  chain?: number;
+  /** Boss bu uzaklıkta durur */
+  keep?: number;
+  /** Yerden biter: kapıdan girmez */
+  ground?: boolean;
 }
 
 export const ENEMIES: readonly EnemyDef[] = [
@@ -169,11 +218,99 @@ export const ENEMIES: readonly EnemyDef[] = [
     tall: 88,
     color: 0x6b7494,
   },
+  // Kurt sürüsü: çevrende döner, sırayla atılır
+  {
+    id: 'hound',
+    ai: 'hound',
+    r: 15,
+    hp: 34,
+    spd: 168,
+    dmg: 9,
+    xp: 2,
+    mass: 0.15,
+    tall: 50,
+    color: 0x8a4ad0,
+    group: 3,
+  },
+  // Kor Kafa: dibine gelir, patlar; yakındaki iblisleri de yakar
+  { id: 'wisp', ai: 'wisp', r: 13, hp: 22, spd: 104, dmg: 0, xp: 2, mass: 0.1, tall: 66, color: 0xffa03a },
+  // Oburcuk: ölünce üç iblise bölünür
+  { id: 'split', ai: 'chase', r: 21, hp: 115, spd: 50, dmg: 14, xp: 4, mass: 0.6, tall: 74, color: 0x9ab83a },
+  // Koza: vaktinde kırılmazsa çatlar
+  {
+    id: 'egg',
+    ai: 'egg',
+    r: 18,
+    hp: 52,
+    spd: 0,
+    dmg: 0,
+    xp: 4,
+    mass: 1,
+    tall: 50,
+    color: 0xe0405a,
+    group: 3,
+    ground: true,
+  },
+  // Kan Sunağı: çevresindekileri coşturur
+  {
+    id: 'totem',
+    ai: 'totem',
+    r: 20,
+    hp: 175,
+    spd: 0,
+    dmg: 0,
+    xp: 9,
+    mass: 1,
+    tall: 100,
+    color: 0xe0203a,
+    ground: true,
+  },
+  // Ağıtçı: silinir, yanında belirir, tırpanını savurur
+  {
+    id: 'wraith',
+    ai: 'wraith',
+    r: 15,
+    hp: 56,
+    spd: 78,
+    dmg: 10,
+    xp: 3,
+    mass: 0.3,
+    tall: 92,
+    color: 0x3fd6b0,
+  },
+  // Muhafız: önden gelen darbeyi kalkanıyla karşılar
+  {
+    id: 'guard',
+    ai: 'guard',
+    r: 17,
+    hp: 105,
+    spd: 50,
+    dmg: 13,
+    xp: 5,
+    mass: 0.55,
+    tall: 86,
+    color: 0x6a8ad8,
+  },
+  // Hazine iblisi: kaçar, yakalarsan sandık bırakır
+  {
+    id: 'gold',
+    ai: 'gold',
+    r: 15,
+    hp: 95,
+    spd: 150,
+    dmg: 0,
+    xp: 12,
+    mass: 0.35,
+    tall: 58,
+    color: 0xffc83a,
+    gold: 40,
+  },
+  // Boss canı koşudaki sırasına göre belirlenir (BOSS_HP); buradaki `hp` onun çarpanıdır
   {
     id: 'chainbreaker',
     ai: 'boss',
     r: 44,
-    hp: 2300,
+    hp: 1,
     spd: 58,
     dmg: 18,
     xp: 40,
@@ -188,7 +325,7 @@ export const ENEMIES: readonly EnemyDef[] = [
     id: 'terror',
     ai: 'boss',
     r: 40,
-    hp: 5600,
+    hp: 0.95,
     spd: 74,
     dmg: 20,
     xp: 60,
@@ -200,10 +337,89 @@ export const ENEMIES: readonly EnemyDef[] = [
     every: 1.9,
   },
   {
+    id: 'golem',
+    ai: 'boss',
+    r: 48,
+    hp: 1.12,
+    spd: 46,
+    dmg: 20,
+    xp: 50,
+    mass: 1,
+    tall: 160,
+    color: 0x4ad8e8,
+    gold: 60,
+    attacks: ['pillars', 'boulder', 'charge', 'slam', 'pillars', 'boulder'],
+    every: 2.1,
+    chain: 1,
+  },
+  {
+    id: 'brood',
+    ai: 'boss',
+    r: 50,
+    hp: 1,
+    spd: 82,
+    dmg: 18,
+    xp: 50,
+    mass: 1,
+    tall: 150,
+    color: 0xe0407a,
+    gold: 60,
+    attacks: ['web', 'leap', 'eggs', 'fan', 'leap', 'web', 'leap'],
+    every: 1.9,
+  },
+  {
+    id: 'witch',
+    ai: 'boss',
+    r: 32,
+    hp: 0.85,
+    spd: 70,
+    dmg: 16,
+    xp: 60,
+    mass: 1,
+    tall: 175,
+    color: 0xff2a4a,
+    gold: 80,
+    attacks: ['orbs', 'blink', 'spiral', 'beam', 'blink', 'ring', 'orbs'],
+    every: 1.5,
+    keep: 215,
+  },
+  {
+    id: 'cerberus',
+    ai: 'boss',
+    r: 48,
+    hp: 1.05,
+    spd: 96,
+    dmg: 21,
+    xp: 60,
+    mass: 1,
+    tall: 140,
+    color: 0xff8a2a,
+    gold: 80,
+    attacks: ['charge', 'breath', 'leap', 'howl', 'charge', 'fire', 'breath'],
+    every: 1.6,
+    chain: 1,
+  },
+  {
+    id: 'twin',
+    ai: 'boss',
+    r: 20,
+    hp: 0.82,
+    spd: 150,
+    dmg: 15,
+    xp: 60,
+    mass: 1,
+    tall: 112,
+    color: 0xb05aff,
+    gold: 80,
+    attacks: ['slashes', 'waves', 'whirl', 'clones', 'slashes', 'waves'],
+    every: 1.1,
+    chain: 2,
+  },
+  {
     id: 'king',
     ai: 'boss',
     r: 40,
-    hp: 11500,
+    hp: 1,
     spd: 66,
     dmg: 24,
     xp: 90,
@@ -213,6 +429,7 @@ export const ENEMIES: readonly EnemyDef[] = [
     gold: 150,
     attacks: ['charge', 'fire', 'spiral', 'slam', 'charge', 'fire', 'ring'],
     every: 1.7,
+    chain: 1,
   },
 ];
 export const E = {
@@ -221,11 +438,36 @@ export const E = {
   claw: 2,
   horned: 3,
   brute: 4,
-  chainbreaker: 5,
-  terror: 6,
-  king: 7,
+  hound: 5,
+  wisp: 6,
+  split: 7,
+  egg: 8,
+  totem: 9,
+  wraith: 10,
+  guard: 11,
+  gold: 12,
+  chainbreaker: 13,
+  terror: 14,
+  golem: 15,
+  brood: 16,
+  witch: 17,
+  cerberus: 18,
+  twin: 19,
+  king: 20,
 } as const;
 export type EnemyId = keyof typeof E;
+/** Boss'lar: her birinin bir ruhu var */
+export const BOSS_IDS = [
+  'chainbreaker',
+  'golem',
+  'brood',
+  'terror',
+  'witch',
+  'cerberus',
+  'twin',
+  'king',
+] as const satisfies readonly EnemyId[];
+export type BossId = (typeof BOSS_IDS)[number];
 
 export const AI = {
   /** Pençeli: bu uzaklıkta büzülür, sonra atılır */
@@ -247,6 +489,45 @@ export const AI = {
   /** Vurduktan sonra yerde kalakaldığı süre */
   bruteRest: 0.4,
   bruteDmg: 15,
+  /** Kurt: bu uzaklıkta döner, sırası gelince büzülüp atılır */
+  houndR: 165,
+  houndWind: 0.4,
+  houndLeap: 0.42,
+  houndSpd: 520,
+  houndCd: 2.7,
+  /** Kor Kafa: fitil, patlama */
+  wispRange: 58,
+  wispFuse: 0.55,
+  wispR: 82,
+  wispDmg: 17,
+  /** Patlamanın iblislere hasarı (oyuncunun hasar çarpanıyla) */
+  wispBurn: 60,
+  /** Koza: çatlama süresi */
+  eggSec: 6.5,
+  /** Sunak: coşku yarıçapı, aralığı, süresi */
+  totemR: 235,
+  totemEvery: 3.4,
+  totemSec: 3.2,
+  totemHaste: 1.42,
+  /** Ağıtçı: silinme, belirme uzaklığı, tırpan */
+  wraithRange: 300,
+  wraithFade: 0.45,
+  wraithNear: 62,
+  wraithWind: 0.62,
+  wraithR: 84,
+  wraithDmg: 15,
+  wraithCd: 3.6,
+  /** Muhafız: önden gelen hasarın geçen payı, kalkan darbesi */
+  guardBlock: 0.18,
+  guardRange: 84,
+  guardWind: 0.5,
+  guardBash: 0.4,
+  guardSpd: 300,
+  guardCd: 3.1,
+  /** Hazine iblisi: kaçışı, görünme aralığı */
+  goldSec: 15,
+  goldFirst: 62,
+  goldEvery: 95,
 } as const;
 
 export const BOSS = {
@@ -274,36 +555,117 @@ export const BOSS = {
   spiralTurn: 1.7,
   spiralSpd: 135,
   batsN: 10,
+  /** Taş halkaları: iç içe kaç halka, aralarındaki süre */
+  pillarN: 3,
+  pillarGap: 0.42,
+  pillarR: 40,
+  pillarDmg: 16,
+  boulderN: 4,
+  boulderGap: 0.45,
+  boulderR: 66,
+  boulderDmg: 17,
+  webN: 4,
+  webR: 74,
+  webSec: 6,
+  /** Ağın içinde hız */
+  webSlow: 0.45,
+  eggN: 4,
+  leapSec: 0.78,
+  leapR: 128,
+  leapDmg: 20,
+  orbN: 4,
+  orbSpd: 128,
+  orbTurn: 1.7,
+  orbSec: 5,
+  orbDmg: 12,
+  /** Işın: uyarı, dönme süresi ve açısı, boyu, kalınlığı */
+  beamWarn: 0.75,
+  beamSec: 2.3,
+  beamTurn: 1.15,
+  beamLen: 620,
+  beamW: 17,
+  beamDmg: 17,
+  blinkR: 235,
+  breathSec: 1.5,
+  breathGap: 0.07,
+  breathCone: 0.62,
+  breathSpd: 290,
+  breathLife: 1.05,
+  howlN: 3,
+  /** Yanan toprak */
+  burnR: 30,
+  burnSec: 3.2,
+  burnDmg: 7,
+  /** Ayna Şövalye'nin çizgi kesikleri */
+  lineWarn: 0.52,
+  lineLen: 330,
+  lineW: 30,
+  lineDmg: 18,
+  cloneN: 5,
+  waveN: 3,
+  waveSpdE: 330,
+  /** Uzun süren dövüşte de öfkelenir: zayıf güçle gelen de dövüşün tamamını görür */
+  rageAt: 42,
   /** Canı bunun altına inince hızlanır */
   rage: 0.45,
   rageMul: 1.35,
 } as const;
 
+/** Boss'un çağırdığı canavarlar: resimleri onunla birlikte iner */
+export const BOSS_KIN: Partial<Record<BossId, readonly EnemyId[]>> = {
+  brood: ['egg', 'claw'],
+  cerberus: ['hound'],
+  terror: ['bat'],
+};
+
+/** Sürüdeki görevler: her koşuda bu görevlere başka canavarlar gelir */
+export type Role = 'swarm' | 'fast' | 'lunge' | 'shoot' | 'heavy' | 'odd';
+export const ROLES: Record<Role, readonly EnemyId[]> = {
+  swarm: ['imp'],
+  fast: ['bat', 'hound'],
+  lunge: ['claw', 'wraith'],
+  shoot: ['horned', 'wisp'],
+  heavy: ['brute', 'guard'],
+  odd: ['split', 'egg', 'totem'],
+};
+/** Kapıda küçük iblise göre ne kadar az gelir: tehlikesi ve canı yüksek olan seyrek çıkar */
+export const SHARE: Partial<Record<EnemyId, number>> = {
+  hound: 0.55,
+  wisp: 1.35,
+  wraith: 0.8,
+  guard: 1.25,
+  egg: 0.5,
+  totem: 0.34,
+};
 export interface Phase {
   from: number;
   /** Saniyede doğan */
   rate: number;
-  mix: Partial<Record<EnemyId, number>>;
+  mix: Partial<Record<Role, number>>;
 }
 export const PHASES: readonly Phase[] = [
-  { from: 0, rate: 1.7, mix: { imp: 1 } },
-  { from: 20, rate: 2.5, mix: { imp: 5, bat: 1 } },
-  { from: 50, rate: 3.1, mix: { imp: 6, bat: 1.1, claw: 1.2 } },
-  { from: 85, rate: 3.7, mix: { imp: 6, bat: 1.2, claw: 1.3, horned: 0.6 } },
-  { from: 130, rate: 4.4, mix: { imp: 6, bat: 1.3, claw: 1.7, horned: 0.9, brute: 0.45 } },
-  { from: 200, rate: 5.2, mix: { imp: 6, bat: 1.5, claw: 2.6, horned: 1.6, brute: 0.8 } },
-  { from: 300, rate: 6.1, mix: { imp: 5, bat: 1.6, claw: 3.2, horned: 2, brute: 1.2 } },
-  { from: 420, rate: 7, mix: { imp: 4, bat: 1.8, claw: 3.6, horned: 2.4, brute: 1.7 } },
+  { from: 0, rate: 1.7, mix: { swarm: 1 } },
+  { from: 18, rate: 2.5, mix: { swarm: 5, fast: 1 } },
+  { from: 45, rate: 3.1, mix: { swarm: 6, fast: 1.1, lunge: 1.2 } },
+  { from: 80, rate: 3.7, mix: { swarm: 6, fast: 1.2, lunge: 1.3, shoot: 0.6 } },
+  { from: 125, rate: 4.4, mix: { swarm: 6, fast: 1.3, lunge: 1.5, shoot: 0.8, heavy: 0.42, odd: 0.32 } },
+  { from: 200, rate: 5.2, mix: { swarm: 6, fast: 1.5, lunge: 2.3, shoot: 1.4, heavy: 0.75, odd: 0.55 } },
+  { from: 300, rate: 6.1, mix: { swarm: 5, fast: 1.6, lunge: 2.9, shoot: 1.8, heavy: 1.1, odd: 0.7 } },
+  { from: 420, rate: 7, mix: { swarm: 4, fast: 1.8, lunge: 3.3, shoot: 2.2, heavy: 1.6, odd: 0.85 } },
 ];
+/** Bu saniyeden sonra her göreve ikinci bir tür de katılır */
+export const SECOND_WIND = 235;
+/** Kurtlar bundan önce gelmez: ilk dakika yarasalarındır */
+export const WOLF_AT = 50;
 
 export const SPAWN = {
   /** Zamanla can ve hasar artışı */
   hpPerSec: 1 / 95,
-  hpLate: 1 / 70_000,
-  dmgPerSec: 1 / 520,
+  hpLate: 1 / 13_000,
+  dmgPerSec: 1 / 300,
   /** Kral devrildikten sonraki sonsuz sürüde hasar giderek hızlanır */
   endless: 480,
-  dmgLate: 1 / 26_000,
+  dmgLate: 1 / 9_000,
   ratePerSec: 1 / 420,
   /** Oyuncuya bundan yakın kapıdan çıkmazlar */
   gateMin: 230,
@@ -322,12 +684,15 @@ export const SPAWN = {
 } as const;
 
 /** Boss takvimi (sn); sonrasında her `loop` saniyede biri güçlenerek döner */
-export const BOSSES: readonly { at: number; id: EnemyId }[] = [
-  { at: 120, id: 'chainbreaker' },
-  { at: 270, id: 'terror' },
-  { at: 430, id: 'king' },
-];
+export const BOSS_AT = [120, 270, 430] as const;
+/** Sıradaki boss'un canı: ilk, ikinci, Kral */
+export const BOSS_HP = [2700, 11000, 25000] as const;
 export const BOSS_LOOP = { every: 110, hp: 0.55, wave: 0.4 } as const;
+/** İlk iki boss bu havuzlardan gelir; üçüncüsü hep Kral */
+export const BOSS_POOL: readonly (readonly BossId[])[] = [
+  ['chainbreaker', 'golem', 'brood'],
+  ['terror', 'witch', 'cerberus', 'twin'],
+];
 
 // ---------- Yükseltme kartları ----------
 export type CardId =
@@ -345,7 +710,10 @@ export type CardId =
   | 'boots'
   | 'magnet'
   | 'dash'
-  | 'armor';
+  | 'armor'
+  | EvoId;
+/** Evrimler: son seviyedeki kart, eşiyle birleşir */
+export type EvoId = 'storm' | 'judge' | 'bastion' | 'cyclone' | 'thousand' | 'phantom';
 export interface CardDef {
   id: CardId;
   max: number;
@@ -353,8 +721,10 @@ export interface CardDef {
   per: number;
   /** Açıklamada görünen sayı */
   show: number;
-  kind: 'blade' | 'rune' | 'body';
+  kind: 'blade' | 'rune' | 'body' | 'evo';
   weight?: number;
+  /** Evrimin koşulu: son seviyede olması gereken kart ve eşi */
+  from?: readonly [CardId, CardId];
 }
 export const CARDS: readonly CardDef[] = [
   { id: 'edge', max: 5, per: 0.16, show: 16, kind: 'blade' },
@@ -372,7 +742,38 @@ export const CARDS: readonly CardDef[] = [
   { id: 'armor', max: 5, per: 0.07, show: 7, kind: 'body' },
   { id: 'boots', max: 5, per: 0.07, show: 7, kind: 'body' },
   { id: 'magnet', max: 5, per: 0.35, show: 35, kind: 'body' },
+  { id: 'storm', max: 1, per: 1, show: 8, kind: 'evo', from: ['wave', 'reach'] },
+  { id: 'judge', max: 1, per: 1, show: 3, kind: 'evo', from: ['bolt', 'crit'] },
+  { id: 'bastion', max: 1, per: 1, show: 5, kind: 'evo', from: ['orbit', 'armor'] },
+  { id: 'cyclone', max: 1, per: 1, show: 1, kind: 'evo', from: ['whirl', 'edge'] },
+  { id: 'thousand', max: 1, per: 1, show: 6, kind: 'evo', from: ['twin', 'swift'] },
+  { id: 'phantom', max: 1, per: 1, show: 1, kind: 'evo', from: ['dash', 'boots'] },
 ];
+/** Evrimlerin eşlerini bulmak kolaylaşsın: başlanmış yolun kartları daha sık çıkar */
+export const EVO_PULL = 1.7;
+export const EVO = {
+  stormN: 8,
+  stormDmg: 1.35,
+  stormR: 1.3,
+  judgeDmg: 1.25,
+  judgeR: 1.4,
+  judgeHops: 3,
+  judgeHop: 200,
+  judgeFall: 0.5,
+  bastionN: 5,
+  bastionR: 124,
+  cycloneSec: 2.6,
+  cycloneSpd: 92,
+  cycloneR: 78,
+  cycloneDmg: 0.68,
+  cycloneTick: 0.2,
+  flurryN: 6,
+  flurryGap: 0.05,
+  flurryDmg: 0.85,
+  riftDelay: 0.2,
+  riftW: 50,
+  riftDmg: 2.4,
+} as const;
 export const CARD_INDEX = Object.fromEntries(CARDS.map((c, i) => [c.id, i])) as Record<CardId, number>;
 export const CHOICES = 3;
 
@@ -392,3 +793,50 @@ export const forgeCost = (i: number, lv: number): number =>
   Math.round((FORGE[i].cost * Math.pow(FORGE[i].mul, lv)) / 5) * 5;
 /** Koşu sonu: hayatta kalınan her 10 saniye için altın */
 export const GOLD_PER_10S = 1;
+
+// ---------- Ruhlar ----------
+/** Bir boss'un ruhu: 1., 3. ve 6. devirişte güçlenir */
+export const SOUL_NEED = [1, 3, 6] as const;
+export const soulLevel = (kills: number): number => SOUL_NEED.filter((n) => kills >= n).length;
+/** Seviyeye göre etkiler (açıklamada {v} ve {w} olarak görünür) */
+export const SOULS: Record<BossId, { v: readonly number[]; w?: readonly number[] }> = {
+  /** Tam tur düşmanları çeker; daha sert vurur (%) */
+  chainbreaker: { v: [20, 35, 50] },
+  /** Darbe alınca yer sarsılır (hasar); zırh (%) */
+  golem: { v: [120, 190, 280], w: [6, 10, 14] },
+  /** Yakındakiler yavaşlar (%) */
+  brood: { v: [20, 28, 36] },
+  /** Fazladan atılma; dolum hızı (%) */
+  terror: { v: [1, 1, 2], w: [10, 20, 30] },
+  /** Şu kadar leşte 3 can */
+  witch: { v: [14, 11, 8] },
+  /** Koşarken ardında ateş (saniyede hasar) */
+  cerberus: { v: [12, 18, 26] },
+  /** Gölge ikiz: hasarın yüzdesi */
+  twin: { v: [40, 55, 75] },
+  /** Ulti daha çabuk dolar ve daha sert vurur (%) */
+  king: { v: [20, 30, 40] },
+};
+export const SOUL = {
+  pullR: 200,
+  quakeR: 175,
+  webR: 155,
+  trailGap: 0.17,
+  trailSec: 1.5,
+  trailR: 27,
+} as const;
+
+/** Rün sandığı: tek seçim, ya da ikramiye */
+export const CHEST = { three: 0.13, five: 0.03 } as const;
+
+// ---------- Kızıl Ay (Kral'dan sonraki zorluk basamakları) ----------
+export const MOON = {
+  max: 10,
+  hp: 0.14,
+  rate: 0.05,
+  dmg: 0.06,
+  gold: 0.12,
+  rage: 3,
+  heal: 5,
+  elite: 7,
+} as const;

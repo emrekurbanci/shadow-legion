@@ -33,6 +33,7 @@ export class Enemy implements Poolable {
   waveCd = 0;
   orbitCd = 0;
   dashCd = 0;
+  burnCd = 0;
   /** Saldırı durumu: 0 yürüyor, 1 hazırlanıyor, 2 saldırıda */
   act = 0;
   actT = 0;
@@ -44,9 +45,20 @@ export class Enemy implements Poolable {
   chain = 0;
   acc = 0;
   ang = 0;
+  /** Yerden yükseklik (sıçrayan boss) */
+  z = 0;
+  /** Sunağın coşkusu: kalan süre */
+  fury = 0;
+  /** Ağıtçı: görünürlük 0..1 */
+  fade = 1;
+  /** Doğalı geçen süre (koza, hazine iblisi) */
+  age = 0;
 }
 
-/** Yerdeki tehlike. kind: 0 uyarı dairesi (süre bitince patlar), 1 genişleyen halka */
+/**
+ * Yerdeki tehlike. kind: 0 uyarı dairesi (süre bitince patlar), 1 genişleyen halka, 2 ağ, 3 dönen ışın,
+ * 4 yanan toprak, 5 çizgi kesik, 6 oyuncunun ateş izi
+ */
 export class Zone implements Poolable {
   slot = 0;
   _i = 0;
@@ -60,9 +72,14 @@ export class Zone implements Poolable {
   dmg = 0;
   hit = false;
   src = 0;
+  /** Işın ve çizgi: açı, dönme hızı, uyarının kalanı, yarı boy */
+  a = 0;
+  va = 0;
+  wait = 0;
+  len = 0;
 }
 
-/** kind: 0 rün dalgası (dost), 1 ateş topu (düşman) */
+/** kind: 0 rün dalgası, 1 ateş topu (düşman), 2 kasırga, 3 kan küresi (düşman, peşinden gelir), 4 düşman hilali */
 export class Shot implements Poolable {
   slot = 0;
   _i = 0;
@@ -80,7 +97,7 @@ export class Shot implements Poolable {
   src = 0;
 }
 
-/** kind: 0 küçük kristal, 1 büyük kristal, 2 can, 3 altın, 4 rün sandığı */
+/** kind: 0 küçük kristal, 1 büyük kristal, 2 can, 3 altın, 4 rün sandığı (v > 1: ikramiyeli) */
 export class Gem implements Poolable {
   slot = 0;
   _i = 0;
@@ -165,7 +182,12 @@ export class Player {
   combo = 0;
   // Atılma
   dashT = 0;
+  /** Hazır atılma sayısı; `dashCd` sıradakinin dolmasına kalan */
+  dashN = 1;
   dashCd = 0;
+  /** Atılmanın başladığı yer (Hayalet Adım yarığı) */
+  dashX0 = 0;
+  dashY0 = 0;
   dashX = 1;
   dashY = 0;
   safe = 0;

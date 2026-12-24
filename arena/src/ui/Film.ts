@@ -56,7 +56,7 @@ export class Impact {
 /** Dövüşün film dili: ikiye ayrılan bedenler, odak çizgileri, ultinin karartması ve kesikleri. */
 export class Film {
   readonly impact: Impact;
-  private readonly halves: Img[];
+  readonly halves: Img[];
   private readonly night: Phaser.GameObjects.Rectangle;
   private readonly wind: Phaser.GameObjects.TileSprite;
   private readonly lines: Img[];
@@ -64,6 +64,8 @@ export class Film {
   private readonly focus: Img;
   /** Üç boyutlu şövalyenin hazır duruşları: doku adları, tutunma noktası, ölçek */
   figure: { keys: string[]; ox: number; oy: number; k: number } | null = null;
+  /** Sayfası olmayan boss'un son görüntüsü: ikiye o ayrılır */
+  stand: { type: number; key: string; ox: number; oy: number; k: number } | null = null;
   private used = 0;
   private focusT = 0;
   private focusLen = 1;
@@ -103,15 +105,17 @@ export class Film {
     // Önce bir an kaskatı kalır, sonra yarılar ayrılır
     const go = Math.max(0, (u - 0.12) / 0.88);
     const open = 1 - (1 - go) * (1 - go);
-    const c = cel(f.ref, 'run', 0, 0.2);
-    const s = mobScale(f.ref) * f.size;
+    const st = this.stand?.type === f.ref ? this.stand : null;
+    const c = st ? { key: st.key, name: '__BASE' } : cel(f.ref, 'run', 0, 0.2);
+    const s = st ? st.k : mobScale(f.ref) * f.size;
     for (const top of [true, false]) {
       const im = this.halves[this.used++];
       if (im.texture.key === c.key) im.setFrame(c.name);
       else im.setTexture(c.key, c.name);
       const { width, height } = im.frame;
+      if (st) im.setOrigin(st.ox, st.oy);
       // Kesik, tutunma noktasının üstündeki gövdenin ortasından geçer
-      const at = height * im.frame.pivotY * 0.52;
+      const at = height * (st ? st.oy * 0.72 : im.frame.pivotY * 0.52);
       if (top) im.setCrop(0, 0, width, at);
       else im.setCrop(0, at, width, height - at);
       const d = top ? 1 : -0.45;

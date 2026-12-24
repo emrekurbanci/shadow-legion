@@ -1,17 +1,29 @@
 import Phaser from 'phaser';
 import { SCALE } from '../art/atlas';
+import { portrait } from '../art/film';
 import { play, setMood } from '../audio';
-import { CARDS, CSS, VIEW } from '../config';
+import { CARDS, CSS, soulLevel, VIEW } from '../config';
 import { t } from '../i18n';
-import type { RunResult } from '../save';
+import { nearest } from '../meta/goals';
+import { save, type RunResult, type Spoils } from '../save';
 import { backdrop, type Backdrop } from '../ui/backdrop';
-import { button, icon, plate, text } from '../ui/kit';
+import { button, icon, meter, plate, text, tile } from '../ui/kit';
+import { rewardIcon, rewardName } from '../ui/reward';
+import { goalN } from '../ui/Toast';
 import { fmt } from '../ui/view';
+import { giftReady } from './Goals';
 import { KIND } from './Hud';
-import { canForge } from './Menu';
+import { canForge, startRun } from './Menu';
 
 const cx = VIEW.w / 2;
+export interface ResultData {
+  run: RunResult;
+  picks: number[];
+  spoils: Spoils | null;
+  day: boolean;
+}
 
+/** Koşu sonu: ne oldu, ne açıldı, sıradaki hedefe ne kaldı. */
 export class ResultsScene extends Phaser.Scene {
   private bg!: Backdrop;
 
@@ -19,21 +31,26 @@ export class ResultsScene extends Phaser.Scene {
     super('Results');
   }
 
-  create(d: { run: RunResult; record: boolean; picks: number[]; boss: number }): void {
-    const { run: r } = d;
+  create(d: ResultData): void {
+    const { run: r, spoils } = d;
     setMood('menu');
-    this.bg = backdrop(this, 0.62);
+    this.bg = backdrop(this, 0.66);
     this.cameras.main.fadeIn(300, 4, 5, 11);
     if (r.champion) this.time.delayedCall(250, () => play('champion'));
     const gold$ = r.champion || r.done;
     const title = r.done ? 'hud.timeup' : r.champion ? 'res.champ' : 'res.dead';
-    text(this, cx, 116, t(title), 50, gold$ ? CSS.gold : CSS.blood, {
+    const moon = r.tally?.moon ?? 0;
+    const mode = d.day ? t('mode.day') : t(`mode.${r.mode}`);
+    text(this, cx, 36, moon ? `${mode}  ·  ${t('moon.name', { n: moon })}` : mode, 16, CSS.dim, {
+      title: true,
+      stroke: 5,
+      max: 500,
+    });
+    text(this, cx, 78, t(title), 44, gold$ ? CSS.gold : CSS.blood, {
       title: true,
       stroke: 8,
       max: VIEW.w - 40,
     });
-    text(this, cx, 66, t(`mode.${r.mode}`), 18, CSS.dim, { title: true, stroke: 5 });
-    if (d.record) text(this, cx, 172, t('res.record'), 21, CSS.gold, { stroke: 5 });
 
     // Modun ölçüsü büyük, gerisi üç kutuda
     const all = {
@@ -48,68 +65,179 @@ export class ResultsScene extends Phaser.Scene {
       boss: [all.boss, all.time, all.kills, all.level],
       fury: [all.kills, all.time, all.level, all.combo],
     }[r.mode];
-    text(this, cx, 236, big[1], 72, '#ffffff', { title: true, stroke: 8 });
-    text(this, cx, 286, t(big[0]), 16, CSS.dim, { stroke: 4 });
+    text(this, cx, 150, big[1], 60, '#ffffff', { title: true, stroke: 8 });
+    text(
+      this,
+      cx,
+      191,
+      spoils?.record ? t('res.record') : t(big[0]),
+      16,
+      spoils?.record ? CSS.gold : CSS.dim,
+      {
+        stroke: 4,
+      },
+    );
     boxes.forEach(([k, v], i) => {
       const x = cx + (i - 1) * 164;
       const g = this.add.graphics();
-      plate(g, x - 76, 318, 152, 84, 0x0b0f1e, 0x3a4470, { cut: 10, alpha: 0.9 });
-      text(this, x, 348, v, 31, CSS.ink, { title: true });
-      text(this, x, 382, t(k), 14, CSS.dim, { max: 140 });
+      plate(g, x - 76, 212, 152, 64, 0x0b0f1e, 0x3a4470, { cut: 9, alpha: 0.9 });
+      text(this, x, 234, v, 26, CSS.ink, { title: true });
+      text(this, x, 261, t(k), 13, CSS.dim, { max: 140 });
     });
+    this.purse(r.gold, spoils?.bonus ?? 0);
+    const y = this.opened(d);
+    this.next(y);
 
-    // Altın sayacı
+    const again = (): void => {
+      if (d.day) this.scene.start('Run', { day: true });
+      else startRun(this);
+    };
+    button(this, cx, 786, 400, 78, t('res.again'), again, { size: 29, wait: 0.6 });
+    const row = [
+      ['ic_edge', 'menu.forge', 'Forge', 'gold', canForge()],
+      ['ic_soul', 'menu.souls', 'Souls', 'cyan', (spoils?.souls.length ?? 0) > 0],
+      ['ic_goal', 'menu.goals', 'Goals', 'cyan', giftReady()],
+      ['ic_gate', 'res.menu', 'Menu', 'dim', false],
+    ] as const;
+    row.forEach(([ic, key, scene, tone, dot], i) =>
+      tile(this, cx + (i - 1.5) * 126, 888, 118, 76, ic, t(key), () => this.scene.start(scene), {
+        tone,
+        dot,
+      }),
+    );
+    this.time.delayedCall(600, () => {
+      this.input.keyboard?.once('keydown-ENTER', again);
+      this.input.keyboard?.once('keydown-SPACE', again);
+    });
+  }
+
+  /** Altın sayacı; hedef ve görev ödülleri ayrıca yazılır. */
+  private purse(gold: number, bonus: number): void {
     const g = this.add.graphics();
-    plate(g, cx - 150, 428, 300, 76, 0x2a1d0f, 0xe9b64f, { cut: 12, alpha: 0.94 });
-    text(this, cx, 450, t('res.gold'), 15, '#ffdf9a', { max: 270 });
-    const gold = text(this, cx + 14, 478, '0', 30, CSS.gold, { title: true });
-    const ic = icon(this, cx - 30, 478, 'gem_3', 1.5);
-    const place = (): void => void ic.setX(cx - gold.width / 2 - 10);
+    plate(g, cx - 160, 290, 320, 54, 0x2a1d0f, 0xe9b64f, { cut: 12, alpha: 0.94 });
+    const num = text(this, cx + 14, 317, '0', 29, CSS.gold, { title: true });
+    const ic = icon(this, cx - 30, 317, 'gem_3', 1.5);
+    const place = (): void => void ic.setX(cx - num.width / 2 - 10);
     const n = { v: 0 };
     this.tweens.add({
       targets: n,
-      v: r.gold,
-      delay: 350,
-      duration: 700,
+      v: gold,
+      delay: 300,
+      duration: 650,
       ease: 'Cubic.out',
       onUpdate: () => {
-        gold.setText(String(Math.round(n.v)));
+        num.setText(String(Math.round(n.v)));
         place();
         play('coin');
       },
     });
     place();
+    if (!bonus) return;
+    const b = text(this, cx + 150, 356, `${t('res.bonus')} +${bonus}`, 15, CSS.gold, { ox: 1, stroke: 5 });
+    b.setAlpha(0);
+    this.tweens.add({ targets: b, alpha: 1, y: 352, delay: 1000, duration: 260 });
+  }
 
-    // Bu koşunun güçleri
-    const own = CARDS.map((c, i) => [c, d.picks[i]] as const).filter(([, k]) => k > 0);
-    const cols = Math.min(8, Math.max(own.length, 1));
-    own.forEach(([c, k], i) => {
-      const x = cx + ((i % cols) - (Math.min(cols, own.length - Math.floor(i / cols) * cols) - 1) / 2) * 62;
-      const y = 556 + Math.floor(i / cols) * 62;
-      const q = this.add.graphics();
-      plate(q, x - 27, y - 27, 54, 54, 0x0b0f1e, KIND[c.kind][0], { cut: 7, line: 1.5 });
-      this.add.existing(icon(this, x, y - 2, `ic_${c.id}`, 0.68)).setScale(SCALE[`ic_${c.id}`] * 0.68);
-      text(this, x + 18, y + 18, String(k), 14, '#fff', { stroke: 4 });
+  /** Bu koşuda açılanlar: ruhlar, kartlar, modlar, yerler. Hiçbiri yoksa koşunun kartları. */
+  private opened(d: ResultData): number {
+    const s = d.spoils;
+    const list: { im: () => Phaser.GameObjects.Image; name: string; edge: number }[] = [];
+    // En özel olan başta: ruh, Kızıl Ay, sonra yer, mod ve kartlar
+    for (const { id, n } of s?.souls ?? [])
+      list.push({
+        im: () => portrait(this, id, 56).setY(-14),
+        name: `${t(`boss.${id}`)}  ${soulLevel(n)}/3`,
+        edge: 0xb05aff,
+      });
+    if (s?.moon)
+      list.push({
+        im: () => icon(this, 0, -14, 'orb', 1.5),
+        name: t('moon.name', { n: s.moon }),
+        edge: 0xff3a4a,
+      });
+    const got = (s?.goals ?? []).filter((q) => !q.give.gold);
+    for (const q of [...got].sort((a, b) => Number(!!a.give.card) - Number(!!b.give.card))) {
+      const [f, k] = rewardIcon(q);
+      list.push({ im: () => icon(this, 0, -14, f, k * 0.95), name: rewardName(q), edge: 0xe9b64f });
+    }
+    if (!list.length) {
+      const own = CARDS.map((c, i) => [c, d.picks[i]] as const).filter(([, k]) => k > 0);
+      own.slice(0, 16).forEach(([c, k], i) => {
+        const row = Math.min(8, own.length - Math.floor(i / 8) * 8);
+        const x = cx + ((i % 8) - (row - 1) / 2) * 58;
+        const y = 398 + Math.floor(i / 8) * 58;
+        const g = this.add.graphics();
+        plate(g, x - 25, y - 25, 50, 50, 0x0b0f1e, KIND[c.kind][0], { cut: 7, line: 1.5 });
+        icon(this, x, y - 2, `ic_${c.id}`, 0.62);
+        text(this, x + 17, y + 16, String(k), 13, '#fff', { stroke: 4 });
+      });
+      return own.length > 8 ? 512 : 456;
+    }
+    text(this, cx, 384, t('res.new'), 18, CSS.gold, { title: true, stroke: 5 });
+    const shown = list.slice(0, 5);
+    const W = Math.min(120, 496 / shown.length - 7);
+    shown.forEach((q, i) => {
+      const g = this.add.graphics();
+      plate(g, -W / 2, -56, W, 112, 0x12162a, q.edge, { cut: 10, line: 2.5 });
+      const c = this.add.container(cx + (i - (shown.length - 1) / 2) * (W + 7), 458, [
+        g,
+        q.im(),
+        text(this, 0, 38, q.name, 14, '#ffffff', { max: W - 12 }),
+      ]);
+      c.setScale(0).setAlpha(0);
+      this.tweens.add({
+        targets: c,
+        scale: 1,
+        alpha: 1,
+        delay: 700 + i * 260,
+        duration: 300,
+        ease: 'Back.out',
+        onStart: () => play(i ? 'buy' : 'chest'),
+      });
     });
+    return 530;
+  }
 
-    button(this, cx, 730, 380, 80, t('res.again'), () => this.scene.start('Run'), {
-      size: 30,
-      wait: 0.6,
-    });
-    const f = button(this, cx - 98, 830, 184, 62, t('menu.forge'), () => this.scene.start('Forge'), {
-      tone: 'gold',
-      size: 20,
-      wait: 0.6,
-    });
-    if (canForge()) f.add(this.add.circle(84, -25, 8, 0xff3d4e).setStrokeStyle(2, 0xffffff));
-    button(this, cx + 98, 830, 184, 62, t('res.menu'), () => this.scene.start('Menu'), {
-      tone: 'dim',
-      size: 20,
-      wait: 0.6,
-    });
-    this.time.delayedCall(600, () => {
-      this.input.keyboard?.once('keydown-ENTER', () => this.scene.start('Run'));
-      this.input.keyboard?.once('keydown-SPACE', () => this.scene.start('Run'));
+  /** En yakın hedefler: bir koşu daha için sebep. */
+  private next(y: number): void {
+    const n = Math.min(3, Math.floor((738 - y) / 66));
+    const list = nearest(save, n);
+    if (!list.length) return;
+    text(this, 24, y + 8, t('res.next'), 16, CSS.cyan, { title: true, ox: 0, stroke: 4 });
+    list.forEach(({ q, v, k }, i) => {
+      const yy = y + 52 + i * 66;
+      const g = this.add.graphics();
+      plate(g, 20, yy - 29, 500, 59, 0x0b0f1e, q.give.gold ? 0x4a5482 : 0xe9b64f, { cut: 10, alpha: 0.93 });
+      const [frame, s] = rewardIcon(q);
+      this.add.existing(icon(this, 52, yy, frame, s * 0.66)).setScale(SCALE[frame] * s * 0.66);
+      text(this, 86, yy - 13, t(`goal.${q.m}`, { n: goalN(q) }), 15.5, '#ffffff', { ox: 0, max: 300 });
+      const left = q.n - v;
+      text(
+        this,
+        506,
+        yy - 13,
+        t('goals.left', { n: q.m === 'time' ? fmt(Math.ceil(left)) : Math.ceil(left) }),
+        14.5,
+        CSS.gold,
+        {
+          ox: 1,
+          max: 116,
+        },
+      );
+      text(this, 506, yy + 7, rewardName(q), 12.5, q.give.gold ? CSS.dim : CSS.cyan, { ox: 1, max: 200 });
+      const bar = this.add.graphics();
+      const m = { k: 0 };
+      this.tweens.add({
+        targets: m,
+        k,
+        delay: 500 + i * 120,
+        duration: 600,
+        ease: 'Cubic.out',
+        onUpdate: () => {
+          bar.clear();
+          meter(bar, 86, yy + 15, 418, 7, m.k, k > 0.8 ? 0xffc83a : 0x39cdf0);
+        },
+      });
     });
   }
 

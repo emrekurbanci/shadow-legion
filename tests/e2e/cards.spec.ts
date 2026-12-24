@@ -52,11 +52,11 @@ test('Gölge Lejyonu: koşarken açılan kart yanlışlıkla seçilmez', async (
 
 test('Shadowfall Arena: koşarken açılan kart yanlışlıkla seçilmez', async ({ page }) => {
   test.setTimeout(200_000);
-  await page.addInitScript(() => localStorage.setItem('sfa_save', JSON.stringify({ film: true })));
   await page.goto('./arena/?debug=1&lang=tr&seed=5');
-  await page.waitForFunction('window.__GAME?.scene.isActive("Menu")', undefined, { timeout: 60_000 });
+  await page.waitForFunction('window.__GAME?.scene.isActive("Run")', undefined, { timeout: 60_000 });
   await page.waitForTimeout(800);
-  await page.keyboard.press('Enter');
+  await page.keyboard.down('a');
   await page.waitForFunction('(window.__SFA?.world.t ?? 0) > 0.3', undefined, { timeout: 100_000 });
+  await page.keyboard.up('a');
   await neverByAccident(page, '__SFA', 'cards', 'pending');
 });
