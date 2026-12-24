@@ -1,0 +1,341 @@
+import Phaser from 'phaser';
+import { SCALE } from '../art/atlas';
+import { FONT } from '../art/font';
+import { TEX } from '../art/scenery';
+import { play } from '../audio';
+import { CARDS, COMBO, CSS, ENEMIES, VIEW, type CardDef } from '../config';
+import { t } from '../i18n';
+import { params } from '../params';
+import { save } from '../save';
+import { HEAL } from '../sim/cards';
+import { button, icon, plate, style, text, wrap } from '../ui/kit';
+import { fmt, isTouch, safeTop, uiCamera, view } from '../ui/view';
+import type { RunScene } from './Run';
+
+const cx = VIEW.w / 2;
+const BAR = { x: 64, w: 404 } as const;
+const BOSS_W = 380;
+export const KIND: Record<CardDef['kind'], [edge: number, fill: number, ink: string]> = {
+  blade: [0x39cdf0, 0x0b2232, '#9beeff'],
+  rune: [0xa86bff, 0x1c1238, '#d4b4ff'],
+  body: [0xe9b64f, 0x2a1d0f, '#ffdf9a'],
+};
+
+/** Dövüşün üstündeki göstergeler, atılma düğmesi, kart ve duraklatma ekranları. */
+export class HudScene extends Phaser.Scene {
+  private run!: RunScene;
+  private bars!: Phaser.GameObjects.Graphics;
+  private time$!: Phaser.GameObjects.BitmapText;
+  private lv$!: Phaser.GameObjects.BitmapText;
+  private kills$!: Phaser.GameObjects.BitmapText;
+  private gold$!: Phaser.GameObjects.BitmapText;
+  private combo$!: Phaser.GameObjects.BitmapText;
+  private comboL!: Phaser.GameObjects.Text;
+  private dbg: Phaser.GameObjects.BitmapText | null = null;
+  private bossName!: Phaser.GameObjects.Text;
+  private banner!: Phaser.GameObjects.Text;
+  private red!: Phaser.GameObjects.Image;
+  private blue!: Phaser.GameObjects.Image;
+  private joyBase!: Phaser.GameObjects.Graphics;
+  private joyKnob!: Phaser.GameObjects.Graphics;
+  private dashBtn!: Phaser.GameObjects.Container;
+  private dashArc!: Phaser.GameObjects.Graphics;
+  private dashIc!: Phaser.GameObjects.Image;
+  private overlay: Phaser.GameObjects.GameObject[] = [];
+  private top = 0;
+  private hp = 1;
+  private last = { t: -1, kills: -1, gold: -1, lv: -1, combo: -1 };
+
+  constructor() {
+    super('Hud');
+  }
+
+  init(d: { run: RunScene }): void {
+    this.run = d.run;
+  }
+
+  create(): void {
+    this.overlay = [];
+    this.last = { t: -1, kills: -1, gold: -1, lv: -1, combo: -1 };
+    this.hp = 1;
+    const y = (this.top = 8 + safeTop());
+    const full = (key: string, tint: number, add: boolean): Phaser.GameObjects.Image => {
+      const im = this.add.image(cx, VIEW.h / 2, key).setTint(tint);
+      return add ? im.setBlendMode(Phaser.BlendModes.ADD).setAlpha(0) : im;
+    };
+    const vig = full(TEX.vignette, 0xffffff, false).setAlpha(0.8);
+    this.red = full(TEX.edge, 0xff2036, true);
+    this.blue = full(TEX.edge, 0x22c8ff, true);
+
+    this.bars = this.add.graphics();
+    const num = (x: number, yy: number, size: number, ox: number, tint = 0xffffff): Phaser.GameObjects.BitmapText =>
+      this.add.bitmapText(x, yy, FONT, '', size).setOrigin(ox, 0.5).setTint(tint);
+    // Seviye mührü
+    const g = this.add.graphics();
+    g.fillStyle(0x070912, 1);
+    g.fillPoints([[34, -2], [62, 26], [34, 54], [6, 26]].map(([a, b]) => new Phaser.Math.Vector2(a, b + y)), true);
+    g.lineStyle(2.5, 0x39cdf0, 1);
+    g.strokePoints([[34, 2], [58, 26], [34, 50], [10, 26]].map(([a, b]) => new Phaser.Math.Vector2(a, b + y)), true, true);
+    this.lv$ = num(34, y + 25, 25, 0.5, 0xd9fdff);
+    this.time$ = num(cx, y + 74, 30, 0.5);
+    text(this, 14, y + 74, t('hud.kills'), 15, CSS.dim, { ox: 0, stroke: 4 });
+    this.kills$ = num(18, y + 74, 20, 0);
+    this.kills$.x = 20 + (this.children.list.at(-2) as Phaser.GameObjects.Text).width;
+    icon(this, VIEW.w - 24, y + 74, 'gem_3', 1.15);
+    this.gold$ = num(VIEW.w - 38, y + 74, 20, 1, 0xf0c76a);
+
+    this.combo$ = num(VIEW.w - 14, y + 132, 40, 1, 0x9ff6ff);
+    this.comboL = text(this, VIEW.w - 16, y + 162, t('hud.combo'), 15, CSS.cyan, { ox: 1, stroke: 4 });
+    this.bossName = text(this, cx, y + 106, '', 19, '#ffb3a6', { title: true, stroke: 5 });
+    this.banner = this.add
+      .text(cx, 270, '', {
+        ...style(38, CSS.ink, true),
+        stroke: '#05060c',
+        strokeThickness: 8,
+        align: 'center',
+        wordWrap: wrap(VIEW.w - 50),
+      })
+      .setOrigin(0.5)
+      .setAlpha(0);
+
+    // Duraklat
+    const pb = this.add.container(VIEW.w - 32, y + 26);
+    const pg = this.add.graphics();
+    plate(pg, -22, -22, 44, 44, 0x0c1020, 0x4a5482, { cut: 9, alpha: 0.86 });
+    pg.fillStyle(0xc3cbea, 1).fillRect(-8, -9, 5.5, 18).fillRect(2.5, -9, 5.5, 18);
+    pb.add(pg).setSize(56, 56).setInteractive({ useHandCursor: true });
+    pb.on('pointerup', () => this.run.pause());
+
+    // Atılma
+    this.dashArc = this.add.graphics();
+    this.dashIc = icon(this, 0, 0, 'ic_dash', 1.15);
+    const dg = this.add.graphics();
+    dg.fillStyle(0x0a1a2a, 0.78).fillCircle(0, 0, 43);
+    dg.lineStyle(2, 0x1f5f78, 1).strokeCircle(0, 0, 43);
+    this.dashBtn = this.add.container(0, 0, [dg, this.dashArc, this.dashIc]);
+    if (!isTouch())
+      this.dashBtn.add(text(this, 0, 57, t('hud.dashKey'), 13, CSS.dim, { stroke: 4 }));
+    this.dashBtn.setSize(112, 112).setInteractive({ useHandCursor: true });
+    this.dashBtn.on('pointerdown', () => this.run.dash());
+
+    this.joyBase = this.add.graphics().setVisible(false);
+    this.joyBase.lineStyle(3, 0x9ff6ff, 0.3).strokeCircle(0, 0, 58);
+    this.joyBase.fillStyle(0x0a1a2a, 0.25).fillCircle(0, 0, 58);
+    this.joyKnob = this.add.graphics().setVisible(false);
+    this.joyKnob.fillStyle(0x39cdf0, 0.5).fillCircle(0, 0, 25);
+    this.joyKnob.lineStyle(2, 0xd9fdff, 0.85).strokeCircle(0, 0, 25);
+
+    this.dbg = params.debug ? num(14, VIEW.h - 30, 14, 0, 0x9dff9d) : null;
+
+    uiCamera(this, (w) => {
+      for (const im of [vig, this.red, this.blue]) im.setDisplaySize(w + 4, VIEW.h + 4);
+      this.dashBtn.setPosition(cx + Math.min(w / 2, 620) - 74, VIEW.h - 118);
+    });
+
+    const ev = this.run.events;
+    const on: [string, (...a: never[]) => void][] = [
+      ['cards', () => this.openCards()],
+      ['close', () => this.close()],
+      ['pause', () => this.openPause()],
+      ['hurt', () => void this.red.setAlpha(0.75)],
+      ['combo', (n: number) => this.say(`${n} ${t('hud.combo')}`, CSS.cyan, 0.8, true)],
+      ['say', (k: string) => this.say(t(`hud.${k}`), k === 'champion' || k === 'revive' ? CSS.gold : CSS.blood, k === 'champion' ? 2.6 : 1.4, k === 'champion')],
+      ['boss', (type: number) => {
+        const name = t(`boss.${ENEMIES[type].id}`);
+        this.bossName.setText(name);
+        this.say(t('hud.boss', { name }), CSS.blood, 1.8);
+        this.red.setAlpha(0.9);
+      }],
+    ];
+    for (const [k, f] of on) ev.on(k, f, this);
+    this.events.once('shutdown', () => {
+      for (const [k, f] of on) ev.off(k, f, this);
+    });
+    if (save.runs === 0) {
+      this.time.delayedCall(700, () => this.say(t(isTouch() ? 'menu.hintTouch' : 'menu.hintKeys'), CSS.ink, 4, false, 23));
+      this.time.delayedCall(9000, () => this.say(t('hud.dashTip'), CSS.cyan, 2.6, false, 25));
+    }
+  }
+
+  private say(s: string, color: string, hold: number, glow = false, size = 36): void {
+    this.tweens.killTweensOf(this.banner);
+    this.banner.setText(s).setFontSize(size).setColor(color).setAlpha(1).setScale(1.25);
+    this.tweens.add({ targets: this.banner, scale: 1, duration: 200, ease: 'Back.out' });
+    this.tweens.add({ targets: this.banner, alpha: 0, delay: hold * 1000, duration: 380 });
+    if (glow) this.blue.setAlpha(0.85);
+  }
+
+  update(_t: number, ms: number): void {
+    const w = this.run.world;
+    const p = w.p;
+    const dt = ms / 1000;
+    const L = this.last;
+    const y = this.top;
+    // Barlar
+    this.hp += (Math.max(0, p.hp / p.maxHp) - this.hp) * Math.min(1, dt * 9);
+    const real = Math.max(0, p.hp / p.maxHp);
+    const g = this.bars.clear();
+    g.fillStyle(0x05060c, 0.9).fillRect(BAR.x - 2, y + 6, BAR.w + 4, 22);
+    g.fillStyle(0x2a0d18, 1).fillRect(BAR.x, y + 8, BAR.w, 18);
+    g.fillStyle(0xffc9a0, 0.8).fillRect(BAR.x, y + 8, BAR.w * Math.max(real, this.hp), 18);
+    g.fillStyle(0xd62c3f, 1).fillRect(BAR.x, y + 8, BAR.w * real, 18);
+    g.fillStyle(0xff7a72, 0.55).fillRect(BAR.x, y + 8, BAR.w * real, 6);
+    g.fillStyle(0x05060c, 0.9).fillRect(BAR.x - 2, y + 31, BAR.w + 4, 11);
+    g.fillStyle(0x120d2c, 1).fillRect(BAR.x, y + 33, BAR.w, 7);
+    g.fillStyle(0x9a4dff, 1).fillRect(BAR.x, y + 33, BAR.w * Math.min(1, p.xp / p.need), 7);
+    g.fillStyle(0xe3c8ff, 0.6).fillRect(BAR.x, y + 33, BAR.w * Math.min(1, p.xp / p.need), 2.4);
+    const b = w.boss;
+    this.bossName.setVisible(b !== null);
+    if (b) {
+      const x = cx - BOSS_W / 2;
+      g.fillStyle(0x05060c, 0.92).fillRect(x - 3, y + 120, BOSS_W + 6, 16);
+      g.fillStyle(0x3a0d16, 1).fillRect(x, y + 123, BOSS_W, 10);
+      g.fillStyle(0xff4a2e, 1).fillRect(x, y + 123, BOSS_W * Math.max(0, b.hp / b.maxHp), 10);
+      g.fillStyle(0xffc27a, 0.6).fillRect(x, y + 123, BOSS_W * Math.max(0, b.hp / b.maxHp), 3);
+    }
+    // Kombo
+    const c = w.comboN;
+    const show = c >= 10;
+    this.combo$.setVisible(show);
+    this.comboL.setVisible(show);
+    if (show) {
+      if (c !== L.combo) this.combo$.setText(String(c)).setScale(1.16);
+      this.combo$.setScale(Math.max(1, this.combo$.scale - dt * 1.6));
+      const k = Math.max(0, w.comboT / COMBO.window);
+      g.fillStyle(0x05060c, 0.8).fillRect(VIEW.w - 104, y + 175, 90, 6);
+      g.fillStyle(0x39cdf0, 1).fillRect(VIEW.w - 14 - 90 * k, y + 176, 90 * k, 4);
+    }
+    L.combo = c;
+    const sec = Math.floor(w.t);
+    if (sec !== L.t) {
+      L.t = sec;
+      this.time$.setText(fmt(sec));
+    }
+    if (w.kills !== L.kills) this.kills$.setText(String((L.kills = w.kills)));
+    const gold = Math.floor(w.gold);
+    if (gold !== L.gold) this.gold$.setText(String((L.gold = gold)));
+    if (p.lv !== L.lv) this.lv$.setText(String((L.lv = p.lv)));
+    if (this.dbg) {
+      const f = this.run.perf;
+      this.dbg.setText(`${f.fps.toFixed(0)} ${f.worst.toFixed(0)} ${w.enemies.count} ${w.fx.count} x${view.k}`);
+    }
+
+    // Atılma dolumu
+    const k = p.dashCd <= 0 ? 1 : 1 - p.dashCd / w.st.dashCd;
+    const a = this.dashArc.clear();
+    a.lineStyle(5, k >= 1 ? 0x7df3ff : 0x2b7d99, 1);
+    a.beginPath();
+    a.arc(0, 0, 43, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k, false);
+    a.strokePath();
+    this.dashIc.setAlpha(k >= 1 ? 1 : 0.35);
+    this.dashIc.setScale(SCALE.ic_dash * (k >= 1 ? 1.15 + 0.05 * Math.sin(w.t * 6) : 1));
+
+    const low = real < 0.3 && real > 0 ? 0.34 + 0.18 * Math.sin(w.t * 7) : 0;
+    this.red.setAlpha(Math.max(low, this.red.alpha - dt * 1.9));
+    if (this.blue.alpha > 0) this.blue.setAlpha(Math.max(0, this.blue.alpha - dt * 1.6));
+
+    const j = this.run.joy;
+    this.joyBase.setVisible(j.active);
+    this.joyKnob.setVisible(j.active);
+    if (j.active) {
+      const off = cx - view.w / 2;
+      const q = j.knob();
+      this.joyBase.setPosition(j.ox + off, j.oy);
+      this.joyKnob.setPosition(j.ox + off + q.dx, j.oy + q.dy);
+    }
+  }
+
+  // ---------- pencereler ----------
+  private close(): void {
+    for (const o of this.overlay) o.destroy();
+    this.overlay = [];
+  }
+
+  private put<T extends Phaser.GameObjects.GameObject>(o: T): T {
+    this.overlay.push(o);
+    return o;
+  }
+
+  private dim(a = 0.78): void {
+    this.put(this.add.rectangle(cx, VIEW.h / 2, 1800, VIEW.h, 0x04050b, a).setInteractive());
+  }
+
+  private openCards(): void {
+    this.close();
+    this.dim(0.74);
+    const run = this.run;
+    const chest = run.fromChest;
+    this.put(text(this, cx, 178, t(chest ? 'lv.chest' : 'lv.title'), 36, chest ? CSS.gold : CSS.cyan, { title: true, stroke: 6, max: VIEW.w - 40 }));
+    if (chest) this.put(icon(this, cx, 112, 'gem_4', 1.7));
+    const H = 156;
+    run.choices.forEach((ci, i) => {
+      const c = this.card(ci, i, H);
+      const y = 300 + i * (H + 16);
+      c.setPosition(cx, y + 40).setAlpha(0);
+      this.tweens.add({ targets: c, y, alpha: 1, duration: 190, delay: i * 65, ease: 'Cubic.out' });
+      this.put(c);
+    });
+  }
+
+  private card(ci: number, i: number, H: number): Phaser.GameObjects.Container {
+    const heal = ci === HEAL;
+    const d = heal ? null : CARDS[ci];
+    const id = d?.id ?? 'heal';
+    const [edge, fill, ink] = KIND[d?.kind ?? 'body'];
+    const W = VIEW.w - 44;
+    const lv = d ? this.run.world.picks[ci] : 0;
+    const g = this.add.graphics();
+    plate(g, -W / 2, -H / 2, W, H, fill, edge, { cut: 16, line: 3 });
+    g.lineStyle(1, edge, 0.3).strokeRect(-W / 2 + 8, -H / 2 + 8, W - 16, H - 16);
+    plate(g, -W / 2 + 18, -50, 100, 100, 0x070912, edge, { cut: 12 });
+    const x = -W / 2 + 136;
+    const c = this.add.container(0, 0, [
+      g,
+      icon(this, -W / 2 + 68, 0, `ic_${id}`, 1.32),
+      text(this, x, -48, t(`card.${id}.name`), 23, ink, { title: true, ox: 0, max: W - 230 }),
+      this.add
+        .text(x, -26, t(`card.${id}.desc`, { v: d?.show ?? 0 }), { ...style(17, CSS.ink), fontStyle: '500', wordWrap: wrap(W - 156) })
+        .setOrigin(0, 0),
+    ]);
+    if (d) {
+      const pips = this.add.graphics();
+      for (let k = 0; k < d.max; k++) {
+        const px = x + 9 + k * 22;
+        const q = [[0, -8], [8, 0], [0, 8], [-8, 0]].map(([a, b]) => new Phaser.Math.Vector2(px + a, H / 2 - 26 + b));
+        pips.fillStyle(k < lv ? edge : k === lv ? 0xffffff : 0x2a3050, k === lv ? 0.9 : 1);
+        pips.fillPoints(q, true);
+      }
+      c.add(pips);
+      c.add(text(this, W / 2 - 20, -48, lv === 0 ? t('lv.new') : t('lv.level', { n: lv + 1 }), 15, lv === 0 ? CSS.gold : CSS.dim, { ox: 1 }));
+    }
+    c.setSize(W, H).setInteractive({ useHandCursor: true });
+    c.on('pointerdown', () => c.setScale(0.97));
+    c.on('pointerout', () => c.setScale(1));
+    c.on('pointerup', () => {
+      play('click');
+      this.run.pick(i);
+    });
+    return c;
+  }
+
+  private openPause(): void {
+    this.close();
+    this.dim();
+    this.put(text(this, cx, 170, t('pause.title'), 42, CSS.cyan, { title: true, stroke: 6, max: VIEW.w - 40 }));
+    const picks = this.run.world.picks;
+    const own = CARDS.map((c, i) => [c.id, picks[i]] as const).filter(([, n]) => n > 0);
+    if (own.length === 0) this.put(text(this, cx, 330, t('pause.empty'), 18, CSS.dim));
+    own.forEach(([id, n], i) => {
+      const cols = 5;
+      const x = cx + ((i % cols) - (Math.min(cols, own.length) - 1) / 2) * 92;
+      const y = 268 + Math.floor(i / cols) * 92;
+      const g = this.put(this.add.graphics());
+      plate(g, x - 38, y - 38, 76, 76, 0x0b0f1e, KIND[CARDS.find((c) => c.id === id)!.kind][0], { cut: 9 });
+      this.put(icon(this, x, y - 3, `ic_${id}`, 0.9));
+      this.put(text(this, x + 26, y + 26, String(n), 17, '#fff', { stroke: 5 }));
+    });
+    this.put(button(this, cx, 640, 330, 72, t('pause.resume'), () => this.run.pause(), { size: 27 }));
+    this.put(button(this, cx, 730, 330, 58, t('pause.quit'), () => this.run.quit(), { tone: 'dim', size: 20 }));
+  }
+
+}

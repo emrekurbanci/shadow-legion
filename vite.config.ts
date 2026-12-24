@@ -6,6 +6,8 @@ export default defineConfig({
     target: 'es2022',
     chunkSizeWarningLimit: 1600,
     rollupOptions: {
+      // İki oyun, tek site: Gölge Lejyonu kökte, Shadowfall Arena /arena/ altında
+      input: { main: 'index.html', arena: 'arena/index.html' },
       output: {
         manualChunks(id: string) {
           if (id.includes('node_modules/phaser')) return 'phaser';

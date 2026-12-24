@@ -1,0 +1,129 @@
+import Phaser from 'phaser';
+import { ATLAS, SCALE } from '../art/atlas';
+import { play } from '../audio';
+import { CSS } from '../config';
+import { latin, noSpaces } from '../i18n';
+
+export const TITLE = 'Cinzel, serif';
+const BODY = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+
+type Style = Phaser.Types.GameObjects.Text.TextStyle;
+export function style(size: number, color: string = CSS.ink, title = false): Style {
+  return {
+    fontFamily: title ? TITLE : BODY,
+    fontSize: `${size}px`,
+    fontStyle: title ? '800' : '700',
+    color,
+    resolution: 2,
+    // Latin dışı yazılarda işaretler kesilmesin
+    ...(latin() ? {} : { padding: { top: 4, bottom: 4 } }),
+  } as Style;
+}
+
+export const wrap = (w: number): Phaser.Types.GameObjects.Text.TextWordWrap => ({
+  width: w,
+  useAdvancedWrap: noSpaces(),
+});
+
+/** Çeviri uzun gelirse sığacak kadar küçültür. */
+export function fit<T extends Phaser.GameObjects.Text>(o: T, max: number): T {
+  o.setScale(1);
+  if (o.width > max) o.setScale(max / o.width);
+  return o;
+}
+
+export function text(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  s: string,
+  size: number,
+  color: string = CSS.ink,
+  o: { title?: boolean; max?: number; stroke?: number; ox?: number; wrap?: number } = {},
+): Phaser.GameObjects.Text {
+  const st: Style = { ...style(size, color, o.title) };
+  if (o.stroke) Object.assign(st, { stroke: '#05060c', strokeThickness: o.stroke });
+  if (o.wrap) Object.assign(st, { align: 'center', wordWrap: wrap(o.wrap) });
+  const t = scene.add.text(x, y, s, st).setOrigin(o.ox ?? 0.5, 0.5);
+  return o.max ? fit(t, o.max) : t;
+}
+
+/** Köşeleri kesik gotik levha. */
+export function plate(
+  g: Phaser.GameObjects.Graphics,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  fill: number,
+  edge: number,
+  o: { cut?: number; alpha?: number; line?: number } = {},
+): void {
+  const c = o.cut ?? 12;
+  const p = [
+    [x + c, y],
+    [x + w - c, y],
+    [x + w, y + c],
+    [x + w, y + h - c],
+    [x + w - c, y + h],
+    [x + c, y + h],
+    [x, y + h - c],
+    [x, y + c],
+  ].map(([a, b]) => new Phaser.Math.Vector2(a, b));
+  g.fillStyle(fill, o.alpha ?? 1);
+  g.fillPoints(p, true);
+  g.lineStyle(o.line ?? 2, edge, 1);
+  g.strokePoints(p, true, true);
+}
+
+export type Tone = 'cyan' | 'gold' | 'dim';
+const TONES: Record<Tone, [fill: number, edge: number, ink: string]> = {
+  cyan: [0x0d2a3c, 0x39cdf0, '#c8f8ff'],
+  gold: [0x33230f, 0xe9b64f, '#ffe6a8'],
+  dim: [0x12162a, 0x4a5482, '#c3cbea'],
+};
+
+export function button(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  label: string,
+  onClick: () => void,
+  o: { tone?: Tone; size?: number; icon?: string; iconScale?: number } = {},
+): Phaser.GameObjects.Container {
+  const [fill, edge, ink] = TONES[o.tone ?? 'cyan'];
+  const g = scene.add.graphics();
+  plate(g, -w / 2, -h / 2, w, h, fill, edge);
+  g.lineStyle(1, edge, 0.35);
+  g.strokeRect(-w / 2 + 6, -h / 2 + 6, w - 12, h - 12);
+  const c = scene.add.container(x, y, [g]);
+  const size = o.size ?? 24;
+  if (o.icon) {
+    const k = (o.iconScale ?? 1) * SCALE[o.icon];
+    const im = scene.add.image(0, 0, ATLAS, o.icon).setScale(k);
+    c.add(im);
+    if (label) {
+      const t = text(scene, 0, 0, label, size, ink, { title: true, max: w - im.displayWidth - 34 });
+      const tot = im.displayWidth + 8 + t.displayWidth;
+      im.x = -tot / 2 + im.displayWidth / 2;
+      t.x = tot / 2 - t.displayWidth / 2;
+      c.add(t);
+    }
+  } else c.add(text(scene, 0, 0, label, size, ink, { title: true, max: w - 26 }));
+  c.setSize(w, h).setInteractive({ useHandCursor: true });
+  c.on('pointerdown', () => c.setScale(0.96));
+  c.on('pointerout', () => c.setScale(1));
+  c.on('pointerup', () => {
+    c.setScale(1);
+    play('click');
+    onClick();
+  });
+  return c;
+}
+
+/** Atlas resmi, dünya biriminde boyutla. */
+export function icon(scene: Phaser.Scene, x: number, y: number, name: string, scale = 1): Phaser.GameObjects.Image {
+  return scene.add.image(x, y, ATLAS, name).setScale(SCALE[name] * scale);
+}

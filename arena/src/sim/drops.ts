@@ -1,0 +1,110 @@
+import { DROP, PLAYER, TORCHES, XP } from '../config';
+import { EV } from './events';
+import { ring, smoke, sparks } from './fx';
+import type { World } from './World';
+
+const TAU = Math.PI * 2;
+
+/** Yerden sıçrayarak düşen ganimet. kind: 0/1 kristal, 2 can, 3 altın, 4 rün sandığı */
+export function dropAt(w: World, kind: number, x: number, y: number, v: number, spread: number): void {
+  const g = w.gems.acquire();
+  if (!g) {
+    // Havuz dolu: değeri doğrudan ver
+    if (kind < 2) w.p.xp += v;
+    else if (kind === 3) w.gold += v * w.st.gold;
+    return;
+  }
+  const a = w.rng.next() * TAU;
+  const s = spread * (0.5 + w.rng.next() * 0.8);
+  g.kind = kind;
+  g.x = x;
+  g.y = y;
+  g.vx = Math.cos(a) * s * 2.4;
+  g.vy = Math.sin(a) * s * 2.4;
+  g.v = v;
+  g.pull = false;
+  g.ph = w.rng.next() * TAU;
+}
+
+export function dropGem(w: World, x: number, y: number, v: number): void {
+  dropAt(w, v >= XP.big ? 1 : 0, x, y, v, 16);
+}
+
+export function updateDrops(w: World, dt: number): void {
+  const p = w.p;
+  const gs = w.gems;
+  const mag = w.st.magnet;
+  const drag = Math.pow(0.004, dt);
+  for (let i = gs.count - 1; i >= 0; i--) {
+    const g = gs.items[i];
+    const dx = p.x - g.x;
+    const dy = p.y - 12 - g.y;
+    const d = Math.sqrt(dx * dx + dy * dy) || 0.001;
+    if (d < mag * (g.kind === 4 ? 0.7 : 1)) g.pull = true;
+    if (g.pull) {
+      const s = XP.fly + (g.kind === 4 ? -120 : 0);
+      g.x += (dx / d) * s * dt;
+      g.y += (dy / d) * s * dt;
+    } else if (g.vx !== 0 || g.vy !== 0) {
+      g.x += g.vx * dt;
+      g.y += g.vy * dt;
+      g.vx *= drag;
+      g.vy *= drag;
+      const c = w.clamp(g.x, g.y, 14);
+      g.x = c.x;
+      g.y = c.y;
+      if (Math.abs(g.vx) + Math.abs(g.vy) < 2) g.vx = g.vy = 0;
+    }
+    if (d > PLAYER.r + 9) continue;
+    if (g.kind < 2) {
+      p.xp += g.v;
+      w.ev.push(EV.GEM, g.x, g.y, g.kind);
+    } else if (g.kind === 2) {
+      p.hp = Math.min(p.maxHp, p.hp + PLAYER.healOrb);
+      sparks(w, p.x, p.y - 20, 0x7dffb0, 8, 120);
+      w.ev.push(EV.HEAL, g.x, g.y);
+    } else if (g.kind === 3) {
+      w.gold += g.v * w.st.gold;
+      w.ev.push(EV.COIN, g.x, g.y, g.v);
+    } else {
+      // Rün sandığı: bedava bir yükseltme
+      w.pending++;
+      ring(w, p.x, p.y, 120, 0xf0c76a, 0.5);
+      sparks(w, p.x, p.y - 20, 0xf0c76a, 18, 240);
+      w.ev.push(EV.CHEST, g.x, g.y);
+    }
+    gs.release(g);
+  }
+}
+
+/** Meşaleler: kılıç menziline girince kırılır, bir süre sonra yeniden yanar. */
+export function updateTorches(w: World, dt: number): void {
+  const p = w.p;
+  const R = w.st.reach * 0.9;
+  for (let i = 0; i < w.torches.length; i++) {
+    const t = w.torches[i];
+    if (!t.lit) {
+      t.t -= dt;
+      if (t.t <= 0) {
+        t.lit = true;
+        w.ev.push(EV.RELIGHT, t.x, t.y);
+      }
+      continue;
+    }
+    const dx = p.x - t.x;
+    const dy = p.y - t.y;
+    if (dx * dx + dy * dy > R * R || p.slashT > p.slashDur + 0.02) continue;
+    t.lit = false;
+    t.t = DROP.relight;
+    sparks(w, t.x, t.y - 34, 0xffa23a, 14, 230, 1.2);
+    smoke(w, t.x, t.y - 26, 0x3a3040, 4);
+    const r = w.rng.next();
+    if (r < DROP.torchHeal) dropAt(w, 2, t.x, t.y, 0, 30);
+    else if (r < DROP.torchHeal + DROP.torchCoin)
+      for (let k = 0; k < 3; k++) dropAt(w, 3, t.x, t.y, 1 + Math.floor(w.t / 120), 50);
+    else for (let k = 0; k < 4; k++) dropAt(w, 0, t.x, t.y, 1 + Math.floor(w.t / 60), 50);
+    w.ev.push(EV.TORCH, t.x, t.y);
+  }
+}
+
+export const newTorches = (): World['torches'] => TORCHES.map(([x, y]) => ({ x, y, lit: true, t: 0 }));

@@ -1,0 +1,109 @@
+import type Phaser from 'phaser';
+import { VIEW } from '../config';
+import { view } from './view';
+
+const RADIUS = 58;
+const DEAD = 5;
+
+/** Yüzen joystick (ekranın alt üçte ikisi) + WASD / oklar. Çıkış: x, y ∈ [-1, 1]. */
+export class Joystick {
+  x = 0;
+  y = 0;
+  active = false;
+  /** Oyun biriminde, ekranın sol üstüne göre */
+  ox = 0;
+  oy = 0;
+  px = 0;
+  py = 0;
+  private id = -1;
+  private on = true;
+  private keys: Record<string, Phaser.Input.Keyboard.Key> | null = null;
+
+  constructor(private readonly scene: Phaser.Scene) {
+    const i = scene.input;
+    i.on('pointerdown', this.down, this);
+    i.on('pointermove', this.move, this);
+    i.on('pointerup', this.up, this);
+    i.on('pointerupoutside', this.up, this);
+    this.keys = (i.keyboard?.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT') as Record<string, Phaser.Input.Keyboard.Key>) ?? null;
+  }
+
+  enable(on: boolean): void {
+    this.on = on;
+    if (!on) this.release();
+  }
+
+  private down(p: Phaser.Input.Pointer): void {
+    const y = p.y / view.k;
+    if (!this.on || this.active || y < VIEW.h * 0.3) return;
+    this.active = true;
+    this.id = p.id;
+    this.ox = this.px = p.x / view.k;
+    this.oy = this.py = y;
+  }
+
+  private move(p: Phaser.Input.Pointer): void {
+    if (!this.active || p.id !== this.id) return;
+    this.px = p.x / view.k;
+    this.py = p.y / view.k;
+    // Parmak uzaklaşınca taban peşinden gelir: yön değiştirmek için geri dönmek gerekmez
+    const dx = this.px - this.ox;
+    const dy = this.py - this.oy;
+    const m = Math.hypot(dx, dy);
+    if (m > RADIUS * 1.5) {
+      const k = (m - RADIUS * 1.5) / m;
+      this.ox += dx * k;
+      this.oy += dy * k;
+    }
+  }
+
+  private up(p: Phaser.Input.Pointer): void {
+    if (p.id === this.id) this.release();
+  }
+
+  private release(): void {
+    this.active = false;
+    this.id = -1;
+    this.x = this.y = 0;
+  }
+
+  /** Topuzun tabana göre yeri (çizim için). */
+  knob(): { dx: number; dy: number } {
+    const dx = this.px - this.ox;
+    const dy = this.py - this.oy;
+    const m = Math.hypot(dx, dy);
+    const k = m > RADIUS ? RADIUS / m : 1;
+    return { dx: dx * k, dy: dy * k };
+  }
+
+  update(): void {
+    let x = 0;
+    let y = 0;
+    if (this.active) {
+      const dx = this.px - this.ox;
+      const dy = this.py - this.oy;
+      const m = Math.hypot(dx, dy);
+      if (m > DEAD) {
+        const k = Math.min(1, m / (RADIUS * 0.8));
+        x = (dx / m) * k;
+        y = (dy / m) * k;
+      }
+    }
+    const k = this.keys;
+    if (k && this.on) {
+      x += Number(k.D.isDown || k.RIGHT.isDown) - Number(k.A.isDown || k.LEFT.isDown);
+      y += Number(k.S.isDown || k.DOWN.isDown) - Number(k.W.isDown || k.UP.isDown);
+    }
+    const m = Math.hypot(x, y);
+    this.x = m > 1 ? x / m : x;
+    this.y = m > 1 ? y / m : y;
+  }
+
+  destroy(): void {
+    const i = this.scene.input;
+    i.off('pointerdown', this.down, this);
+    i.off('pointermove', this.move, this);
+    i.off('pointerup', this.up, this);
+    i.off('pointerupoutside', this.up, this);
+  }
+}

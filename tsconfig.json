@@ -17,5 +17,5 @@
     "noEmit": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["src", "tests", "scripts/*.ts", "vite.config.ts", "playwright.config.ts"]
+  "include": ["src", "arena/src", "tests", "scripts/*.ts", "vite.config.ts", "playwright.config.ts"]
 }

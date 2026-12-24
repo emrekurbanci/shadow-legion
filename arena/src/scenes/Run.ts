@@ -1,0 +1,825 @@
+import Phaser from 'phaser';
+import { ATLAS, BALL_FRAMES, FLAME_FRAMES, HOME, IDLE_FRAMES, MOB_FRAMES, RUN_FRAMES, SCALE } from '../art/atlas';
+import { FONT } from '../art/font';
+import { HD, LIGHT_HALF, TEX } from '../art/scenery';
+import { slashFrame, SLASH_KEY, SLASH_LEN, SLASH_R, WAVE_FRAME } from '../art/slash';
+import { seeded, WALL } from '../art/stage';
+import { playEvents, setMood } from '../audio';
+import { ARENA, BOSS, DASH, E, ENEMIES, FORGE, GATES, LIMITS, ORBIT, SLASH } from '../config';
+import { params } from '../params';
+import { persist, save, settle, type RunResult } from '../save';
+import { Bot } from '../sim/Bot';
+import { roll, take } from '../sim/cards';
+import { sweep } from '../sim/combat';
+import { attackOf } from '../sim/enemies';
+import type { Enemy, Torch } from '../sim/entities';
+import { EV } from '../sim/events';
+import type { ForgeLevels } from '../sim/stats';
+import { World } from '../sim/World';
+import { Joystick } from '../ui/Joystick';
+import { applySize, view } from '../ui/view';
+
+type Img = Phaser.GameObjects.Image;
+export type State = 'play' | 'slow' | 'cards' | 'paused' | 'dead';
+
+const D = {
+  floor: 0,
+  decal: 1,
+  light: 2,
+  wall: 3,
+  glow: 4,
+  zone: 5,
+  shade: 6,
+  gem: 7,
+  actor: 8,
+  blade: 9,
+  shot: 10,
+  front: 11,
+  fx: 12,
+  text: 13,
+} as const;
+
+const seq = (id: string, n: number): string[] => Array.from({ length: n }, (_, i) => `${id}_${i}`);
+const MOB = ENEMIES.map((e) => seq(e.id, MOB_FRAMES));
+const RUN = seq('run', RUN_FRAMES);
+const IDLE = seq('idle', IDLE_FRAMES);
+const FLAME = seq('flame', FLAME_FRAMES);
+const BALL = seq('ball', BALL_FRAMES);
+const GEMS = seq('gem', 5);
+const FX = ['spark', 'puff', 'ring', 'bolt_0', '', 'star', 'cut'];
+const TAU = Math.PI * 2;
+/** Aynı anda görünen en çok karakter (düşman + şövalye + meşale) */
+const ACTORS = LIMITS.enemies + 16;
+
+/** Bir kez düşük kaliteye düşen cihaz oturum boyunca orada kalır. */
+let low = false;
+
+/** Dövüş sahnesi: simülasyonu sürer, her karede çizer. */
+export class RunScene extends Phaser.Scene {
+  world!: World;
+  joy!: Joystick;
+  state: State = 'play';
+  choices: number[] = [];
+  /** Kart ekranı sandıktan mı açıldı */
+  fromChest = false;
+  readonly perf = { fps: 60, worst: 0, low: false };
+
+  private bot: Bot | null = null;
+  private settled = false;
+  private slow = 0;
+  private stop = 0;
+  private winMs = 0;
+  private winN = 0;
+  private winMax = 0;
+  private chests = 0;
+
+  private actors: Img[] = [];
+  private shades: Img[] = [];
+  private order: Enemy[] = [];
+  private flames: Img[] = [];
+  private lamps: Img[] = [];
+  private gems: Img[] = [];
+  private zones: Img[] = [];
+  private shots: Img[] = [];
+  private fx: Img[] = [];
+  private arcs: Img[] = [];
+  private shards: Img[] = [];
+  private ghosts: { im: Img; t: number }[] = [];
+  private texts: Phaser.GameObjects.BitmapText[] = [];
+  private sigil!: Img;
+  private halo!: Img;
+  private strip!: Img;
+  private hpBack!: Img;
+  private hpFill!: Img;
+  private sword!: Img;
+  private gateGlow: Img[] = [];
+
+  constructor() {
+    super('Run');
+  }
+
+  create(): void {
+    this.settled = false;
+    this.state = 'play';
+    this.choices = [];
+    this.stop = this.slow = this.winMs = this.winN = this.winMax = this.chests = 0;
+    for (const k of ['actors', 'shades', 'order', 'flames', 'lamps', 'gems', 'zones', 'shots', 'fx', 'arcs', 'shards', 'ghosts', 'texts', 'gateGlow'] as const)
+      (this[k] as unknown[]) = [];
+    const forge: ForgeLevels =
+      params.power >= 0
+        ? (Object.fromEntries(FORGE.map((f) => [f.id, Math.round(f.max * params.power)])) as ForgeLevels)
+        : { ...save.forge };
+    this.world = new World(params.seed, forge);
+    if (params.t > 0) this.world.t = params.t;
+    if (low) this.lower();
+    this.bot = params.bot ? new Bot() : null;
+
+    this.stage();
+    this.pools();
+
+    this.joy = new Joystick(this);
+    const kb = this.input.keyboard;
+    kb?.on('keydown', this.key);
+    document.addEventListener('visibilitychange', this.hidden);
+    this.scale.on('resize', this.fit, this);
+    this.fit();
+    this.cameras.main.setBackgroundColor(0x04050b).fadeIn(300, 4, 5, 11);
+    this.scene.launch('Hud', { run: this });
+    this.events.once('shutdown', () => {
+      kb?.off('keydown', this.key);
+      document.removeEventListener('visibilitychange', this.hidden);
+      this.scale.off('resize', this.fit, this);
+      this.joy.destroy();
+      this.scene.stop('Hud');
+    });
+    if (params.bot || params.debug) (window as unknown as { __SFA: unknown }).__SFA = { run: this, world: this.world };
+    setMood('run');
+    this.render(0);
+  }
+
+  /** Zemin, duvarlar, kapılar, ışık. */
+  private stage(): void {
+    const { hw, hh } = ARENA;
+    const add = this.add;
+    add
+      .tileSprite(0, 0, hw * 2, hh * 2, TEX.floor)
+      .setTileScale(1 / HD)
+      .setDepth(D.floor);
+    // Rastgele süsler; çemberin ve meşalelerin üstüne gelmesin
+    const rnd = seeded(5);
+    for (let i = 0; i < 26; i++) {
+      const x = (rnd() * 2 - 1) * (hw - 50);
+      const y = (rnd() * 2 - 1) * (hh - 60);
+      if (Math.hypot(x, y) < 220) continue;
+      const n = Math.floor(rnd() * 5);
+      add
+        .image(x, y, ATLAS, `decal_${n}`)
+        .setScale(SCALE[`decal_${n}`] * (0.8 + rnd() * 0.4))
+        .setRotation(n === 4 ? 0 : (rnd() - 0.5) * 1.6)
+        .setFlipX(rnd() < 0.5)
+        .setAlpha(0.9)
+        .setDepth(D.decal);
+    }
+    add.image(0, 0, TEX.sigil).setScale(1 / 1.75).setAlpha(0.8).setDepth(D.decal);
+    add
+      .image(0, 0, TEX.light)
+      .setDisplaySize(LIGHT_HALF * 2, LIGHT_HALF * 2)
+      .setDepth(D.light);
+    this.sigil = add
+      .image(0, 0, TEX.sigilLit)
+      .setScale(1 / 1.75)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setDepth(D.glow);
+
+    const tile = (x: number, y: number, w: number, h: number, key: string, depth: number): Phaser.GameObjects.TileSprite =>
+      add.tileSprite(x, y, w, h, key).setTileScale(1 / HD).setDepth(depth);
+    tile(0, -hh - WALL.h / 2, hw * 2 + WALL.side * 2, WALL.h, TEX.top, D.wall).tilePositionX = -WALL.side;
+    tile(-hw - WALL.side / 2, 0, WALL.side, hh * 2, TEX.side, D.wall);
+    tile(hw + WALL.side / 2, 0, WALL.side, hh * 2, TEX.side, D.wall).setFlipX(true);
+    tile(0, hh + WALL.bottom / 2 - 12, hw * 2 + WALL.side * 2, WALL.bottom, TEX.bottom, D.front);
+    for (const g of GATES) {
+      const glow = this.light(g.x + g.dx * 20, g.y + g.dy * 24, 1.35, 0xff4a22, 0.5);
+      this.gateGlow.push(glow);
+      if (g.dy > 0) add.image(g.x, g.y, TEX.gate).setOrigin(0.5, 1).setScale(1 / HD).setDepth(D.wall + 0.1);
+      else if (g.dx !== 0)
+        add
+          .image(g.x - g.dx * 61, g.y, TEX.hole)
+          .setScale(1 / 1.5)
+          .setFlipX(g.dx < 0)
+          .setDepth(D.wall + 0.1);
+      else
+        add
+          .image(g.x, g.y + 46, TEX.hole)
+          .setScale(1 / 1.5)
+          .setRotation(-Math.PI / 2)
+          .setDepth(D.front + 0.1);
+    }
+  }
+
+  /** Zemine düşen toplamalı ışık. */
+  private light(x: number, y: number, size: number, tint: number, a: number): Img {
+    return this.add
+      .image(x, y, ATLAS, 'light')
+      .setScale(SCALE.light * size)
+      .setTint(tint)
+      .setAlpha(a)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setDepth(D.glow);
+  }
+
+  private pools(): void {
+    const mk = (frame: string, depth: number): Img => this.add.image(0, 0, ATLAS, frame).setVisible(false).setDepth(depth);
+    const many = (n: number, frame: string, depth: number): Img[] => Array.from({ length: n }, () => mk(frame, depth));
+    this.halo = this.light(0, 0, 1.9, 0x39cdf0, 0.34);
+    for (const t of this.world.torches) this.lamps.push(this.light(t.x, t.y - 14, 1.9, 0xff8a2e, 0.55));
+    this.zones = many(LIMITS.zones, 'warn', D.zone);
+    this.strip = mk('strip', D.zone);
+    this.shades = many(ACTORS, 'shade', D.shade);
+    this.gems = many(LIMITS.gems, 'gem_0', D.gem);
+    this.actors = many(ACTORS, 'imp_0', D.actor);
+    this.flames = many(this.world.torches.length, 'flame_0', D.blade);
+    for (let i = 0; i < 4; i++)
+      this.arcs.push(this.add.image(0, 0, SLASH_KEY, slashFrame(0)).setVisible(false).setDepth(D.blade));
+    this.shards = many(6, 'shard', D.blade);
+    this.shots = many(LIMITS.shots, 'ball_0', D.shot);
+    for (let i = 0; i < 4; i++) this.ghosts.push({ im: mk('run_0', D.shade), t: 0 });
+    this.fx = many(LIMITS.fx, 'puff', D.fx);
+    this.hpBack = mk('px', D.front - 0.2).setOrigin(0, 0.5).setTint(0x05060c);
+    this.hpFill = mk('px', D.front - 0.1).setOrigin(0, 0.5).setTint(0xff4a4e);
+    for (let i = 0; i < LIMITS.texts; i++)
+      this.texts.push(this.add.bitmapText(0, 0, FONT, '', 20).setOrigin(0.5).setVisible(false).setDepth(D.text));
+    this.sword = mk('ula', D.actor);
+  }
+
+  private fit(): void {
+    const cam = this.cameras.main;
+    const g = this.scale.gameSize;
+    cam.setSize(g.width, g.height);
+    // Geniş ekranda biraz yakınlaş: karakterler küçülmesin
+    cam.setZoom(view.k * (view.w > 1200 ? 1.28 : view.w > 800 ? 1.14 : 1));
+    this.world.viewHW = g.width / cam.zoom / 2;
+    this.world.viewHH = g.height / cam.zoom / 2;
+  }
+
+  // ---------- akış ----------
+  private hidden = (): void => {
+    if (document.hidden && this.state === 'play') this.pause();
+  };
+
+  private key = (e: KeyboardEvent): void => {
+    const k = e.key.toLowerCase();
+    if (this.state === 'cards') {
+      const i = Number(k) - 1;
+      if (i >= 0 && i < this.choices.length) this.pick(i);
+    } else if (k === 'p' || k === 'escape') this.pause();
+    else if ((k === ' ' || k === 'shift') && !e.repeat) this.dash();
+  };
+
+  dash(): void {
+    if (this.state === 'play' || this.state === 'slow') this.world.dash(this.joy.x, this.joy.y);
+  }
+
+  pause(): void {
+    if (this.state === 'play') {
+      this.state = 'paused';
+      this.joy.enable(false);
+      this.events.emit('pause');
+    } else if (this.state === 'paused') {
+      this.state = 'play';
+      this.joy.enable(true);
+      this.events.emit('close');
+    }
+  }
+
+  private openCards(): void {
+    roll(this.world, this.choices);
+    this.fromChest = this.chests > 0;
+    if (this.chests > 0) this.chests--;
+    this.state = 'cards';
+    this.joy.enable(false);
+    this.events.emit('cards');
+    if (this.bot) this.pick(this.world.rng.int(this.choices.length));
+  }
+
+  pick(i: number): void {
+    if (this.state !== 'cards') return;
+    take(this.world, this.choices[i]);
+    this.world.pending--;
+    this.events.emit('close');
+    if (this.world.pending > 0) this.openCards();
+    else {
+      this.state = 'play';
+      this.joy.enable(true);
+    }
+  }
+
+  quit(): void {
+    this.scene.start('Results', this.result());
+  }
+
+  private result(): { run: RunResult; record: boolean; picks: number[]; boss: number } {
+    const w = this.world;
+    const run: RunResult = {
+      t: w.t - params.t,
+      kills: w.kills,
+      lv: w.p.lv,
+      combo: w.comboBest,
+      gold: Math.round(w.gold + ((w.t - params.t) / 10) * w.st.gold),
+      champion: w.champion,
+    };
+    let record = false;
+    // Botun ve geliştirme linklerinin sonucu kayda yazılmaz
+    if (!this.settled && !params.bot && params.power < 0 && params.t === 0) {
+      record = settle(save, run);
+      persist();
+    }
+    this.settled = true;
+    return { run, record, picks: [...w.picks], boss: w.bossKills };
+  }
+
+  private lower(): void {
+    low = true;
+    this.perf.low = true;
+    this.world.fxScale = 0.4;
+    this.world.cap = 170;
+  }
+
+  /** Cihaz yetişemiyorsa önce çözünürlüğü, sonra kalabalığı düşürür. */
+  private measure(ms: number): void {
+    if (ms > 250) return;
+    this.winMs += ms;
+    this.winN++;
+    this.winMax = Math.max(this.winMax, ms);
+    if (this.winMs < 2000) return;
+    const avg = this.winMs / this.winN;
+    this.perf.fps = 1000 / avg;
+    this.perf.worst = this.winMax;
+    this.winMs = this.winN = this.winMax = 0;
+    if (avg < 21 || params.bot || params.k) return;
+    if (view.k > 1) {
+      save.maxK = view.k > 1.5 ? 1.5 : 1;
+      persist();
+      applySize(this.game);
+    } else if (!low) this.lower();
+  }
+
+  update(_t: number, delta: number): void {
+    const real = Math.min(delta, 100) / 1000;
+    const w = this.world;
+    this.joy.update();
+    if (this.state === 'play' || this.state === 'slow') {
+      this.measure(this.game.loop.rawDelta);
+      if (this.stop > 0) this.stop -= real;
+      else {
+        const dt = real * (this.state === 'slow' ? 0.25 : 1);
+        const n = Math.max(1, Math.min(4, Math.ceil(dt * 40 - 0.01)));
+        for (let k = 0; k < n; k++) {
+          let ix = this.joy.x;
+          let iy = this.joy.y;
+          if (this.bot) {
+            this.bot.think(w, dt / n);
+            ix = this.bot.ix;
+            iy = this.bot.iy;
+            if (this.bot.dash) w.dash(ix, iy);
+          }
+          w.step(Math.min(dt / n, 1 / 40), ix, iy);
+          if (w.over) break;
+        }
+        this.drain();
+        if (w.over) this.die();
+        else if (this.state === 'play' && w.pending > 0) {
+          this.state = 'slow';
+          this.slow = 0.3;
+        }
+      }
+      if (this.state === 'slow') {
+        this.slow -= real;
+        if (this.slow <= 0) this.openCards();
+      }
+    } else if (this.state === 'dead') {
+      // Son vuruş ağır çekimde söner
+      w.t += real * 0.3;
+    }
+    this.render(real);
+  }
+
+  private die(): void {
+    this.state = 'dead';
+    setMood('off');
+    this.joy.enable(false);
+    this.shake(420, 0.014);
+    const data = this.result();
+    const cam = this.cameras.main;
+    this.time.delayedCall(650, () => cam.fadeOut(700, 4, 5, 11));
+    cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('Results', data));
+  }
+
+  private shake(ms: number, k: number): void {
+    if (save.shake) this.cameras.main.shake(ms, k);
+  }
+
+  /** Simülasyon olayları → ses, sarsıntı, duyuru. */
+  private drain(): void {
+    const ev = this.world.ev;
+    playEvents(ev);
+    for (let i = 0; i < ev.count; i++) {
+      const v = ev.v[i];
+      switch (ev.kind[i]) {
+        case EV.FINISH:
+          this.shake(90, 0.0022);
+          break;
+        case EV.KILL_BIG:
+          this.stop = 0.05;
+          this.shake(130, 0.005);
+          break;
+        case EV.HURT:
+          this.shake(140, 0.007);
+          this.events.emit('hurt');
+          break;
+        case EV.DASH:
+          for (const g of this.ghosts) g.t = 0;
+          break;
+        case EV.CHEST:
+          this.chests++;
+          break;
+        case EV.COMBO:
+          this.shake(180, 0.006);
+          this.events.emit('combo', v);
+          break;
+        case EV.BOOM:
+          this.shake(110, 0.004);
+          break;
+        case EV.SLAM:
+        case EV.WALL:
+          this.shake(260, 0.009);
+          break;
+        case EV.RUSH:
+          this.shake(500, 0.003);
+          this.events.emit('say', 'rush');
+          break;
+        case EV.ELITE:
+          this.events.emit('say', 'elite');
+          break;
+        case EV.BOSS:
+          setMood('boss');
+          this.shake(700, 0.006);
+          this.events.emit('boss', v);
+          break;
+        case EV.BOSS_DEAD:
+          setMood('run');
+          this.stop = 0.14;
+          this.shake(700, 0.012);
+          this.cameras.main.flash(350, 255, 230, 190);
+          break;
+        case EV.CHAMPION:
+          this.events.emit('say', 'champion');
+          break;
+        case EV.REVIVE:
+          this.cameras.main.flash(500, 255, 240, 200);
+          this.events.emit('say', 'revive');
+          break;
+        default:
+          break;
+      }
+    }
+    ev.clear();
+  }
+
+  // ---------- çizim ----------
+  private render(real: number): void {
+    const w = this.world;
+    const p = w.p;
+    const t = w.t;
+    const cam = this.cameras.main;
+    const hw = w.viewHW;
+    const hh = w.viewHH;
+    // Kamera duvarın biraz ötesine kadar gider, boşluğu göstermez
+    const mx = Math.max(0, ARENA.hw + 96 - hw);
+    const cx = Math.max(-mx, Math.min(mx, p.x));
+    const cy = Math.max(-ARENA.hh - 176 + hh, Math.min(ARENA.hh + 74 - hh, p.y - 14));
+    cam.centerOn(cx, cy);
+
+    this.sigil.setAlpha(0.42 + 0.2 * Math.sin(t * 1.7) + (p.slashFin && p.slashT < 0.3 ? 0.3 : 0));
+    this.halo.setPosition(p.x, p.y - 10);
+    this.drawTorches(t);
+    this.drawZones(t);
+    this.drawActors(t, cx, cy, hw + 110, hh + 130);
+    this.drawBlade(t, real);
+    this.drawLoot(t);
+    this.drawFx();
+    for (let i = 0; i < this.gateGlow.length; i++) this.gateGlow[i].setAlpha(0.42 + 0.12 * Math.sin(t * 3 + i * 1.9));
+  }
+
+  private drawTorches(t: number): void {
+    const ts = this.world.torches;
+    for (let i = 0; i < ts.length; i++) {
+      const f = this.flames[i];
+      const l = this.lamps[i];
+      f.setVisible(ts[i].lit);
+      l.setVisible(ts[i].lit);
+      if (!ts[i].lit) continue;
+      f.setPosition(ts[i].x, ts[i].y - 42);
+      f.setFrame(FLAME[Math.floor(t * 11 + i * 2.3) % FLAME_FRAMES]).setScale(SCALE.flame_0);
+      const k = Math.sin(t * 9 + i * 2.1) * Math.sin(t * 5.3 + i);
+      l.setAlpha(0.5 + 0.08 * k).setScale(SCALE.light * (1.9 + 0.08 * k));
+    }
+  }
+
+  private drawZones(t: number): void {
+    const zs = this.world.zones.all;
+    for (let i = 0; i < zs.length; i++) {
+      const z = zs[i];
+      const s = this.zones[i];
+      if (!z.active) {
+        if (s.visible) s.setVisible(false);
+        continue;
+      }
+      s.setVisible(true).setPosition(z.x, z.y);
+      if (z.kind === 0) {
+        const k = 1 - z.t / z.max;
+        s.setFrame('warn').setScale((z.r / 100) * (0.55 + 0.45 * Math.min(1, k * 3)));
+        s.setTint(k > 0.7 ? 0xff3a2a : 0xff8a2e).setAlpha(0.5 + 0.35 * Math.sin(k * k * 30));
+      } else {
+        s.setFrame('ring').setScale((z.r / 97) * SCALE.ring);
+        s.setTint(0xffa24a).setAlpha(Math.min(1, z.t * 3) * (0.8 + 0.2 * Math.sin(t * 40)));
+      }
+    }
+    // Boss hücum şeridi
+    const b = this.world.boss;
+    const on = b !== null && b.act === 1 && attackOf(b) === 'charge';
+    this.strip.setVisible(on);
+    if (on && b) {
+      const len = BOSS.chargeSpd * BOSS.chargeSec;
+      this.strip.setPosition(b.x, b.y).setRotation(b.ang);
+      this.strip.setScale(len / 128, (b.r * 2) / 40).setTint(b.actT < 0.26 ? 0xff2a2a : 0xff8a2e);
+      this.strip.setAlpha(0.5 + 0.3 * Math.sin(t * 26));
+    }
+  }
+
+  /** Karakterler ayak hizasına göre arkadan öne dizilir; hepsi aynı dokudan, sabit sırada resimlere dağıtılır. */
+  private drawActors(t: number, cx: number, cy: number, hw: number, hh: number): void {
+    const w = this.world;
+    const p = w.p;
+    const o = this.order;
+    // Geçen karenin sırası neredeyse doğru: ekleme sıralaması çok ucuz
+    let n = 0;
+    for (let i = 0; i < o.length; i++) if (o[i].active) o[n++] = o[i];
+    o.length = n;
+    if (n !== w.enemies.count) {
+      o.length = 0;
+      for (let i = 0; i < w.enemies.count; i++) o.push(w.enemies.items[i]);
+    }
+    for (let i = 1; i < o.length; i++) {
+      const e = o[i];
+      let j = i - 1;
+      while (j >= 0 && o[j].y > e.y) {
+        o[j + 1] = o[j];
+        j--;
+      }
+      o[j + 1] = e;
+    }
+    const torches = w.torches;
+    let ti = 0;
+    let k = 0;
+    let hero = false;
+    const lamps = TORCH_ORDER(torches);
+    for (let i = 0; i <= o.length; i++) {
+      const y = i < o.length ? o[i].y : Infinity;
+      while (ti < lamps.length && lamps[ti].y <= y) {
+        if (!hero && p.y <= lamps[ti].y) {
+          k = this.drawHero(k, t);
+          hero = true;
+        }
+        const l = lamps[ti++];
+        const s = this.actors[k];
+        this.put(s, l.lit ? 'brazier' : 'brazier_x', l.x, l.y, 1, false);
+        s.setTint(0xffffff).setTintMode(Phaser.TintModes.MULTIPLY).setAlpha(1).setRotation(0);
+        this.shades[k].setVisible(true).setPosition(l.x, l.y).setScale(0.62).setAlpha(1);
+        k++;
+      }
+      if (!hero && p.y <= y) {
+        k = this.drawHero(k, t);
+        hero = true;
+      }
+      if (i === o.length) break;
+      const e = o[i];
+      if (Math.abs(e.x - cx) > hw || Math.abs(e.y - cy) > hh) continue;
+      if (k >= this.actors.length) break;
+      this.drawEnemy(this.actors[k], this.shades[k], e, t);
+      k++;
+    }
+    for (; k < this.actors.length; k++) {
+      if (!this.actors[k].visible && !this.shades[k].visible) break;
+      this.actors[k].setVisible(false);
+      this.shades[k].setVisible(false);
+    }
+  }
+
+  private put(s: Img, frame: string, x: number, y: number, scale: number, flip: boolean): void {
+    const home = HOME[frame];
+    if (s.texture.key === home) s.setFrame(frame);
+    else s.setTexture(home, frame);
+    const k = SCALE[frame] * scale;
+    s.setVisible(true).setPosition(x, y);
+    // Tutunma noktası ortada değil: aynalamak için ölçek eksi yapılır
+    s.setScale(flip ? -k : k, k);
+  }
+
+  private drawEnemy(s: Img, sh: Img, e: Enemy, t: number): void {
+    const def = ENEMIES[e.type];
+    const boss = def.ai === 'boss';
+    const rate = boss ? 6 : e.type === E.bat ? 15 : e.spd / 8.5;
+    // Hazırlanırken kare durur ve titrer
+    const f = e.act === 1 && !boss ? 0 : Math.floor(t * rate + e.ph * MOB_FRAMES) % MOB_FRAMES;
+    const wind = e.act === 1;
+    const jx = wind ? Math.sin(t * 70) * (boss ? 2.4 : 1.6) : 0;
+    this.put(s, MOB[e.type][f], e.x + jx, e.y, e.scale, e.face < 0);
+    if (wind) s.scaleY *= 0.93;
+    else if (e.act === 2 && !boss) s.scaleX *= 1.14;
+    s.setAlpha(e.enter > 0 ? Math.min(1, 1.15 - e.enter * 0.9) : 1);
+    s.setRotation(0);
+    if (e.hit > 0.045) s.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+    else if (wind && Math.floor(t * 16) % 2 === 0) s.setTint(0x8a1408).setTintMode(Phaser.TintModes.ADD);
+    else if (e.elite) s.setTint(0x3a2404).setTintMode(Phaser.TintModes.ADD);
+    else s.setTint(0xffffff).setTintMode(Phaser.TintModes.MULTIPLY);
+    sh.setVisible(true).setPosition(e.x, e.y + (e.type === E.bat ? 6 : 0));
+    sh.setScale((e.r / 20) * (e.type === E.terror ? 1.5 : 1)).setAlpha(s.alpha);
+  }
+
+  private drawHero(k: number, t: number): number {
+    const p = this.world.p;
+    const s = this.actors[k];
+    const run = p.moving || p.dashT > 0;
+    const f = run ? RUN[Math.floor(t * 12) % RUN_FRAMES] : IDLE[Math.floor(t * 3.2) % IDLE_FRAMES];
+    this.put(s, f, p.x, p.y, 1, p.face < 0);
+    s.setRotation(p.dashT > 0 ? 0.24 * p.face : 0);
+    s.setAlpha(p.inv > 0 && p.safe <= 0 && Math.floor(t * 18) % 2 ? 0.45 : 1);
+    if (p.dashT > 0) s.setTint(0x2a7088).setTintMode(Phaser.TintModes.ADD);
+    else s.setTint(0xffffff).setTintMode(Phaser.TintModes.MULTIPLY);
+    this.shades[k].setVisible(true).setPosition(p.x, p.y).setScale(0.74).setAlpha(1);
+    // Canı azaldıysa ayağının altında küçük bar
+    const hp = Math.max(0, p.hp / p.maxHp);
+    const show = hp < 0.995 && this.state !== 'dead';
+    this.hpBack.setVisible(show);
+    this.hpFill.setVisible(show);
+    if (show) {
+      this.hpBack.setPosition(p.x - 25, p.y + 12).setDisplaySize(50, 7);
+      this.hpFill.setPosition(p.x - 23.5, p.y + 12).setDisplaySize(Math.max(0.5, 47 * hp), 4);
+      this.hpFill.setTint(hp < 0.3 ? 0xff2a3a : 0xff5a5e);
+    }
+    return k + 1;
+  }
+
+  /** Kılıç, neon iz, rün taşları, atılma gölgesi. */
+  private drawBlade(t: number, real: number): void {
+    const w = this.world;
+    const p = w.p;
+    const T = p.slashT;
+    const live = T < p.slashDur + SLASH.trail;
+    const hy = p.y - 30;
+    const at = (x: number): number => p.slashA + p.slashDir * p.slashArc * sweep(x, p.slashDur);
+    const head = at(T);
+    const tail = at(T - SLASH.trail);
+    const len = Math.abs(head - tail);
+    const deg = (len * 180) / Math.PI;
+    for (let i = 0; i < this.arcs.length; i++) {
+      const s = this.arcs[i];
+      const on = live && i < p.slashN && len > 0.12;
+      s.setVisible(on);
+      if (!on) continue;
+      let f = 0;
+      while (f < SLASH_LEN.length - 1 && SLASH_LEN[f] < deg) f++;
+      s.setFrame(slashFrame(f));
+      s.setPosition(p.x, p.y - 14).setRotation(head + (i * TAU) / p.slashN);
+      const k = (p.slashReach + 8) / SLASH_R;
+      s.setScale(k, k * p.slashDir);
+      s.setAlpha(T > p.slashDur ? 1 - (T - p.slashDur) / SLASH.trail : 1);
+    }
+    // Kılıç: savururken izi izler, boştayken yanında durur
+    const sw = this.sword;
+    const idle = p.face > 0 ? -0.62 + Math.sin(t * 2.4) * 0.04 : Math.PI + 0.62 - Math.sin(t * 2.4) * 0.04;
+    const a = live ? head : idle;
+    const hand = live ? 15 : 13;
+    sw.setVisible(this.state !== 'dead' || T < 1);
+    sw.setPosition(p.x + (live ? Math.cos(a) * hand : p.face * 14), hy + (live ? Math.sin(a) * hand + 8 : 3));
+    sw.setRotation(a).setScale(SCALE.ula * 0.96, SCALE.ula * 0.96 * (Math.cos(a) < 0 ? -1 : 1));
+    // Kılıç yukarıya bakarken şövalyenin arkasında kalır
+    sw.setDepth(live && Math.sin(a) < -0.35 ? D.shade + 0.5 : D.blade - 0.5);
+
+    const n = w.st.orbitN;
+    for (let i = 0; i < this.shards.length; i++) {
+      const s = this.shards[i];
+      s.setVisible(i < n);
+      if (i >= n) continue;
+      const q = p.orbitA + (i * TAU) / n;
+      s.setPosition(p.x + Math.cos(q) * ORBIT.r, p.y - 24 + Math.sin(q) * ORBIT.r * 0.86);
+      s.setRotation(q + Math.PI / 2).setScale(SCALE.shard);
+      s.setDepth(Math.sin(q) < 0 ? D.shade + 0.4 : D.blade);
+    }
+
+    // Atılma: arkada kalan üç görüntü
+    if (p.dashT > 0) {
+      const slot = Math.min(3, Math.floor((1 - p.dashT / DASH.sec) * 4));
+      const g = this.ghosts[slot];
+      if (g.t <= 0) {
+        g.t = 0.26;
+        this.put(g.im, RUN[Math.floor(t * 12) % RUN_FRAMES], p.x, p.y, 1, p.face < 0);
+        g.im.setTint(0x35d6ff).setTintMode(Phaser.TintModes.FILL);
+      }
+    }
+    for (const g of this.ghosts) {
+      if (g.t > 0) g.t -= real;
+      g.im.setVisible(g.t > 0).setAlpha(Math.max(0, g.t / 0.26) * 0.55);
+    }
+  }
+
+  private drawLoot(t: number): void {
+    const w = this.world;
+    const ga = w.gems.all;
+    for (let i = 0; i < ga.length; i++) {
+      const g = ga[i];
+      const s = this.gems[i];
+      if (!g.active) {
+        if (s.visible) s.setVisible(false);
+        continue;
+      }
+      const f = GEMS[g.kind];
+      s.setFrame(f).setVisible(true);
+      s.setPosition(g.x, g.y - 6 + Math.sin(t * 4 + g.ph) * 2.4);
+      const k = SCALE[f] * (g.kind === 4 ? 1 + 0.05 * Math.sin(t * 5) : 1);
+      s.setScale(g.kind === 3 ? k * Math.cos(t * 5 + g.ph) || 0.01 : k, k);
+    }
+    const sa = w.shots.all;
+    for (let i = 0; i < sa.length; i++) {
+      const b = sa[i];
+      const s = this.shots[i];
+      if (!b.active) {
+        if (s.visible) s.setVisible(false);
+        continue;
+      }
+      if (b.kind === 0) {
+        s.setTexture(SLASH_KEY, WAVE_FRAME).setOrigin(0.5).setScale(b.r / 40);
+        s.setAlpha(Math.min(1, b.t * 5));
+      } else {
+        s.setTexture(ATLAS, BALL[Math.floor(t * 12 + i) % BALL_FRAMES]).setScale(SCALE.ball_0).setAlpha(1);
+      }
+      s.setVisible(true).setPosition(b.x, b.y).setRotation(b.a);
+    }
+  }
+
+  private drawFx(): void {
+    const fa = this.world.fx.all;
+    for (let i = 0; i < fa.length; i++) {
+      const f = fa[i];
+      const s = this.fx[i];
+      if (!f.active) {
+        if (s.visible) s.setVisible(false);
+        continue;
+      }
+      const k = f.t / f.max;
+      if (f.kind !== 4 && s.texture.key !== ATLAS) s.setTexture(ATLAS, 'puff');
+      s.setVisible(true).setPosition(f.x, f.y).setRotation(f.rot);
+      s.setTintMode(Phaser.TintModes.MULTIPLY).setTint(f.color);
+      switch (f.kind) {
+        case 0:
+          s.setFrame('spark').setRotation(Math.atan2(f.vy, f.vx));
+          s.setScale(SCALE.spark * f.size * (0.5 + k * 0.8), SCALE.spark * f.size * (0.4 + k * 0.6));
+          s.setAlpha(Math.min(1, k * 2));
+          break;
+        case 1:
+          s.setFrame('puff').setScale(f.size * (1.25 - k * 0.6)).setAlpha(k * 0.62);
+          break;
+        case 2:
+          s.setFrame('ring')
+            .setScale((f.size / 97) * SCALE.ring * (1 - k * k * 0.85))
+            .setAlpha(k);
+          break;
+        case 3:
+          s.setFrame(f.ref ? 'bolt_1' : 'bolt_0')
+            .setScale(SCALE.bolt_0)
+            .setAlpha(k > 0.42 && k < 0.6 ? 0.3 : Math.min(1, k * 2.4));
+          break;
+        case 4: {
+          const id = MOB[f.ref][1];
+          this.put(s, id, f.x, f.y, f.size * (0.72 + 0.28 * k), f.face < 0);
+          s.setTintMode(k > 0.6 ? Phaser.TintModes.FILL : Phaser.TintModes.MULTIPLY).setTint(k > 0.6 ? 0xffffff : 0x7a2a3a);
+          s.setAlpha(Math.min(1, k * 1.7));
+          break;
+        }
+        case 5:
+          s.setFrame('star').setScale(SCALE.star * f.size * (0.5 + k * 0.6)).setAlpha(k);
+          break;
+        default:
+          s.setFrame(FX[6]).setScale(SCALE.cut * f.size * (1.5 - k * 0.5), SCALE.cut * f.size * k * 1.6).setAlpha(1);
+      }
+    }
+    const ta = this.world.texts.all;
+    for (let i = 0; i < ta.length; i++) {
+      const d = ta[i];
+      const s = this.texts[i];
+      if (!d.active) {
+        if (s.visible) s.setVisible(false);
+        continue;
+      }
+      if (d.dirty) {
+        d.dirty = false;
+        s.setText(String(d.v)).setTint(d.crit ? 0xffc23a : 0xffffff);
+      }
+      const age = (d.crit ? 0.75 : 0.55) - d.t;
+      // Kritik önce büyür sonra oturur
+      const pop = d.crit ? 1.45 + Math.max(0, 0.12 - age) * 6 : 1 + Math.max(0, 0.08 - age) * 4;
+      s.setVisible(true).setPosition(d.x, d.y).setScale(pop).setAlpha(Math.min(1, d.t * 4));
+    }
+  }
+}
+
+const sorted = new WeakMap<Torch[], Torch[]>();
+/** Meşaleler yerinden oynamaz: bir kez sıralanır. */
+function TORCH_ORDER(ts: Torch[]): Torch[] {
+  let s = sorted.get(ts);
+  if (!s) {
+    s = [...ts].sort((a, b) => a.y - b.y);
+    sorted.set(ts, s);
+  }
+  return s;
+}
