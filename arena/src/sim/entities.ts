@@ -156,7 +156,8 @@ export class Player {
   slashDur = 0.15;
   slashA = 0;
   slashArc = 0;
-  slashDir = 1;
+  /** Eksiden başlar: kombonun son turu hep kılıç eli yönünde döner */
+  slashDir = -1;
   slashReach = 100;
   slashFin = false;
   slashN = 1;

@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
 import { SCALE } from '../art/atlas';
 import { VIEW } from '../config';
+import { VIGIL } from '../hero3d/act';
 import { HeroModel, type HeroFile } from '../hero3d/Model';
 import { heroFile } from './Hero3D';
-import { pose, type Pose } from '../hero3d/rig';
 import { icon } from './kit';
 import { view } from './view';
 
@@ -51,29 +51,6 @@ export class Night {
     this.near.tilePositionX = t * 19 - drift;
   }
 }
-
-/** Kılıcı önüne dikmiş bekler. */
-const VIGIL = (t: number): Pose => {
-  const b = Math.sin(t * 1.7);
-  const c = Math.sin(t * 1.7 - 0.8);
-  return pose({
-    hip: [0.006 * Math.sin(t * 0.8), 0.95 + 0.004 * b, 0],
-    hipR: [0, -0.2, 0],
-    chest: [-0.018 * b, 0.1, 0],
-    head: [0.05 + 0.014 * c, 0.05 + 0.05 * Math.sin(t * 0.43), 0.02 * Math.sin(t * 0.31)],
-    RH: [-0.04, 1.06 + 0.005 * c, 0.3],
-    blade: [0, -1, 0.03],
-    edge: [1, 0, 0],
-    elR: [-1, -0.1, -0.2],
-    LH: [0.05, 1.12 + 0.005 * c, 0.3],
-    elL: [1, -0.1, -0.2],
-    RF: [-0.15, 0.141, -0.02],
-    RFr: [0, -0.3, 0],
-    LF: [0.15, 0.141, 0.02],
-    LFr: [0, 0.3, 0],
-    grip: [0, 0.03, 0.9],
-  });
-};
 
 /** Menüde duran üç boyutlu şövalye: saçı ve pelerini rüzgârda. Kendi tuvaline çizilir. */
 export class Stand {

@@ -11,7 +11,7 @@ import { params } from '../params';
 import { persist, save, settle, type RunResult } from '../save';
 import { Bot } from '../sim/Bot';
 import { roll, take } from '../sim/cards';
-import { sweep } from '../sim/combat';
+import { nearest, sweep } from '../sim/combat';
 import { attackOf } from '../sim/enemies';
 import type { Enemy, Torch } from '../sim/entities';
 import { EV } from '../sim/events';
@@ -801,6 +801,7 @@ export class RunScene extends Phaser.Scene {
     const dt = play || dead ? real * (this.state === 'slow' ? 0.35 : this.stop > 0 ? 0.12 : 1) : 0;
     if (this.hurtT > 0) this.hurtT -= real;
     const aim = p.slashA + (p.slashDir * (p.slashFin ? Math.PI : p.slashArc)) / 2;
+    const foe = play && U < 0 ? nearest(w, p.x, p.y, w.st.reach + SLASH.seek + 60) : null;
     h.update(dt, {
       x: p.x,
       y: p.y,
@@ -814,9 +815,9 @@ export class RunScene extends Phaser.Scene {
               dur: p.slashDur,
               dir: p.slashDir,
               aim,
-              blade: this.bladeAt(Math.min(p.slashT, p.slashDur)),
-              full: p.slashFin,
-              soon: p.slashT < 1.2 ? p.slashCd : 9,
+              sweep: sweep(p.slashT, p.slashDur),
+              n: (p.combo + SLASH.combo - 1) % SLASH.combo,
+              soon: p.slashCd,
             },
       dash: p.dashT > 0 ? { k: 1 - p.dashT / DASH.sec, a: Math.atan2(p.dashY, p.dashX) } : null,
       act: dead ? 'dead' : U < 0 ? 'free' : U > ULT.cutIn ? 'iai' : 'raise',
@@ -827,6 +828,7 @@ export class RunScene extends Phaser.Scene {
           : Math.min(1, Math.max(0, U) / 0.3),
       glow: 0.2 + 0.65 * w.ult,
       hurt: Math.max(0, this.hurtT / 0.2),
+      foe: foe && Math.atan2(foe.y - p.y, foe.x - p.x),
     });
     const im = h.im;
     im.setAlpha(p.inv > 0 && p.safe <= 0 && Math.floor(t * 18) % 2 ? 0.5 : 1);

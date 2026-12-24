@@ -120,6 +120,63 @@ for (const [n, s] of [
 const off = (a: string, b: string): V =>
   v3(...(REST[a].map((x, i) => x - REST[b][i]) as [number, number, number]));
 
+/** Zirhli govdenin sekli: [kemik, merkez, yari eksenler] (metre, kemik yerelinde, on = -z). */
+const TORSO = [
+  ['upperChest', [0, 0.005, -0.012], [0.128, 0.15, 0.138]],
+  ['chest', [0, 0.0, -0.014], [0.106, 0.14, 0.108]],
+  ['hips', [0, -0.05, -0.02], [0.2, 0.17, 0.142]],
+] as const;
+/** Dirsek bir karede en cok bu kadar doner (radyan) */
+const STEP = 0.55;
+/** Kolun kalinligi: dirsek ustu, on kol, el */
+const THICK = [0.05, 0.05, 0.045];
+
+interface Lump {
+  p: V;
+  q: Q;
+  iq: Q;
+  c: readonly number[];
+  r: readonly number[];
+}
+const L0 = v3();
+/** Noktayi govdenin disina iten vektoru `out`a ekler; derinligi doner. */
+function push(body: Lump[], p: V, pad: number, out: V, k = 1): number {
+  let deep = 0;
+  for (const b of body) {
+    L0.copy(p).sub(b.p).applyQuaternion(b.iq);
+    const x = (L0.x - b.c[0]) / (b.r[0] + pad);
+    const y = (L0.y - b.c[1]) / (b.r[1] + pad);
+    const z = (L0.z - b.c[2]) / (b.r[2] + pad);
+    const d = Math.sqrt(x * x + y * y + z * z);
+    if (d >= 1) continue;
+    // Elipsin normali yonunde, yuzeye kadar
+    L0.set(x / (b.r[0] + pad), (y / (b.r[1] + pad)) * 0.45, z / (b.r[2] + pad));
+    const n = L0.length() || 1e-6;
+    const m = (1 - d) * Math.min(b.r[0], b.r[2]) + (1 - d) * pad;
+    deep = Math.max(deep, m);
+    out.addScaledVector(L0.applyQuaternion(b.q), (m * k) / n);
+  }
+  return deep;
+}
+
+/** Göğsün yeri ve dönüşü (poz uzayında). */
+export function torso(k: Pick<Pose, 'hip' | 'hipR' | 'chest'>): { p: Vector3; q: Quaternion } {
+  const qh = eul(k.hipR);
+  const third = new Quaternion().slerp(eul(k.chest), 1 / 3);
+  const q1 = qh.clone().multiply(third);
+  const q2 = q1.clone().multiply(third);
+  const p = M(k.hip)
+    .add(off('spine', 'hips').applyQuaternion(qh))
+    .add(off('chest', 'spine').applyQuaternion(q1))
+    .add(off('upperChest', 'chest').applyQuaternion(q2));
+  return { p, q: q2.multiply(third) };
+}
+/** Eli bir gövdeden ötekine taşır: kol göğse göre aynı yerde kalır. */
+export function carry(h: number[], a: ReturnType<typeof torso>, b: ReturnType<typeof torso>): number[] {
+  const v = M(h).sub(a.p).applyQuaternion(a.q.clone().invert()).applyQuaternion(b.q).add(b.p);
+  return [-v.x, v.y, -v.z];
+}
+
 /** Pozu iskelete uygular; el/ayak hedefleri iki kemikli IK ile cozulur. `set` kemigin yerel donusunu yazar. */
 export class Rig {
   constructor(
@@ -128,6 +185,12 @@ export class Rig {
     /** Parmaklar modelde sabitse atlanir */
     private readonly fingers = false,
   ) {}
+
+  /** Dirseklerin son yönü: gövdeden kaçarken bir yandan ötekine atlamasın, dönerek geçsin */
+  private readonly elbow: Partial<Record<'left' | 'right', Vector3>> = {};
+  reset(): void {
+    this.elbow.left = this.elbow.right = undefined;
+  }
 
   apply(k: Pose): void {
     const inv = (q: Q): Q => q.clone().invert();
@@ -149,8 +212,18 @@ export class Rig {
     this.set('neck', inv(qu).multiply(qn));
     this.set('head', inv(qn).multiply(qhd));
 
-    const arm = (side: 'left' | 'right', T: V, pole: V, hand: Q | null, lift: number, curl: number): void => {
+    // Kollar govdenin disindan dolanir
+    const at3 = { upperChest: [pu, qu], chest: [p2, q2], hips: [ph, qh] } as const;
+    const body: Lump[] = TORSO.map(([n, c, r]) => ({ p: at3[n][0], q: at3[n][1], iq: inv(at3[n][1]), c, r }));
+
+    const arm = (side: 'left' | 'right', T: V, pole: V, hand: Q | null, lift: number, curl: number): V => {
       const s = side === 'left' ? -1 : 1;
+      const shift = v3();
+      for (let i = 0; i < 3; i++) {
+        shift.set(0, 0, 0);
+        if (!push(body, T, THICK[2], shift)) break;
+        T.add(shift);
+      }
       const ps = at(pu, qu, off(`${side}Shoulder`, 'upperChest'));
       // Omuz hedefe dogru biraz doner
       const to = T.clone().sub(ps).normalize().applyQuaternion(inv(qu));
@@ -161,14 +234,47 @@ export class Rig {
       const qs = qu.clone().multiply(qs0);
       const pa = at(ps, qs, off(`${side}UpperArm`, `${side}Shoulder`));
       const [L1, L2] = [0.2195, 0.2148];
-      const d0 = T.clone().sub(pa);
-      const d = Math.max(0.06, Math.min(L1 + L2 - 0.003, d0.length()));
-      const dir = d0.normalize();
-      const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d);
-      const h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
-      const pp = pole.clone().addScaledVector(dir, -pole.dot(dir)).normalize();
-      const el = pa.clone().addScaledVector(dir, a).addScaledVector(pp, h);
-      const wr = pa.clone().addScaledVector(dir, d);
+      const dir = v3();
+      const pp = pole.clone();
+      const el = v3();
+      const wr = v3();
+      const m = v3();
+      for (let i = 0; ; i++) {
+        dir.copy(T).sub(pa);
+        // Tam gerilen kol gogsu keser: hep biraz kirik kalir
+        const d = Math.max(0.06, Math.min((L1 + L2) * 0.985, dir.length()));
+        dir.normalize();
+        const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d);
+        const h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
+        pp.addScaledVector(dir, -pp.dot(dir)).normalize();
+        el.copy(pa).addScaledVector(dir, a).addScaledVector(pp, h);
+        wr.copy(pa).addScaledVector(dir, d);
+        if (i >= 6) break;
+        // Dirsegi disari it; yetmezse eli de cek
+        shift.set(0, 0, 0);
+        push(body, m.copy(pa).lerp(el, 0.62), THICK[0], shift, 1.2);
+        push(body, el, THICK[0], shift, 1.2);
+        push(body, m.copy(el).lerp(wr, 0.45), THICK[1], shift, 1);
+        if (shift.lengthSq() < 1e-7) break;
+        pp.addScaledVector(shift, 1 / Math.max(0.05, h));
+        T.addScaledVector(shift, 0.35).addScaledVector(dir, -0.25 * shift.length());
+      }
+      const was = this.elbow[side];
+      if (was) {
+        was.addScaledVector(dir, -was.dot(dir));
+        if (was.lengthSq() > 0.04) {
+          was.normalize();
+          const turn = Math.atan2(m.crossVectors(was, pp).dot(dir), was.dot(pp));
+          if (Math.abs(turn) > STEP) {
+            const h = el.sub(pa).dot(pp);
+            const a = el.dot(dir);
+            pp.copy(was).applyAxisAngle(dir, Math.sign(turn) * STEP);
+            el.copy(pa).addScaledVector(dir, a).addScaledVector(pp, h);
+          }
+        }
+      }
+      this.elbow[side] = pp.clone();
+      T.copy(wr);
       const R = v3(s, 0, 0);
       const Z = v3(0, 0, 1);
       const qua = basis(R, Z, el.clone().sub(pa), pp);
@@ -182,7 +288,7 @@ export class Rig {
       }
       this.set(`${side}LowerArm`, inv(qua).multiply(qla));
       this.set(`${side}Hand`, hand ? inv(qla).multiply(hand) : new Quaternion());
-      if (!this.fingers) return;
+      if (!this.fingers) return T;
       for (const f of ['Index', 'Middle', 'Ring', 'Little'] as const)
         for (const [j, z] of [
           ['Proximal', 1.35],
@@ -195,6 +301,7 @@ export class Rig {
         new Quaternion().setFromEuler(new Euler(0.35 * curl, s * 0.55 * curl, -s * 0.5 * curl)),
       );
       this.set(`${side}ThumbDistal`, new Quaternion().setFromEuler(new Euler(0, s * 0.9 * curl, 0)));
+      return T;
     };
     const d = M(k.blade).normalize();
     const e = M(k.edge);

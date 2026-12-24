@@ -70,8 +70,9 @@ void main(){
   vec3 q = vec3(dot(r0,p), dot(r1,p), dot(r2,p));
   vec3 n = normalize(vec3(dot(r0.xyz,aN), dot(r1.xyz,aN), dot(r2.xyz,aN)));
   gl_Position = uVP * vec4(q, 1.);
-  if (uInk.x > 0.) { vec2 d = normalize((uVP * vec4(n, 0.)).xy + 1e-5); gl_Position.xy += d * uInk; gl_Position.z += .002; }
   vN = n; vU = aU; vC = aC.rgb; vT = int(aC.a * 255. + .5); vV = uEye;
+  // Ince altin seritlerin cizgisi incedir: kucuk ekranda kahverengiye bogulmasin
+  if (uInk.x > 0.) { vec2 d = normalize((uVP * vec4(n, 0.)).xy + 1e-5); gl_Position.xy += d * uInk * (vT == 4 ? .3 : 1.); gl_Position.z += .002; }
 }`;
 const CVS = `#version 300 es
 precision highp float;
@@ -620,6 +621,7 @@ export class HeroModel {
   /** Fizik baştan kurulur (ışınlanma, sahne başı). */
   reset(): void {
     this.fresh = true;
+    this.rig.reset();
   }
   destroy(): void {
     this.gl.getExtension('WEBGL_lose_context')?.loseContext();
