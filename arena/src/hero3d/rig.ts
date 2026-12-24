@@ -177,6 +177,29 @@ export function carry(h: number[], a: ReturnType<typeof torso>, b: ReturnType<ty
   return [-v.x, v.y, -v.z];
 }
 
+type Chest = ReturnType<typeof torso>;
+/** Göğse göre verilen yön (+x sol, y yukarı, z ileri) kök uzayında. */
+export function facing(t: Chest, v: number[]): number[] {
+  const u = M(v).applyQuaternion(t.q);
+  return [-u.x, u.y, -u.z];
+}
+/**
+ * Kabzayı iki elle tutar: iki yumruğun ortası göğse göre `at` noktasındadır. Sağ bileğin yerini verir;
+ * sol el (`grip[0]` 1) kabzada onu izler. `blade` ve `edge` kök uzayında.
+ */
+export function grab(t: Chest, at: number[], blade: number[], edge: number[]): number[] {
+  const d = M(blade).normalize();
+  const e = M(edge);
+  e.addScaledVector(d, -e.dot(d)).normalize();
+  const h = M(at)
+    .applyQuaternion(t.q)
+    .add(t.p)
+    .addScaledVector(d, 0.052)
+    .addScaledVector(e, -0.078)
+    .addScaledVector(d.cross(e), -0.03);
+  return [-h.x, h.y, -h.z];
+}
+
 /** Ust kol ve on kol boyu (metre) */
 const [ARM, FORE] = [0.2195, 0.2148];
 /**
@@ -267,6 +290,7 @@ export class Rig {
       const el = v3();
       const wr = v3();
       const m = v3();
+      const hs = v3();
       for (let i = 0; ; i++) {
         dir.copy(T).sub(pa);
         // Tam gerilen kol gogsu keser: hep biraz kirik kalir
@@ -283,9 +307,13 @@ export class Rig {
         push(body, m.copy(pa).lerp(el, 0.62), THICK[0], shift, 1.2);
         push(body, el, THICK[0], shift, 1.2);
         push(body, m.copy(el).lerp(wr, 0.45), THICK[1], shift, 1);
-        if (shift.lengthSq() < 1e-7) break;
+        hs.set(0, 0, 0);
+        const sunk = push(body, wr, THICK[2], hs) > 0;
+        if (shift.lengthSq() < 1e-7 && !sunk) break;
         pp.addScaledVector(shift, 1 / Math.max(0.05, h));
-        T.addScaledVector(shift, 0.35).addScaledVector(dir, -0.25 * shift.length());
+        T.addScaledVector(shift, 0.35)
+          .addScaledVector(dir, -0.25 * shift.length())
+          .add(hs);
       }
       const was = this.elbow[side];
       if (was) {

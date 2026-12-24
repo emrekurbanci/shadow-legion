@@ -18,6 +18,7 @@ import {
   LIMITS,
   MOON,
   PLAYER,
+  RISE,
   SOUL,
   SPAWN,
   ULT,
@@ -200,6 +201,10 @@ export class World {
   sticky = 1;
   /** Bekleyen küçük patlamalar */
   readonly fuses: number[] = [];
+  /** Diriliş sürüyor: dünya bekler. Geçen süre (yoksa -1) */
+  riseT = -1;
+  /** Altınla dirilindi: koşuda bir kez */
+  second = false;
   /** Boss sonrası temizlik sürüyor: ölenler bölünmez */
   sweeping = false;
 
@@ -426,6 +431,10 @@ export class World {
 
   step(dt: number, ix: number, iy: number): void {
     if (this.over) return;
+    if (this.riseT >= 0) {
+      this.stepRise(dt);
+      return;
+    }
     if (this.ultT >= 0) {
       this.stepUlt(dt);
       return;
@@ -526,18 +535,55 @@ export class World {
 
   private fall(): void {
     const p = this.p;
+    p.hp = 0;
+    p.dashT = 0;
     if (p.revives > 0) {
       p.revives--;
-      p.hp = p.maxHp * 0.6;
-      p.inv = 2;
-      ring(this, p.x, p.y, 320, 0xf0c76a, 0.6);
-      flash(this, p.x, p.y - 20, 5, 0xfff0b0, 0.35);
-      area(this, p.x, p.y, 320, 300 * this.st.dmg, 0.35);
-      this.ev.push(EV.REVIVE, p.x, p.y);
+      this.rise(0);
       return;
     }
-    p.hp = 0;
     this.over = true;
     this.ev.push(EV.DEATH, p.x, p.y);
+  }
+
+  /** Düşen şövalye kalkar: dünya donar, ışık iner, sürü savrulur. `from` sahnenin başladığı an (sn). */
+  rise(from: number): void {
+    this.over = false;
+    this.ultT = -1;
+    this.riseT = from;
+    this.hush();
+    this.ev.push(EV.FALL, this.p.x, this.p.y);
+  }
+
+  private stepRise(dt: number): void {
+    const p = this.p;
+    const was = this.riseT;
+    this.riseT += dt;
+    updateFx(this, dt);
+    if (was < RISE.hit && this.riseT >= RISE.hit) {
+      ring(this, p.x, p.y, RISE.r, 0xffe2a0, 0.7);
+      ring(this, p.x, p.y, RISE.r * 0.55, 0xfff6dc, 0.5);
+      flash(this, p.x, p.y - 20, 7, 0xfff0b0, 0.45);
+      for (let i = this.enemies.count - 1; i >= 0; i--) {
+        const e = this.enemies.items[i];
+        if (!e) continue;
+        const dx = e.x - p.x;
+        const dy = e.y - p.y;
+        const d = Math.hypot(dx, dy) || 1;
+        if (d > RISE.r) continue;
+        const share = ENEMIES[e.type].ai === 'boss' ? RISE.boss : RISE.share;
+        strike(this, e, RISE.dmg * this.st.dmg + e.maxHp * share, dx / d, dy / d, 0.6);
+      }
+      // Rün de onunla uyanır
+      this.ult = 1;
+      this.ev.push(EV.REVIVE, p.x, p.y);
+    }
+    if (this.riseT >= RISE.hit) p.hp = p.maxHp * Math.min(1, (this.riseT - RISE.hit) / 0.6);
+    if (this.riseT < RISE.total) return;
+    this.riseT = -1;
+    p.revived++;
+    p.hp = p.maxHp;
+    p.inv = 0;
+    p.safe = RISE.safe;
   }
 }

@@ -37,7 +37,7 @@ export function backdrop(scene: Phaser.Scene, dark = 0): Backdrop {
   const vig = scene.add.image(cx, VIEW.h / 2, TEX.vignette);
   // Gündüz arenasında yazılar okunsun diye biraz daha karartılır
   const d = place.bright ? Math.max(0.5, dark + 0.12) : dark;
-  if (d > 0) scene.add.rectangle(cx, VIEW.h / 2, 1800, 1240, 0x04050b, d);
+  if (d > 0) scene.add.rectangle(cx, VIEW.h / 2, 2400, 1240, 0x04050b, d);
   uiCamera(scene, (w, h) => vig.setDisplaySize(w + 4, h + 4));
   return {
     sigil: lit,

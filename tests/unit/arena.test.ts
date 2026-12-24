@@ -9,6 +9,7 @@ import {
   CARDS,
   E,
   ENEMIES,
+  RISE,
   ROLES,
   ULT,
   type CardId,
@@ -35,6 +36,7 @@ import { strike } from '../../arena/src/sim/combat';
 import { dropAt } from '../../arena/src/sim/drops';
 import { spawnAt } from '../../arena/src/sim/enemies';
 import { EV } from '../../arena/src/sim/events';
+import { NO_FORGE } from '../../arena/src/sim/stats';
 import { World } from '../../arena/src/sim/World';
 import { Rng } from '../../src/systems/Rng';
 import { logicalSize } from '../../arena/src/ui/view';
@@ -129,6 +131,64 @@ const own = (w: World, cards: Partial<Record<CardId, number>>): void => {
   for (const [k, n] of Object.entries(cards)) w.picks[CARD_INDEX[k as CardId]] = n;
   w.derive();
 };
+
+describe('Diriliş', () => {
+  const quiet = (revive: number): World => {
+    const w = new World(3, { forge: { ...NO_FORGE, revive } });
+    w.cap = 0;
+    return w;
+  };
+  const run = (w: World, sec: number): number[] => {
+    const seen: number[] = [];
+    for (let i = 0; i < sec * 60; i++) {
+      w.step(1 / 60, 0, 0);
+      for (let k = 0; k < w.ev.count; k++) seen.push(w.ev.kind[k]);
+      w.ev.clear();
+    }
+    return seen;
+  };
+
+  it('yemin: düşen kalkar, can dolar, çevresi savrulur, kısa süre dokunulmaz', () => {
+    const w = quiet(2);
+    const near = spawnAt(w, E.imp, 90, 40)!;
+    const far = spawnAt(w, E.brute, 620, 600)!;
+    w.p.hp = 0;
+    const seen = run(w, RISE.total + 0.1);
+    expect(seen).toContain(EV.FALL);
+    expect(seen).toContain(EV.REVIVE);
+    expect(w.over).toBe(false);
+    expect(w.riseT).toBe(-1);
+    expect(w.p.revives).toBe(1);
+    expect(w.p.hp).toBe(w.p.maxHp);
+    expect(w.p.safe).toBeGreaterThan(RISE.safe - 0.3);
+    expect(w.ult).toBe(1);
+    expect(near.active).toBe(false);
+    expect(far.active).toBe(true);
+  });
+
+  it('dünya diriliş boyunca bekler: süre ve sürü ilerlemez', () => {
+    const w = quiet(1);
+    const e = spawnAt(w, E.brute, 600, 600)!;
+    w.p.hp = 0;
+    w.step(1 / 60, 0, 0);
+    const [t, x] = [w.t, e.x];
+    run(w, RISE.hit - 0.2);
+    expect(w.t).toBe(t);
+    expect(e.x).toBe(x);
+  });
+
+  it('yemin yoksa koşu biter; altınla bir kez daha kalkılır', () => {
+    const w = quiet(0);
+    w.p.hp = 0;
+    expect(run(w, 0.1)).toContain(EV.DEATH);
+    expect(w.over).toBe(true);
+    w.second = true;
+    w.rise(RISE.hit - 0.4);
+    run(w, RISE.total);
+    expect(w.over).toBe(false);
+    expect(w.p.hp).toBe(w.p.maxHp);
+  });
+});
 
 describe('Yeni canavarlar', () => {
   it('kadro: her göreve kendi listesinden canavar, görülmemişler öne', () => {

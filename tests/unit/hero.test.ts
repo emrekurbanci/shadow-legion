@@ -165,30 +165,31 @@ describe('Şövalyenin hareketi', () => {
         expect(Object.values(m.pose).flat().every(Number.isFinite)).toBe(true);
       }
     }
-    expect(low).toBeGreaterThan(0.9);
-    // Karede en çok ~34 cm (atılırken dönen gövdenin dış kolu); ışınlanma yok
-    expect(jump).toBeLessThan(0.36);
+    expect(low).toBeGreaterThan(0.85);
+    // Karede en çok ~50 cm (atılmadan tam tura geçen kol); ışınlanma yok
+    expect(jump).toBeLessThan(0.55);
   });
 
-  it('kollar bacakların tersine sallanır: sağ ayak öndeyken sol el önde', () => {
-    // Hızlı koşu, orta tempo ve yürüyüş
-    for (const spd of [172, 110, 60]) {
+  it('iki el kabzadan ayrılmaz: koşarken, savururken, dönerken, atılırken', () => {
+    const gap: number[] = [];
+    for (const seed of [7, 19, 41]) {
       const m = new Motion();
-      m.face(0);
-      let sum = 0;
-      let [far, near] = [-9, 9];
-      for (let t = 0; t < 4; t += DT) {
-        m.update(DT, { vx: 0, vy: spd, slash: null, dash: null, act: 'free', t: 0 });
-        if (t < 1) continue;
-        const p = m.pose;
-        sum += (p.RF[2] - p.LF[2]) * (p.LH[2] - p.RH[2]);
-        far = Math.max(far, p.LH[2]);
-        near = Math.min(near, p.LH[2]);
+      let since = 0;
+      for (const s of fight(seed, 25)) {
+        m.update(DT, s);
+        b.apply(m.pose);
+        // Kılıçtan kanı silkelerken tek el
+        const flick = (m as unknown as { key: string }).key.startsWith('flick');
+        since = flick ? 0 : since + DT;
+        if (since < 0.35) continue;
+        expect(m.pose.grip[0]).toBeGreaterThan(0.9);
+        gap.push(b.at('L_Hand').distanceTo(b.at('R_Hand')));
       }
-      expect(sum, `hız ${spd}`).toBeGreaterThan(0);
-      // Sol el gövdenin önüne ve arkasına geçer
-      expect(far - near, `hız ${spd}`).toBeGreaterThan(0.2);
     }
+    // Yumruklar kabzada yan yana: bilekler arası ~12 cm. Hızlı dönüşte sol el bir an geride kalabilir
+    gap.sort((x, y) => x - y);
+    expect(gap[gap.length >> 1]).toBeLessThan(0.17);
+    expect(gap[Math.floor(gap.length * 0.98)]).toBeLessThan(0.25);
   });
 
   it('koşarken iki vuruş arasında kollar donmaz', () => {

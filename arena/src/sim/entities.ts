@@ -195,4 +195,6 @@ export class Player {
   boltCd = 1.2;
   orbitA = 0;
   revives = 0;
+  /** Kaç kez kalktı: dokunulmazlığı altın parlar */
+  revived = 0;
 }

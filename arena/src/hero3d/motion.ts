@@ -1,7 +1,7 @@
 import {
   coil,
   cut,
-  DASH,
+  dive,
   E,
   flick,
   IAI,
@@ -10,7 +10,7 @@ import {
   RAISE,
   run,
   runArms,
-  SKID,
+  skid,
   STAGGER,
   STRIDE,
   TILT,
@@ -203,6 +203,10 @@ export class Motion {
   private swerve = false;
   /** Atılmadan sonra geçen süre */
   private slid = 9;
+  /** Kılıcın taşındığı yan: -1 sağ kalça, +1 sol; son vuruşun bittiği yer */
+  private hip = -1;
+  /** Dövüşsüz, aynı yana koşarak geçen süre */
+  private calmT = 0;
 
   face(yaw: number): void {
     this.yaw = yaw;
@@ -346,9 +350,14 @@ export class Motion {
       const f = clamp(ax * n + ay * m, -2.4, 2.4);
       const l = clamp(ax * m - ay * n, -2.4, 2.4);
       const p = to.pose;
+      const was = torso(p);
       p.hipR = [p.hipR[0] + 0.07 * f, p.hipR[1], p.hipR[2] - 0.075 * l];
       p.chest = [p.chest[0] + 0.075 * f, p.chest[1], p.chest[2] - 0.05 * l];
       p.hip = [p.hip[0] + 0.02 * l, p.hip[1], p.hip[2] + 0.025 * f];
+      // Kollar yatan göğüsle birlikte gider
+      const now = torso(p);
+      p.RH = carry(p.RH, was, now);
+      p.LH = carry(p.LH, was, now);
     }
   }
 
@@ -374,7 +383,7 @@ export class Motion {
         : { pose: copy(KNEEL), key: 'kneel', yaw: this.yaw, stiff: 0.62 };
     if (s.act === 'raise') return { pose: copy(RAISE), key: 'raise', yaw: s.yaw ?? 0.3, stiff: 1.1 };
     if (s.act === 'iai' && s.t < 0.3) return { pose: copy(IAI), key: 'iai', yaw: s.yaw ?? 0.95, stiff: 3 };
-    if (s.dash) return { pose: copy(DASH), key: 'dash', yaw: yawOf(s.dash.a), stiff: 2.6, turnW: 60 };
+    if (s.dash) return { pose: dive(this.hip), key: 'dash', yaw: yawOf(s.dash.a), stiff: 2.6, turnW: 60 };
 
     const q = s.slash;
     const foe = s.foe ?? null;
@@ -383,6 +392,7 @@ export class Motion {
       const mvs = -q.dir;
       const rest = q.t - q.dur;
       const spin = q.n === 3;
+      this.hip = spin ? 1 : mvs;
       if (rest < 0) {
         this.live = true;
         if (this.last > 0) this.strikes++;
@@ -418,7 +428,7 @@ export class Motion {
         return this.mix(dt, s, c, `coil${q.n}`, at + twist * (1 - calm), spd, moving && !land, {
           stiff: spin ? 0.8 : 1,
           turnW: spin ? 12 : 16,
-          hold: [spin ? 1 : mvs, calm],
+          hold: calm,
         });
       }
       if (!moving && this.strikes > 1 && this.last < 1.15) {
@@ -432,7 +442,11 @@ export class Motion {
       }
     }
     if (this.last > 1.15) this.strikes = 0;
-    if (!moving && this.slid < 0.2) return { pose: copy(SKID), key: 'skid', yaw: this.yaw, stiff: 1.4 };
+    // Dövüş yokken kılıç kameraya bakan kalçaya geçer: pelerinin ardında kalmaz
+    const near = Math.sin(mv);
+    this.calmT = moving && this.last > 0.8 && Math.abs(near) > 0.5 ? this.calmT + dt : 0;
+    if (this.calmT > 0.16) this.hip = near > 0 ? -1 : 1;
+    if (!moving && this.slid < 0.2) return { pose: skid(this.hip), key: 'skid', yaw: this.yaw, stiff: 1.4 };
     return this.mix(dt, s, null, 'free', moving ? mv : this.yaw, spd, moving, { turnW: moving ? 15 : 8 });
   }
 
@@ -452,8 +466,8 @@ export class Motion {
     yaw: number,
     spd: number,
     moving: boolean,
-    /** `hold`: iki vuruş arasında kılıcın olduğu yan (+1 sol) ve kolların koşuya katılma oranı */
-    o: { stiff?: number; turnW?: number; hold?: [side: number, k: number] },
+    /** `hold`: iki vuruş arasında kolların koşuya katılma oranı */
+    o: { stiff?: number; turnW?: number; hold?: number },
   ): Aim {
     if (!moving) {
       const pose = c ?? idle(this.time);
@@ -477,28 +491,28 @@ export class Motion {
     // Çubuk az itilince yürür, tam itilince koşar
     const g = E.io((spd - 78) / 62);
     this.phase += ((this.back ? -1 : 1) * dt * spd) / UPM / (STRIDE.walk + (STRIDE.run - STRIDE.walk) * g);
-    const pose = turn(run(this.phase, this.back ? 0.05 : 0.5, g), d);
+    const pose = turn(run(this.phase, this.back ? 0.05 : 0.5, g, this.hip), d);
     if (c) {
       const hips = c.hipR[1] + c.chest[1];
       const [chest, head] = [pose.chest, pose.head];
       for (const f of UPPER) pose[f] = [...c[f]];
       pose.chest[1] = clamp(hips - pose.hipR[1], -1.3, 1.3);
       pose.chest[0] += 0.06;
-      const [side, k] = o.hold ?? [0, 0];
+      const k = o.hold ?? 0;
       const near = (x: number[], y: number[]): number[] => x.map((v, i) => v + (y[i] - v) * k);
-      pose.chest = near(pose.chest, [chest[0], chest[1] + 0.34 * side, chest[2]]);
+      pose.chest = near(pose.chest, chest);
       pose.head = near(pose.head, head);
       const [a, b] = [torso(c), torso(pose)];
       pose.RH = carry(c.RH, a, b);
       pose.LH = carry(c.LH, a, b);
       if (k > 0) {
-        const go = runArms(this.phase, b, side, g);
+        const go = runArms(this.phase, b, this.hip, g);
         for (const f of ['RH', 'LH', 'elR', 'elL', 'grip'] as const) pose[f] = near(pose[f], go[f]);
         const [p0, p1] = [polar(c.blade, c.edge), polar(go.blade, go.edge)];
         p1[2] = p0[2] + wrap(p1[2] - p0[2]);
         Object.assign(pose, unpolar(near(p0, p1)));
       }
     } else if (s.foe != null) pose.head[1] += clamp(wrap(yawOf(s.foe) - this.yaw), -0.9, 0.9);
-    return { pose, key: `run${c ? key : ''}`, yaw, ...o };
+    return { pose, key: `run${c ? key : this.hip}`, yaw, ...o };
   }
 }

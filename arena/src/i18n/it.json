@@ -112,7 +112,7 @@
   "forge.gold.name": "Predatrice",
   "forge.gold.desc": "Oro +{v}%",
   "forge.revive.name": "Giuramento di Ula",
-  "forge.revive.desc": "Risorgi una volta per partita",
+  "forge.revive.desc": "+{v} resurrezione per partita",
   "set.sound": "Suono",
   "set.music": "Musica",
   "set.shake": "Vibrazione schermo",
@@ -223,5 +223,8 @@
   "goals.left": "mancano {n}",
   "res.new": "Novità",
   "res.next": "Ci sei quasi",
-  "res.bonus": "Premi"
+  "res.bonus": "Premi",
+  "down.sub": "Ula è ancora nella tua mano. Alzati e combatti!",
+  "down.rise": "Risorgi",
+  "down.once": "Una volta per partita"
 }

@@ -112,7 +112,7 @@
   "forge.gold.name": "Plunderer",
   "forge.gold.desc": "Gold +{v}%",
   "forge.revive.name": "Ula's oath",
-  "forge.revive.desc": "Rise again once per run",
+  "forge.revive.desc": "+{v} revive per run",
   "set.sound": "Sound",
   "set.music": "Music",
   "set.shake": "Screen shake",
@@ -223,5 +223,8 @@
   "goals.left": "{n} left",
   "res.new": "New",
   "res.next": "So close",
-  "res.bonus": "Goal rewards"
+  "res.bonus": "Goal rewards",
+  "down.sub": "Ula is still in your hand. Rise and fight on!",
+  "down.rise": "Rise",
+  "down.once": "Once per run"
 }

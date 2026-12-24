@@ -112,7 +112,7 @@
   "forge.gold.name": "略奪者",
   "forge.gold.desc": "ゴールド +{v}%",
   "forge.revive.name": "ウラの誓い",
-  "forge.revive.desc": "挑戦ごとに1度だけ復活",
+  "forge.revive.desc": "出撃ごとに復活 +{v} 回",
   "set.sound": "効果音",
   "set.music": "音楽",
   "set.shake": "画面の揺れ",
@@ -223,5 +223,8 @@
   "goals.left": "あと {n}",
   "res.new": "新しく解放",
   "res.next": "あと少し",
-  "res.bonus": "目標報酬"
+  "res.bonus": "目標報酬",
+  "down.sub": "ウラはまだその手にある。立って戦え！",
+  "down.rise": "復活",
+  "down.once": "1回の出撃で1度だけ"
 }

@@ -112,7 +112,7 @@
   "forge.gold.name": "Pillarde",
   "forge.gold.desc": "Or +{v} %",
   "forge.revive.name": "Serment d'Ula",
-  "forge.revive.desc": "Relève-toi une fois par partie",
+  "forge.revive.desc": "+{v} résurrection par partie",
   "set.sound": "Son",
   "set.music": "Musique",
   "set.shake": "Secousses",
@@ -223,5 +223,8 @@
   "goals.left": "reste {n}",
   "res.new": "Nouveautés",
   "res.next": "Presque",
-  "res.bonus": "Récompenses"
+  "res.bonus": "Récompenses",
+  "down.sub": "Ula est toujours dans ta main. Relève-toi !",
+  "down.rise": "Revivre",
+  "down.once": "Une fois par partie"
 }

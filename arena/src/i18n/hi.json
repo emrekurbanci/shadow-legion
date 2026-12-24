@@ -112,7 +112,7 @@
   "forge.gold.name": "लुटेरी",
   "forge.gold.desc": "सोना +{v}%",
   "forge.revive.name": "उला की शपथ",
-  "forge.revive.desc": "हर दौड़ में एक बार फिर उठो",
+  "forge.revive.desc": "हर दौड़ में +{v} पुनर्जीवन",
   "set.sound": "ध्वनि",
   "set.music": "संगीत",
   "set.shake": "स्क्रीन कंपन",
@@ -223,5 +223,8 @@
   "goals.left": "{n} बाक़ी",
   "res.new": "नया खुला",
   "res.next": "बस थोड़ा और",
-  "res.bonus": "लक्ष्य इनाम"
+  "res.bonus": "लक्ष्य इनाम",
+  "down.sub": "उला अब भी तुम्हारे हाथ में है। उठो और लड़ो!",
+  "down.rise": "उठो",
+  "down.once": "एक दौड़ में एक बार"
 }

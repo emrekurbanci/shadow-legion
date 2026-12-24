@@ -27,6 +27,7 @@ export const EV = {
   BOSS: 25,
   BOSS_DEAD: 26,
   CHAMPION: 27,
+  /** Diriliş ışığı indi */
   REVIVE: 28,
   DEATH: 29,
   WALL: 30,
@@ -59,4 +60,6 @@ export const EV = {
   RIFT: 47,
   /** Gölge ikizin savuruşu (v = açı) */
   SHADE: 48,
+  /** Şövalye düştü ama kalkacak */
+  FALL: 49,
 } as const;

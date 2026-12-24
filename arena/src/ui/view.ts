@@ -16,12 +16,14 @@ export const view = {
   bottom: VIEW.h as number,
 };
 const TALL = 1210;
+/** Yan tutulan uzun telefon (20:9) ve geniş tablet ekranı tam doldurur */
+const WIDE = 2200;
 
 /** Pencere oranına göre oyun birimiyle en ve boy. */
 export function logicalSize(w: number, h: number): { w: number; h: number } {
   const r = Math.max(1, w) / Math.max(1, h);
   return {
-    w: Math.round(Math.max(VIEW.w, Math.min(1707, VIEW.h * r))),
+    w: Math.round(Math.max(VIEW.w, Math.min(WIDE, VIEW.h * r))),
     h: 2 * Math.round(Math.max(VIEW.h, Math.min(TALL, VIEW.w / r)) / 2),
   };
 }

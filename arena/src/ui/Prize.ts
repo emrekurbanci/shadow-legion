@@ -33,7 +33,7 @@ export class Prize {
       this.parts.push(o);
       return o;
     };
-    const dim = keep(scene.add.rectangle(cx, VIEW.h / 2, 1800, 1240, 0x04050b, 0.8).setInteractive());
+    const dim = keep(scene.add.rectangle(cx, VIEW.h / 2, 2400, 1240, 0x04050b, 0.8).setInteractive());
     dim.on('pointerdown', () => this.tap());
     this.rays = keep(icon(scene, cx, TOP, 'star', 9).setTint(0xffc83a).setAlpha(0));
     this.glow = keep(icon(scene, cx, TOP, 'light', 1.6).setTint(0xffb03a).setAlpha(0.7));

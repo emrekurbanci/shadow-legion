@@ -3,7 +3,19 @@ import { SCALE } from '../art/atlas';
 import { FONT } from '../art/font';
 import { TEX } from '../art/scenery';
 import { play } from '../audio';
-import { CARDS, COMBO, CSS, E, ENEMIES, SOULS, ULT, VIEW, type BossId, type CardDef } from '../config';
+import {
+  CARDS,
+  COMBO,
+  CSS,
+  E,
+  ENEMIES,
+  SECOND,
+  SOULS,
+  ULT,
+  VIEW,
+  type BossId,
+  type CardDef,
+} from '../config';
 import { t } from '../i18n';
 import { FURY } from '../modes';
 import { params } from '../params';
@@ -69,6 +81,9 @@ export class HudScene extends Phaser.Scene {
   private toast!: Toast;
   private prize: Prize | null = null;
   private soon$!: Phaser.GameObjects.Text;
+  /** Kalan yeminler (diriliş hakkı) */
+  private oaths: Phaser.GameObjects.Image[] = [];
+  private oathN = -1;
   private soonN = -1;
   private last = { t: -1, kills: -1, gold: -1, lv: -1, combo: -1 };
 
@@ -83,7 +98,7 @@ export class HudScene extends Phaser.Scene {
   create(): void {
     this.overlay = [];
     this.prize = null;
-    this.restN = this.soonN = -1;
+    this.restN = this.soonN = this.oathN = -1;
     this.last = { t: -1, kills: -1, gold: -1, lv: -1, combo: -1 };
     this.hp = 1;
     const y = (this.top = 8 + safeTop());
@@ -134,6 +149,10 @@ export class HudScene extends Phaser.Scene {
     const coin = icon(this, VIEW.w - 24, y + 74, 'gem_3', 1.15);
     this.gold$ = num(VIEW.w - 38, y + 74, 20, 1, 0xf0c76a);
 
+    // Yeminler: her biri bir diriliş; harcanan söner
+    this.oaths = Array.from({ length: this.run.world.p.revives }, (_, i) =>
+      icon(this, 30 + i * 38, y + 108, 'ic_oath', 0.56),
+    );
     this.combo$ = num(VIEW.w - 14, y + 132, 40, 1, 0x9ff6ff);
     this.comboL = text(this, VIEW.w - 16, y + 162, t('hud.combo'), 15, CSS.cyan, { ox: 1, stroke: 4 });
     this.bossName = text(this, cx, y + 106, '', 19, '#ffb3a6', { title: true, stroke: 5 });
@@ -207,6 +226,7 @@ export class HudScene extends Phaser.Scene {
       this.bossName,
       this.soon$,
       pb,
+      ...this.oaths,
     ];
     uiCamera(this, (w, h) => {
       const d = 8 + safeTop() - this.top;
@@ -242,6 +262,7 @@ export class HudScene extends Phaser.Scene {
       ],
       ['evo', (i: number) => this.say(t(`card.${CARDS[i].id}.name`), CSS.gold, 1.8, true, 42)],
       ['pause', () => this.openPause()],
+      ['down', (cost: number) => this.openDown(cost)],
       ['hurt', () => void this.red.setAlpha(0.75)],
       ['combo', (n: number) => this.say(`${n} ${t('hud.combo')}`, CSS.cyan, 0.8, true)],
       [
@@ -250,8 +271,8 @@ export class HudScene extends Phaser.Scene {
           this.say(
             t(`hud.${k}`),
             GOLDEN.has(k) ? CSS.gold : k === 'ultReady' ? CSS.cyan : k === 'goldOut' ? CSS.dim : CSS.blood,
-            k === 'champion' ? 2.6 : 1.4,
-            k === 'champion' || k === 'timeup' || k === 'ultReady' || k === 'goldIn',
+            k === 'champion' ? 2.6 : k === 'revive' ? 2 : 1.4,
+            k === 'champion' || k === 'timeup' || k === 'ultReady' || k === 'goldIn' || k === 'revive',
           ),
       ],
       [
@@ -418,6 +439,15 @@ export class HudScene extends Phaser.Scene {
     const gold = Math.floor(w.gold);
     if (gold !== L.gold) this.gold$.setText(String((L.gold = gold)));
     if (p.lv !== L.lv) this.lv$.setText(String((L.lv = p.lv)));
+    if (p.revives !== this.oathN) {
+      this.oathN = p.revives;
+      this.oaths.forEach((o, i) => {
+        const on = i < p.revives;
+        o.setAlpha(on ? 1 : 0.28);
+        if (on) o.clearTint();
+        else o.setTint(0x4a5482);
+      });
+    }
     if (this.dbg) {
       const f = this.run.perf;
       this.dbg.setText(
@@ -521,7 +551,7 @@ export class HudScene extends Phaser.Scene {
   }
 
   private dim(a = 0.78): void {
-    this.put(this.add.rectangle(cx, VIEW.h / 2, 1800, 1240, 0x04050b, a).setInteractive());
+    this.put(this.add.rectangle(cx, VIEW.h / 2, 2400, 1240, 0x04050b, a).setInteractive());
   }
 
   private openCards(): void {
@@ -634,6 +664,61 @@ export class HudScene extends Phaser.Scene {
     return c;
   }
 
+  /** Düştü: altınla kalkmak ister mi? Süre dolarsa koşu biter. */
+  private openDown(cost: number): void {
+    this.close();
+    this.hush();
+    const run = this.run;
+    const shade = this.put(this.add.rectangle(cx, VIEW.h / 2, 2400, 1240, 0x04050b, 0).setInteractive());
+    this.tweens.add({ targets: shade, fillAlpha: 0.25, duration: 500 });
+    const show = <
+      T extends Phaser.GameObjects.Text | Phaser.GameObjects.Container | Phaser.GameObjects.Image,
+    >(
+      o: T,
+      delay: number,
+    ): T => {
+      this.put(o);
+      const y = o.y;
+      o.setAlpha(0).setY(y + 26);
+      this.tweens.add({ targets: o, alpha: 1, y, delay, duration: 260, ease: 'Cubic.out' });
+      return o;
+    };
+    show(text(this, cx, 226, t('res.dead'), 58, CSS.blood, { title: true, stroke: 9, max: 480 }), 260);
+    show(text(this, cx, 288, t('down.sub'), 20, CSS.ink, { stroke: 6, wrap: 440 }), 380);
+    const go = show(
+      button(this, cx, 664, 400, 104, t('down.rise'), () => run.answer(true), {
+        size: 38,
+        tone: 'gold',
+        icon: 'ic_oath',
+        iconScale: 1.15,
+        wait: 0.9,
+      }),
+      520,
+    );
+    go.add([
+      icon(this, -28, 74, 'gem_3', 1.2),
+      text(this, -10, 74, String(cost), 22, CSS.gold, { stroke: 5, ox: 0 }),
+    ]);
+    this.tweens.add({ targets: go, scale: 1.04, duration: 520, yoyo: true, repeat: -1, delay: 900 });
+    show(
+      button(this, cx, 806, 260, 58, t('pause.quit'), () => run.answer(false), {
+        tone: 'dim',
+        size: 19,
+        wait: 0.9,
+      }),
+      700,
+    );
+    show(text(this, cx, 858, t('down.once'), 14, CSS.dim, { stroke: 4, max: 480 }), 700);
+    const bar = this.put(this.add.rectangle(cx, 594, 380, 5, 0xe9b64f));
+    this.tweens.add({
+      targets: bar,
+      scaleX: 0,
+      delay: 900,
+      duration: SECOND.wait * 1000,
+      onComplete: () => run.answer(false),
+    });
+  }
+
   private openPause(): void {
     this.close();
     this.dim();
@@ -643,14 +728,21 @@ export class HudScene extends Phaser.Scene {
     const picks = this.run.world.picks;
     const own = CARDS.map((c, i) => [c.id, picks[i]] as const).filter(([, n]) => n > 0);
     if (own.length === 0) this.put(text(this, cx, 330, t('pause.empty'), 18, CSS.dim));
+    // Kart çoğaldıkça kareler küçülür: düğmelerin altına inmez
+    const cols = own.length > 15 ? 6 : 5;
+    const rows = Math.ceil(own.length / cols);
+    const cell = Math.min(92, 500 / cols, 360 / Math.max(1, rows));
+    const k = cell / 92;
     own.forEach(([id, n], i) => {
-      const cols = 5;
-      const x = cx + ((i % cols) - (Math.min(cols, own.length) - 1) / 2) * 92;
-      const y = 268 + Math.floor(i / cols) * 92;
+      const x = cx + ((i % cols) - (Math.min(cols, own.length) - 1) / 2) * cell;
+      const y = 222 + cell / 2 + Math.floor(i / cols) * cell;
+      const h = 38 * k;
       const g = this.put(this.add.graphics());
-      plate(g, x - 38, y - 38, 76, 76, 0x0b0f1e, KIND[CARDS.find((c) => c.id === id)!.kind][0], { cut: 9 });
-      this.put(icon(this, x, y - 3, `ic_${id}`, 0.9));
-      this.put(text(this, x + 26, y + 26, String(n), 17, '#fff', { stroke: 5 }));
+      plate(g, x - h, y - h, h * 2, h * 2, 0x0b0f1e, KIND[CARDS.find((c) => c.id === id)!.kind][0], {
+        cut: 9 * k,
+      });
+      this.put(icon(this, x, y - 3 * k, `ic_${id}`, 0.9 * k));
+      this.put(text(this, x + 26 * k, y + 26 * k, String(n), 17 * k + 1, '#fff', { stroke: 5 }));
     });
     this.put(button(this, cx, 640, 330, 72, t('pause.resume'), () => this.run.pause(), { size: 27 }));
     this.put(

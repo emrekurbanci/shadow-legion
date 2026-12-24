@@ -181,6 +181,46 @@ export function cold(im: CanvasImageSource, w: number, h: number): HTMLCanvasEle
 const GOLD = { base: '#e9b64f', shade: '#94631f', light: '#fff0b4' };
 const STEEL = { base: '#a9bbdd', shade: '#4d5d83', light: '#f0f6ff' };
 export const MENU_ICONS = {
+  /** Yemin: kanatlı altın kalp, ortasında rün taşı */
+  oath(c: Ctx): void {
+    for (const s of [-1, 1]) {
+      const wing: Pt[] = [
+        [s * 7, -4],
+        [s * 17, -20],
+        [s * 31, -22],
+        [s * 26, -14],
+        [s * 31, -10],
+        [s * 24, -4],
+        [s * 27, 1],
+        [s * 18, 5],
+        [s * 9, 9],
+      ];
+      draw(c, [{ path: poly(wing), base: '#fff4d2', shade: '#c98f3c', light: '#ffffff', off: [0, -3] }], 2);
+    }
+    const heart = blob(
+      [
+        [0, 25],
+        [-15, 9],
+        [-17, -4],
+        [-9, -13],
+        [0, -7],
+        [9, -13],
+        [17, -4],
+        [15, 9],
+      ],
+      0.75,
+    );
+    glow(c, heart, '#ffb02a', '#ffd76a', 9);
+    draw(c, [{ path: heart, ...GOLD }], 2.2);
+    const gem = poly([
+      [0, -5],
+      [7, 4],
+      [0, 15],
+      [-7, 4],
+    ]);
+    glow(c, gem, '#39cdf0', '#8ff4ff', 5);
+    draw(c, [{ path: gem, base: '#5fe0f5', shade: '#1a6f9a', light: '#e8ffff', off: [-2, -3] }], 1.6);
+  },
   /** Ruh alevi: içinden bakan iki göz */
   soul(c: Ctx): void {
     const flame = blob(

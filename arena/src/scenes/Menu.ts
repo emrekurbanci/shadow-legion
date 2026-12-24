@@ -57,9 +57,9 @@ export class MenuScene extends Phaser.Scene {
     this.fire = new Motes(this, 26, 0xff9a4a, 0, 42);
 
     const shade = this.add.graphics();
-    fade(shade, cx - 1000, 560 + low, 2000, 190, 0x04050b, 0, 0.95);
-    shade.fillStyle(0x04050b, 0.95).fillRect(cx - 1000, 750 + low, 2000, 240);
-    fade(shade, cx - 1000, view.top - 10, 2000, 250, 0x04050b, 0.86, 0);
+    fade(shade, cx - 1200, 560 + low, 2400, 190, 0x04050b, 0, 0.95);
+    shade.fillStyle(0x04050b, 0.95).fillRect(cx - 1200, 750 + low, 2400, 240);
+    fade(shade, cx - 1200, view.top - 10, 2400, 250, 0x04050b, 0.86, 0);
 
     // Başlık
     const top = 88 + safeTop();

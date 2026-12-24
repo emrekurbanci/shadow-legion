@@ -57,6 +57,20 @@ export const WAVE = { cd: 2.1, dmg: 20, perLv: 7, spd: 430, life: 0.75, r: 34, s
 export const BOLT = { cd: 2.5, cdPerLv: 0.2, dmg: 34, perLv: 9, r: 50 } as const;
 export const ORBIT = { r: 78, spd: 2.7, dmg: 11, perLv: 3, hit: 17, cd: 0.35 } as const;
 
+/** Diriliş: ışığın indiği, dövüşün sürdüğü an ve sonraki dokunulmazlık (sn); ışığın yarıçapı ve hasarı */
+export const RISE = {
+  hit: 1.15,
+  total: 2.1,
+  safe: 4.5,
+  r: 560,
+  dmg: 260,
+  /** Düşmanın canına oranla ek hasar: sürü, boss */
+  share: 0.55,
+  boss: 0.08,
+} as const;
+/** Altınla dirilme: koşuda bir kez. Bu saniyeden sonra düşene sorulur; bedeli dayanılan süreyle artar. */
+export const SECOND = { from: 40, base: 60, per: 0.4, wait: 8 } as const;
+
 /** Öldürme kombosu: süre dolmadan devam ederse her eşikte rün patlaması */
 export const COMBO = { window: 2.2, first: 30, step: 30, r: 210, dmg: 34, perLv: 3 } as const;
 
@@ -787,7 +801,7 @@ export const FORGE: readonly { id: ForgeId; max: number; per: number; cost: numb
   { id: 'spd', max: 6, per: 2, cost: 50, mul: 1.6 },
   { id: 'magnet', max: 6, per: 10, cost: 30, mul: 1.5 },
   { id: 'gold', max: 8, per: 8, cost: 60, mul: 1.5 },
-  { id: 'revive', max: 1, per: 1, cost: 900, mul: 1 },
+  { id: 'revive', max: 3, per: 1, cost: 900, mul: 3 },
 ];
 export const forgeCost = (i: number, lv: number): number =>
   Math.round((FORGE[i].cost * Math.pow(FORGE[i].mul, lv)) / 5) * 5;

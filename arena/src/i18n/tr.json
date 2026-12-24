@@ -112,7 +112,7 @@
   "forge.gold.name": "Yağmacı",
   "forge.gold.desc": "Altın +%{v}",
   "forge.revive.name": "Ula'nın yemini",
-  "forge.revive.desc": "Koşu başına 1 kez dirilirsin",
+  "forge.revive.desc": "Koşu başına +{v} diriliş",
   "set.sound": "Ses",
   "set.music": "Müzik",
   "set.shake": "Sarsıntı",
@@ -223,5 +223,8 @@
   "goals.left": "{n} kaldı",
   "res.new": "Yeni açılanlar",
   "res.next": "Az kaldı",
-  "res.bonus": "Hedef ödülü"
+  "res.bonus": "Hedef ödülü",
+  "down.sub": "Ula hâlâ elinde. Kalk ve dövüşe devam et!",
+  "down.rise": "Diril",
+  "down.once": "Koşuda bir kez"
 }

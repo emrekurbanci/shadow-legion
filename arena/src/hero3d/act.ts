@@ -1,32 +1,33 @@
-import { idle, run, runArms, SALUTE, STRIDE } from './moves';
-import { blend, E, pose, type Pose } from './rig';
+import { CARRY, idle, run, runArms, SALUTE, STRIDE } from './moves';
+import { blend, E, facing, grab, pose, torso, type Pose } from './rig';
 
 /**
  * Oyun içi hareketler. Kahraman uzayı: ileri = hedefin yönü (z), + sol yan (x). Açılar derece, + sola.
  */
 
-/** Elin hedefe göre açısı → yeri, gövdenin dönüşü (radyan), dirseğin baktığı yön, sol el. */
-const PATH: [deg: number, hand: number[], body: number, pole: number[], left: number[]][] = [
-  [-150, [-0.42, 1.3, -0.2], -0.98, [-0.6, 0.55, -0.6], [0.14, 1.2, 0.36]],
-  [-95, [-0.5, 1.2, 0.06], -0.66, [-0.6, 0.1, -0.8], [0.2, 1.18, 0.36]],
-  [-45, [-0.4, 1.14, 0.35], -0.26, [-0.9, -0.35, -0.35], [0.31, 1.12, 0.25]],
-  [0, [-0.1, 1.14, 0.47], 0.14, [-0.95, -0.35, 0.05], [0.42, 1.06, 0.02]],
-  [45, [0.14, 1.17, 0.43], 0.5, [-0.8, 0.1, 0.5], [0.45, 1.02, -0.18]],
-  [95, [0.27, 1.21, 0.3], 0.84, [-0.45, 0.6, 0.65], [0.4, 1.0, -0.34]],
-  [150, [0.3, 1.28, 0.18], 1.04, [-0.25, 0.8, 0.55], [0.32, 1.0, -0.42]],
+/** Kabzanın hedefe göre açısı → gövdenin dönüşü (radyan), göğse uzaklığı ve yüksekliği (metre). */
+const PATH: [deg: number, body: number, out: number, up: number][] = [
+  [-150, -1.36, 0.25, -0.04],
+  [-95, -1.2, 0.27, -0.1],
+  [-45, -0.66, 0.3, -0.16],
+  [0, 0, 0.32, -0.18],
+  [45, 0.66, 0.3, -0.17],
+  [95, 1.2, 0.27, -0.15],
+  [150, 1.36, 0.25, -0.12],
 ];
 
 /** Yol üstünde ara değer: Catmull-Rom, köşesiz. */
-function along(deg: number): { hand: number[]; body: number; pole: number[]; left: number[] } {
+function along(deg: number): { body: number; out: number; up: number } {
   let i = 0;
   while (i < PATH.length - 2 && deg > PATH[i + 1][0]) i++;
   const k = Math.max(0, Math.min(1, (deg - PATH[i][0]) / (PATH[i + 1][0] - PATH[i][0])));
   const at = (j: number): (typeof PATH)[number] => PATH[Math.max(0, Math.min(PATH.length - 1, j))];
   const [p0, p1, p2, p3] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
-  const c = (a: number, b: number, d: number, e: number): number =>
-    b + 0.5 * k * (d - a + k * (2 * a - 5 * b + 4 * d - e + k * (3 * (b - d) + e - a)));
-  const v = (j: 1 | 3 | 4): number[] => p1[j].map((_, n) => c(p0[j][n], p1[j][n], p2[j][n], p3[j][n]));
-  return { hand: v(1), body: c(p0[2], p1[2], p2[2], p3[2]), pole: v(3), left: v(4) };
+  const c = (j: 1 | 2 | 3): number => {
+    const [a, b, d, e] = [p0[j], p1[j], p2[j], p3[j]];
+    return b + 0.5 * k * (d - a + k * (2 * a - 5 * b + 4 * d - e + k * (3 * (b - d) + e - a)));
+  };
+  return { body: c(1), out: c(2), up: c(3) };
 }
 
 /** Savuruş düzlemlerinin eğimi (sağ yan yukarıda): ters yükselen, omuzdan çapraz inen, yatay; son: tam tur */
@@ -35,14 +36,17 @@ export const TILT = [-0.34, -0.7, -0.2, -0.06];
 const rad = (deg: number): number => (deg * Math.PI) / 180;
 
 /**
- * Kılıç tutan gövde. `hand` elin, `blade` namlunun hedefe göre açısı (derece, + sol); `mv` savuruşun yönü:
- * +1 sağdan sola, -1 soldan sağa. `ahead` kalça ve göğüs koldan bu kadar derece önde döner.
+ * İki elle savuran gövde: kabza göğsün önünde kalır, kılıcı gövdenin dönüşü taşır. `hand` kabzanın, `blade`
+ * namlunun hedefe göre açısı (derece, + sol); `mv` savuruşun yönü: +1 sağdan sola, -1 soldan sağa.
+ * `ahead` kalça ve göğüs ellerden bu kadar derece önde döner.
  */
 function wield(
   hand: number,
   blade: number,
   mv: number,
   o: { tilt: number; lead: number; low: number; fwd: number; ahead?: number },
+  /** Gövdeyi değiştirir: kollar yeni gövdeye göre tutar */
+  bend?: (b: { hip: number[]; hipR: number[]; chest: number[] }) => void,
 ): Pose {
   const p = along(hand);
   const { tilt, ahead = 0 } = o;
@@ -53,18 +57,29 @@ function wield(
     const r = rad(a);
     return [Math.sin(r) * Math.cos(tilt), Math.sin(r) * Math.sin(tilt) - 0.05, Math.cos(r)];
   };
-  return pose({
-    ...stance(o.lead, 0.87 - 0.12 * o.low, -0.05 + 0.15 * o.fwd),
+  const feet = stance(o.lead, 0.87 - 0.12 * o.low, -0.05 + 0.15 * o.fwd);
+  const body = {
+    hip: feet.hip!,
     hipR: [0.06 + 0.12 * o.fwd, hips * 0.42, -0.05 * sway],
     chest: [0.08 + 0.13 * o.fwd, chest * 0.58 + (chest - hips) * 0.42, -0.1 * sway],
+  };
+  bend?.(body);
+  const t = torso(body);
+  // Kabza göğsün önünden fazla ayrılmaz: iki kol da yetişsin (sağ el namluya yakın, sola daha az uzanır)
+  const a = Math.max(-0.5, Math.min(0.2, rad(hand) - body.hipR[1] - body.chest[1]));
+  const [d, e] = [dir(blade), dir(blade + mv * 90)];
+  const RH = grab(t, [p.out * Math.sin(a), p.up + 0.24 * sway * Math.sin(tilt), p.out * Math.cos(a)], d, e);
+  return pose({
+    ...feet,
+    ...body,
     head: [0.05 + 0.03 * o.fwd, 0.06 * sway, -0.05 * sway],
-    RH: [p.hand[0], p.hand[1] + 0.3 * sway * Math.sin(tilt), p.hand[2]],
-    elR: p.pole,
-    LH: p.left,
-    elL: [0.85, 0.05, -0.55],
-    blade: dir(blade),
-    edge: dir(blade + mv * 90),
-    grip: [0, 0.06, 0.8],
+    RH,
+    elR: facing(t, [-0.85, -0.5, -0.1]),
+    LH: RH,
+    elL: facing(t, [0.85, -0.5, -0.1]),
+    blade: d,
+    edge: e,
+    grip: [1, 0.06, 1],
   });
 }
 
@@ -135,14 +150,13 @@ export function whirl(k: number, blade: number): Pose {
   const air = Math.sin(Math.min(1, k * 1.12) * Math.PI);
   const land = E.io((k - 0.7) / 0.3);
   const hand = Math.max(-112, Math.min(-55, -75 + (blade + 60) * 0.35));
-  const p = wield(hand, blade, 1, { tilt: TILT[3], lead: -0.4, low: 0, fwd: 0.4 });
+  const p = wield(hand, blade, 1, { tilt: TILT[3], lead: -0.4, low: 0, fwd: 0.4 }, (b) => {
+    b.hip = [0, 0.8 + 0.2 * air - 0.07 * land, 0.02];
+    b.hipR = [0.1 + 0.1 * land, b.hipR[1] * 0.6, -0.12 * air];
+    b.chest = [0.16 + 0.08 * land, b.chest[1] * 1.1, -0.12 * air];
+  });
   return {
     ...p,
-    hip: [0, 0.8 + 0.2 * air - 0.07 * land, 0.02],
-    hipR: [0.1 + 0.1 * land, p.hipR[1] * 0.5, -0.12 * air],
-    chest: [0.16 + 0.08 * land, p.chest[1], -0.12 * air],
-    LH: [0.5, 1.2 + 0.1 * air, 0.02],
-    elL: [0.5, 0.2, -0.9],
     RF: [-0.17 - 0.05 * land, 0.141 + 0.17 * air, -0.05 - 0.26 * land],
     RFr: [0.55 * air, -0.5, 0],
     LF: [0.15 + 0.06 * land, 0.141 + 0.42 * air, 0.1 + 0.22 * land],
@@ -151,43 +165,57 @@ export function whirl(k: number, blade: number): Pose {
   };
 }
 
-export const DASH: Pose = pose({
-  ...run(0.13, 1.0),
-  hip: [0, 0.72, 0.1],
-  hipR: [0.62, 0.12, 0],
-  chest: [0.46, -0.2, 0],
-  head: [0.1, 0, 0],
-  RH: [-0.44, 0.94, -0.3],
-  blade: [-0.2, 0.06, -0.98],
-  edge: [-0.3, -0.95, 0],
-  elR: [-0.9, 0.3, -0.3],
-  LH: [0.44, 0.86, -0.34],
-  elL: [0.9, 0.4, -0.4],
-  RF: [-0.1, 0.36, -0.56],
-  RFr: [1.25, 0, 0],
-  LF: [0.09, 0.2, 0.3],
-  LFr: [0.15, 0, 0],
-  toe: [0.3, 0],
-});
+/** Atılma: alçalır, kılıcı `side` yanındaki kalçada sürükler. */
+export function dive(side = -1): Pose {
+  const body = { hip: [0, 0.72, 0.1], hipR: [0.62, 0.1 * side, 0], chest: [0.42, 0.55 * side, 0] };
+  const t = torso(body);
+  const blade = [0.26 * side, 0.04, -0.97];
+  const edge = [0.3 * side, -0.95, 0];
+  const RH = grab(t, [side < 0 ? -0.05 : 0.04, -0.25, 0.26], blade, edge);
+  return pose({
+    ...run(0.13, 1.0),
+    ...body,
+    head: [0.1, 0, 0],
+    RH,
+    blade,
+    edge,
+    elR: facing(t, side < 0 ? [-0.8, -0.35, -0.5] : [-0.75, -0.65, 0.1]),
+    LH: RH,
+    elL: facing(t, side > 0 ? [0.8, -0.35, -0.5] : [0.75, -0.65, 0.1]),
+    grip: [1, 0.05, 1],
+    RF: [-0.1, 0.36, -0.56],
+    RFr: [1.25, 0, 0],
+    LF: [0.09, 0.2, 0.3],
+    LFr: [0.15, 0, 0],
+    toe: [0.3, 0],
+  });
+}
+export const DASH: Pose = dive();
 
-/** Atılmanın sonu: ayakları önde kayarak durur. */
-export const SKID: Pose = pose({
-  hip: [0, 0.7, -0.16],
-  hipR: [-0.12, -0.5, 0.06],
-  chest: [0.24, 0.1, 0],
-  head: [0.08, 0.1, 0],
-  RH: [-0.52, 1.0, -0.06],
-  blade: [-0.72, 0.1, -0.68],
-  edge: [-0.6, -0.1, 0.7],
-  elR: [-0.7, 0.3, -0.7],
-  LH: [0.3, 0.82, 0.26],
-  elL: [0.95, 0.1, -0.2],
-  RF: [-0.2, 0.141, -0.34],
-  RFr: [0.1, -0.9, 0],
-  LF: [0.14, 0.141, 0.36],
-  LFr: [-0.12, 0, 0],
-  grip: [0, 0.08, 0.3],
-});
+/** Atılmanın sonu: ayakları önde kayarak durur, kılıç geride. */
+export function skid(side = -1): Pose {
+  const body = { hip: [0, 0.7, -0.16], hipR: [-0.12, 0.35 * side, 0.06], chest: [0.26, 0.5 * side, 0] };
+  const t = torso(body);
+  const blade = [0.72 * side, 0.06, -0.68];
+  const edge = [0.6 * side, -0.4, 0.6];
+  const RH = grab(t, [side < 0 ? -0.05 : 0.04, -0.23, 0.27], blade, edge);
+  return pose({
+    ...body,
+    head: [0.08, 0.1, 0],
+    RH,
+    blade,
+    edge,
+    elR: facing(t, [-0.8, -0.5, -0.3]),
+    LH: RH,
+    elL: facing(t, [0.8, -0.5, -0.3]),
+    RF: [-0.2, 0.141, -0.34],
+    RFr: [0.1, -0.9, 0],
+    LF: [0.14, 0.141, 0.36],
+    LFr: [-0.12, 0, 0],
+    grip: [1, 0.06, 1],
+  });
+}
+export const SKID: Pose = skid();
 
 /** Kılıçtaki kanı silkeler: k 0..1; önden yukarıdan sağ yana hızla iner, sonra bekleyişe döner. */
 export function flick(k: number): Pose {
@@ -329,4 +357,4 @@ export function turn(p: Pose, d: number): Pose {
     chest: [p.chest[0], p.chest[1] - d * 0.55, p.chest[2]],
   };
 }
-export { blend, E, idle, run, runArms, SALUTE, STRIDE };
+export { blend, CARRY, E, idle, run, runArms, SALUTE, STRIDE };

@@ -112,7 +112,7 @@
   "forge.gold.name": "Saqueadora",
   "forge.gold.desc": "Oro +{v}%",
   "forge.revive.name": "Juramento de Ula",
-  "forge.revive.desc": "Revives una vez por partida",
+  "forge.revive.desc": "+{v} resurrección por partida",
   "set.sound": "Sonido",
   "set.music": "Música",
   "set.shake": "Vibración de pantalla",
@@ -223,5 +223,8 @@
   "goals.left": "faltan {n}",
   "res.new": "Novedades",
   "res.next": "Casi lo tienes",
-  "res.bonus": "Premios"
+  "res.bonus": "Premios",
+  "down.sub": "Ula sigue en tu mano. ¡Levántate y lucha!",
+  "down.rise": "Revivir",
+  "down.once": "Una vez por partida"
 }

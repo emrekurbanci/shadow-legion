@@ -112,7 +112,7 @@
   "forge.gold.name": "掠夺者",
   "forge.gold.desc": "金币 +{v}%",
   "forge.revive.name": "乌拉之誓",
-  "forge.revive.desc": "每局可复活一次",
+  "forge.revive.desc": "每局复活次数 +{v}",
   "set.sound": "音效",
   "set.music": "音乐",
   "set.shake": "屏幕震动",
@@ -223,5 +223,8 @@
   "goals.left": "还差 {n}",
   "res.new": "新解锁",
   "res.next": "就差一点",
-  "res.bonus": "目标奖励"
+  "res.bonus": "目标奖励",
+  "down.sub": "乌拉仍在你手中。站起来，继续战斗！",
+  "down.rise": "复活",
+  "down.once": "每局一次"
 }

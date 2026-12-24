@@ -16,7 +16,7 @@ const ICON: Record<ForgeId, string> = {
   spd: 'ic_boots',
   magnet: 'ic_magnet',
   gold: 'gem_3',
-  revive: 'ic_regen',
+  revive: 'ic_oath',
 };
 
 /** Kalıcı güçler: altınla yükseltilir. */

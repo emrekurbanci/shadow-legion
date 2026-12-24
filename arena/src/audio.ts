@@ -243,11 +243,20 @@ const FX = {
   ],
   tick: [0.4, () => tone('square', 880, 880, 0.07, 0.07)],
   champion: [1, () => [294, 370, 440, 587, 740, 880].forEach((f, i) => horn(f, 0.7, 0.085, i * 0.14))],
+  fall: [
+    0.5,
+    () => {
+      tone('sine', 150, 38, 0.9, 0.5);
+      tone('triangle', 330, 82, 0.6, 0.16);
+      noise(0.5, 0.2, 900, 120, 'lowpass');
+    },
+  ],
   revive: [
     0.5,
     () => {
-      [220, 330, 440, 660, 880].forEach((f, i) => tone('sine', f, f * 1.01, 0.8, 0.13, i * 0.07));
-      noise(0.7, 0.22, 300, 6000, 'bandpass');
+      [220, 330, 440, 660, 880, 1320].forEach((f, i) => tone('sine', f, f * 1.01, 1.1, 0.13, i * 0.05));
+      tone('sine', 120, 42, 0.8, 0.5);
+      noise(0.9, 0.26, 300, 7000, 'bandpass');
     },
   ],
   death: [
@@ -418,6 +427,7 @@ const MAP: Partial<Record<number, Sfx>> = {
   [EV.LAST]: 'rush',
   [EV.REST]: 'revive',
   [EV.REVIVE]: 'revive',
+  [EV.FALL]: 'fall',
   [EV.DEATH]: 'death',
   [EV.WALL]: 'wall',
   [EV.ULT]: 'ult',

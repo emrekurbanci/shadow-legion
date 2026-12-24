@@ -112,7 +112,7 @@
   "forge.gold.name": "약탈자",
   "forge.gold.desc": "골드 +{v}%",
   "forge.revive.name": "울라의 맹세",
-  "forge.revive.desc": "도전마다 한 번 부활",
+  "forge.revive.desc": "한 판마다 부활 +{v}회",
   "set.sound": "효과음",
   "set.music": "음악",
   "set.shake": "화면 흔들림",
@@ -223,5 +223,8 @@
   "goals.left": "{n} 남음",
   "res.new": "새로 열림",
   "res.next": "거의 다 왔다",
-  "res.bonus": "목표 보상"
+  "res.bonus": "목표 보상",
+  "down.sub": "울라는 아직 네 손에 있다. 일어나 싸워라!",
+  "down.rise": "부활",
+  "down.once": "한 판에 한 번"
 }

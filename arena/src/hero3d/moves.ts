@@ -1,4 +1,4 @@
-import { blend, E, limb, pose, torso, type Pose } from './rig';
+import { blend, E, facing, grab, pose, torso, type Pose } from './rig';
 
 const TAU = Math.PI * 2;
 const sin = Math.sin;
@@ -8,66 +8,54 @@ const cos = Math.cos;
 export function idle(t: number): Pose {
   const b = sin(t * 2.4);
   const c = sin(t * 2.4 - 0.8);
-  return pose({
+  const body = {
     hip: [0.014 * sin(t * 1.2), 0.85 + 0.012 * b, -0.01],
     hipR: [0.06, -0.4, 0],
-    chest: [0.1 - 0.035 * b, 0.26, 0.02 * sin(t * 1.2)],
+    chest: [0.12 - 0.035 * b, 0.1, 0.02 * sin(t * 1.2)],
+  };
+  const chest = torso(body);
+  const blade = [0.16 + 0.03 * sin(t * 1.3), -0.2 + 0.035 * c, 0.95];
+  const edge = [-0.1, -0.97, -0.2];
+  const RH = grab(chest, [-0.03, -0.25 + 0.012 * c, 0.23], blade, edge);
+  return pose({
+    ...body,
     head: [0.04 + 0.02 * c, 0.05 + 0.05 * sin(t * 0.7), 0],
-    RH: [-0.4, 0.96 + 0.016 * c, 0.2],
-    blade: [-0.34 + 0.03 * sin(t * 1.3), -0.4 + 0.035 * c, 0.86],
-    edge: [-0.1, -0.95, -0.3],
-    elR: [-0.95, 0.12, -0.35],
-    LH: [0.42, 0.97 + 0.014 * c, 0.04],
-    elL: [0.95, 0.1, -0.45],
+    RH,
+    blade,
+    edge,
+    elR: facing(chest, [-0.85, -0.5, -0.2]),
+    LH: RH,
+    elL: facing(chest, [0.85, -0.5, -0.2]),
     RF: [-0.17, 0.141, -0.27],
     RFr: [0, -0.75, 0],
     LF: [0.1, 0.141, 0.2],
     LFr: [0, 0.1, 0],
-    grip: [0, 0.05, 0.5],
+    grip: [1, 0.04, 1],
   });
 }
 
 type Arms = Pick<Pose, 'RH' | 'blade' | 'edge' | 'elR' | 'LH' | 'elL' | 'grip'>;
 /**
- * Yuruyen ve kosan kollar: bacaklarin tersine sallanir, sag ayak ondeyken sol kol onde. Kosarken sol kol
- * dirsekten kirik, yururken gevsek; kilic tutan kol geride, namlu arkadan suruklenir. `side` +1 ise kilic
- * govdenin onunden sol kalcaya gecmistir: cekilecekmis gibi orada tasinir. `g` 0 yuruyus, 1 kosu.
+ * Koşan kollar: Ula iki elle, `side` yanındaki kalçada (-1 sağ, +1 sol) tutulur, namlu arkadan sürüklenir.
+ * Boşta kol yoktur; eller adımla birlikte yaylanır. `g` 0 yürüyüş, 1 koşu.
  */
 export function runArms(f: number, t: ReturnType<typeof torso>, side = -1, g = 1): Arms {
   const w = f * TAU;
   const m = (walk: number, run: number): number => walk + (run - walk) * g;
-  // Kol bacagin biraz gerisinden gelir
-  const c = cos(w - 0.3);
-  if (side > 0) {
-    const l = limb(t, 1, m(-0.4, -0.62) + m(0.16, 0.3) * c, 1.5 + 0.12 * c, 0.34, 0.02);
-    const r = limb(t, -1, 0.42 - m(0.07, 0.13) * c, 0.75, -0.18, 0.95);
-    return {
-      RH: r.hand,
-      blade: [0.62 + 0.05 * c, -0.26 + 0.07 * sin(w - 0.6), -0.76],
-      edge: [0.55, 0.8, 0.2],
-      elR: [-0.8, -0.35, -0.1],
-      LH: l.hand,
-      elL: l.pole,
-      grip: [0, 0.02, 0.75],
-    };
-  }
-  const l = limb(
-    t,
-    1,
-    m(0.03, 0.12) + m(0.36, 0.62) * c,
-    m(0.4, 1.45) + m(0.16, 0.28) * c,
-    0.16,
-    0.1 + m(0.05, 0.22) * Math.max(0, c),
-  );
-  const r = limb(t, -1, m(-0.16, -0.48) - m(0.2, 0.32) * c, m(0.36, 0.5) - m(0.08, 0.14) * c, 0.28, -0.08);
+  // Adımın yaylanması gövdeden biraz geç gelir
+  const b = cos(w * 2 - 1.1);
+  const c = cos(w - 0.4);
+  const blade = [side * (0.4 + 0.03 * c), m(-0.5, -0.24) + m(0.02, 0.05) * b, -0.88];
+  const edge = [side * 0.3, -0.93, 0.2];
+  const RH = grab(t, [side < 0 ? -0.05 : 0.04, m(-0.29, -0.25) - m(0.008, 0.016) * b, 0.26], blade, edge);
   return {
-    RH: r.hand,
-    blade: [-0.3 - 0.06 * c, m(-0.62, -0.2) + m(0.05, 0.09) * sin(w - 0.6), m(-0.72, -0.93)],
-    edge: [-0.35, m(-0.7, -0.9), m(0.45, 0.1)],
-    elR: r.pole,
-    LH: l.hand,
-    elL: l.pole,
-    grip: [0, 0, 0.75],
+    RH,
+    blade,
+    edge,
+    elR: facing(t, side < 0 ? [-0.8, -0.35, -0.5] : [-0.75, -0.65, 0.1]),
+    LH: RH,
+    elL: facing(t, side > 0 ? [0.8, -0.35, -0.5] : [0.5, -0.5, 0.45]),
+    grip: [1, 0.05, 1],
   };
 }
 
@@ -124,8 +112,10 @@ function walkFoot(p: number): Step {
 /** Bir devirde alinan yol (metre) */
 export const STRIDE = { walk: 1.05, run: 1.62 } as const;
 
-/** Yuruyus ve kosu: f evre 0..1 (iki adim), `g` 0 yuruyus 1 kosu; arasi ikisinin karisimidir. */
-export function run(f: number, lean = 0.42, g = 1): Pose {
+/** Kılıcı taşıyan göğsün o yana dönüşü (radyan) */
+export const CARRY = 0.6;
+/** Yuruyus ve kosu: f evre 0..1 (iki adim), `g` 0 yuruyus 1 kosu; arasi ikisinin karisimidir. `side` kilicin yani. */
+export function run(f: number, lean = 0.42, g = 1, side = -1): Pose {
   const w = f * TAU;
   const m = (walk: number, run: number): number => walk + (run - walk) * g;
   const foot = (p: number): Step => {
@@ -140,12 +130,12 @@ export function run(f: number, lean = 0.42, g = 1): Pose {
   const tilt = lean * m(0.3, 1);
   const body = {
     hip: [m(0.022, 0) * -sin(w), m(0.915, 0.875) - 0.032 * bob, m(0, 0.02)],
-    hipR: [tilt * 0.42, m(0.13, 0.2) * cos(w), m(0.035, 0.05) * sin(w)],
-    chest: [tilt * 0.62, -m(0.24, 0.42) * cos(w), -0.04 * sin(w)],
+    hipR: [tilt * 0.42, m(0.13, 0.2) * cos(w) + 0.08 * side, m(0.035, 0.05) * sin(w)],
+    chest: [tilt * 0.62, CARRY * side - m(0.17, 0.26) * cos(w), -0.04 * sin(w)],
   };
   return pose({
     ...body,
-    ...runArms(f, torso(body), -1, g),
+    ...runArms(f, torso(body), side, g),
     head: [m(0.05, 0.12) + 0.03 * bob, 0.02, 0],
     RF: [-0.075, R.y, R.z],
     RFr: [R.r, m(-0.14, -0.06), 0],
