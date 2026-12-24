@@ -28,5 +28,6 @@ node serve.mjs &   # sayfaları 5300 kapısından sunar
 | Final kareleri              | `node tools/parts.mjs end 720 1280 $OUT/p_ep crown,dawn`                                       |
 | Kareleri videoya kodlama    | `python3 tools/encode.py $OUT/p_ip intro ../../arena/src/assets/film/intro_p.mp4 28`           |
 | Film müziği                 | `python3 score/score.py intro intro.wav`, ardından `ffmpeg -i intro.wav -q:a 3 intro.mp3`      |
+| Oyun müziği                 | `python3 score/loops.py run run.wav` (`menu`, `boss`), ardından `ffmpeg -i run.wav -b:a 112k run.mp3` |
 
 Yatay film 1280x720 ile aynı komutlardan çıkar (`_l.mp4`). Sahneler `src/film.ts`, karakterler `src/boss.ts` ve `src/horde.ts`, müzik `score/score.py` içindedir. Filmdeki bir anı değiştirirsen altyazı zamanları `arena/src/scenes/Story.ts`, müzikteki karşılığı `score/score.py` içinde.
