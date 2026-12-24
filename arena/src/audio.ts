@@ -1,7 +1,13 @@
 import type { EventBuf } from '../../src/systems/Events';
-import bossSong from './assets/music/boss.mp3?url';
+import type { ArenaId } from './arenas';
+import bossHigh from './assets/music/boss_high.mp3?url';
+import bossLow from './assets/music/boss_low.mp3?url';
+import hookGarden from './assets/music/hook_garden.mp3?url';
+import hookKeep from './assets/music/hook_keep.mp3?url';
+import hookSky from './assets/music/hook_sky.mp3?url';
 import menuSong from './assets/music/menu.mp3?url';
-import runSong from './assets/music/run.mp3?url';
+import runBass from './assets/music/run_bass.mp3?url';
+import runDrum from './assets/music/run_drum.mp3?url';
 import { ULT } from './config';
 import { EV } from './sim/events';
 
@@ -11,12 +17,14 @@ type Mood = 'off' | 'menu' | 'run' | 'boss';
 let ctx: AudioContext | null = null;
 let fxBus: GainNode;
 let musBus: GainNode;
+/** Müziğin ortak süzgeci: kart ekranında, ultide ve can azalınca boğuklaşır */
+let veil: BiquadFilterNode;
 let noiseBuf: AudioBuffer;
 let fxOn = true;
 let musOn = true;
 let mood: Mood = 'off';
 const FX_VOL = 0.6;
-const MUS_VOL = 0.42;
+const MUS_VOL = 0.84;
 
 function tone(
   type: OscillatorType,
@@ -437,60 +445,190 @@ export function playEvents(ev: EventBuf): void {
 // ---------- Müzik ----------
 type Song = Exclude<Mood, 'off'>;
 /**
- * Hazır döngüler (kaynak: tools/forge3d/score/loops.py) ve döngü boyları (sn). Dosyanın sonunda başının kopyası
- * durur: dikiş, mp3 kodlayıcının baştaki boşluğundan etkilenmez.
+ * Hepsi 172 vuruş, 32 ölçü ve eş uzunlukta (kaynak: tools/forge3d/score/dnb.py). Katmanlar aynı saatte döner:
+ * oyun birini açıp kapatınca parça bozulmaz. Dosyanın sonunda başının kopyası durur: dikiş, mp3 kodlayıcının
+ * baştaki boşluğundan etkilenmez.
  */
-const SONGS: Record<Song, { url: string; len: number; buf?: AudioBuffer; asked?: boolean }> = {
-  menu: { url: menuSong, len: 43.6364 },
-  run: { url: runSong, len: 41.7391 },
-  boss: { url: bossSong, len: 42.5317 },
-};
-let playing: { song: Song; src: AudioBufferSourceNode; vol: GainNode } | null = null;
+const LEN = 1969116 / 44100;
+const SEAM = 0.5;
+const MEASURE = LEN / 32;
+const OPEN = 20_000;
+interface Layer {
+  url: string;
+  raw?: ArrayBuffer;
+  buf?: AudioBuffer;
+  asked?: boolean;
+}
+const layer = (url: string): Layer => ({ url });
+const HOOKS: Record<ArenaId, Layer> = (() => {
+  const keep = layer(hookKeep);
+  return { keep, dawn: keep, garden: layer(hookGarden), sky: layer(hookSky) };
+})();
+const DRUM = layer(runDrum);
+const BASS = layer(runBass);
+const LOW = layer(bossLow);
+const HIGH = layer(bossHigh);
+const MENU = layer(menuSong);
+let place: ArenaId = 'keep';
+const layersOf = (s: Song): Layer[] =>
+  s === 'menu' ? [MENU] : s === 'run' ? [DRUM, BASS, HOOKS[place]] : [LOW, HIGH];
 
-function ask(song: Song): void {
-  const q = SONGS[song];
-  if (q.asked || !ctx) return;
-  q.asked = true;
+interface Voice {
+  l: Layer;
+  src: AudioBufferSourceNode;
+  vol: GainNode;
+  want: number;
+}
+let playing: { song: Song; out: GainNode; at: number; from: number; rate: number; voices: Voice[] } | null =
+  null;
+/** Dövüşün müziğe yansıyan hâli */
+const mix = { heat: 0, muffle: 0, rate: 1 };
+/** Bir sonraki koşu müziği doruktan başlasın (boss devrilince) */
+let drop = false;
+let quiet = 0;
+/** Koşu başında müzik uzaktan gelir: süzgecin açılmaya başladığı an (yoksa -1) */
+let rise = -1;
+let veilHz = OPEN;
+
+/** Dosyayı indirir, çözer. Çözülmüş hâli büyüktür: kullanılmayınca atılır, indirilmişi kalır. */
+function ask(l: Layer): void {
+  if (l.asked || l.buf || !ctx) return;
+  l.asked = true;
   const c = ctx;
-  fetch(q.url)
-    .then((r) => r.arrayBuffer())
-    .then((d) => c.decodeAudioData(d))
-    .then((d) => void (q.buf = d))
-    .catch(() => setTimeout(() => (q.asked = false), 15_000));
+  const raw = l.raw
+    ? Promise.resolve(l.raw)
+    : fetch(l.url).then((r) => {
+        if (!r.ok) throw new Error(`müzik ${r.status}`);
+        return r.arrayBuffer();
+      });
+  raw
+    .then((d) => {
+      l.raw = d;
+      return c.decodeAudioData(d.slice(0));
+    })
+    .then((d) => {
+      l.buf = d;
+      l.asked = false;
+    })
+    .catch(() => setTimeout(() => (l.asked = false), 15_000));
 }
 
-/** Çalan parçayı istenene yaklaştırır; sıradaki parça önceden iner. */
+/** Katmanın o andaki ses düzeyi */
+function levelOf(l: Layer): number {
+  return l === HIGH ? mix.heat : l === HOOKS[place] ? 0.88 + 0.3 * mix.heat : 1;
+}
+
+/** Süzgeci o anki hâle götürür: koşu başında yavaşça açılır, `muffle` kapatır. */
+function shade(t: number): void {
+  const k = rise < 0 ? 1 : Math.min(1, (t - rise) / (5 * MEASURE));
+  const open = 700 * Math.pow(OPEN / 700, k);
+  const shut = mix.muffle > 0 ? 9000 * Math.pow(0.028, mix.muffle) : OPEN;
+  const f = Math.min(open, shut);
+  if (Math.abs(f - veilHz) < veilHz * 0.03) return;
+  veil.frequency.setTargetAtTime(f, t, 0.09);
+  veilHz = f;
+}
+
+/** İstenen parçayı çalar; katmanlar indikçe aynı saate oturarak katılır. */
 function tick(): void {
   if (!ctx || ctx.state !== 'running') return;
   const song = musOn && mood !== 'off' ? mood : null;
   const t = ctx.currentTime;
   if (playing && playing.song !== song) {
-    playing.vol.gain.setTargetAtTime(0, t, 0.22);
-    playing.src.stop(t + 1.4);
+    const p = playing;
+    const sec = song === 'run' ? 0.5 : 0.16;
+    p.out.gain.setTargetAtTime(0, t, sec);
+    for (const v of p.voices) v.src.stop(t + sec * 6);
     playing = null;
+    if (p.song === 'boss' && song === 'run') {
+      // Boss devrildi: kısa bir sessizlik, sonra doruk
+      drop = true;
+      quiet = t + 1.35;
+    }
   }
+  shade(t);
   if (!song) return;
-  ask(song);
-  const { buf, len } = SONGS[song];
-  if (!buf) return;
-  if (song !== 'boss') ask(song === 'menu' ? 'run' : 'boss');
-  if (playing) return;
-  const vol = ctx.createGain();
-  vol.gain.setValueAtTime(0, t);
-  vol.gain.linearRampToValueAtTime(1, t + (song === 'menu' ? 1.2 : 0.12));
-  vol.connect(musBus);
-  const src = ctx.createBufferSource();
-  src.buffer = buf;
-  src.loop = true;
-  src.loopStart = 0.5;
-  src.loopEnd = 0.5 + len;
-  src.connect(vol);
-  src.start(t);
-  playing = { song, src, vol };
+  const want = layersOf(song);
+  for (const l of want) ask(l);
+  if (!playing) {
+    if (!want[0].buf || t < quiet) return;
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(0, t);
+    out.gain.linearRampToValueAtTime(1, t + (song === 'menu' ? 1.4 : 0.02));
+    out.connect(veil);
+    const from = song === 'run' && drop ? 24 * MEASURE : 0;
+    playing = { song, out, at: t + 0.04, from, rate: 1, voices: [] };
+    rise = song === 'run' && !drop ? t : -1;
+    drop = false;
+    shade(t);
+  }
+  const p = playing;
+  const now = Math.max(t + 0.03, p.at);
+  if (p.rate !== mix.rate) {
+    // Saat hız değişince kaymasın: başlangıç yeniden hesaplanır
+    p.from = (p.from + (t - p.at) * p.rate) % LEN;
+    p.at = t;
+    p.rate = mix.rate;
+    for (const v of p.voices) v.src.playbackRate.setValueAtTime(mix.rate, t);
+  }
+  for (const l of want) {
+    const v = p.voices.find((x) => x.l === l);
+    const k = levelOf(l);
+    if (v) {
+      if (Math.abs(v.want - k) > 0.02) {
+        v.want = k;
+        v.vol.gain.setTargetAtTime(k, t, k > 0.5 ? 0.05 : 0.6);
+      }
+      continue;
+    }
+    if (!l.buf) continue;
+    const vol = ctx.createGain();
+    const late = now > p.at + 0.2;
+    vol.gain.setValueAtTime(late ? 0 : k, now);
+    if (late) vol.gain.linearRampToValueAtTime(k, now + 0.6);
+    vol.connect(p.out);
+    const src = ctx.createBufferSource();
+    src.buffer = l.buf;
+    src.loop = true;
+    src.loopStart = SEAM;
+    src.loopEnd = SEAM + LEN;
+    src.playbackRate.value = p.rate;
+    src.connect(vol);
+    src.start(now, SEAM + ((p.from + (now - p.at) * p.rate) % LEN));
+    p.voices.push({ l, src, vol, want: k });
+  }
+  // Sıradaki parça önceden iner; işi bitenin çözülmüş hâli atılır
+  if (song === 'menu') for (const l of layersOf('run')) if (!l.raw && !l.asked) void warm(l);
+  if (song === 'run' && t - p.at > 20) for (const l of layersOf('boss')) ask(l);
+  if (song !== 'menu') MENU.buf = undefined;
+  else for (const l of [DRUM, BASS, LOW, HIGH, ...Object.values(HOOKS)]) l.buf = undefined;
+}
+/** Yalnız indirir, çözmez. */
+async function warm(l: Layer): Promise<void> {
+  l.asked = true;
+  try {
+    const r = await fetch(l.url);
+    if (r.ok) l.raw = await r.arrayBuffer();
+  } catch {
+    /* sırası gelince yeniden denenir */
+  }
+  l.asked = false;
 }
 
 export function setMood(m: Mood): void {
   mood = m;
+}
+/** Koşunun ezgisi arenaya göre değişir. */
+export function setPlace(a: ArenaId): void {
+  place = a;
+}
+/**
+ * Dövüşün gidişi: `heat` 0..1 (kombo sürüyor ya da boss öfkeli), `muffle` 0..1 boğukluk, `rate` hız.
+ */
+export function setMix(heat: number, muffle: number, rate = 1): void {
+  mix.heat = heat;
+  mix.muffle = muffle;
+  mix.rate = rate;
 }
 
 export function setAudio(fx: boolean, music: boolean): void {
@@ -513,6 +651,11 @@ function unlock(): void {
     musBus = ctx.createGain();
     musBus.gain.value = MUS_VOL;
     musBus.connect(ctx.destination);
+    veil = ctx.createBiquadFilter();
+    veil.type = 'lowpass';
+    veil.Q.value = 0.8;
+    veil.frequency.value = OPEN;
+    veil.connect(musBus);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -532,7 +675,7 @@ export function initAudio(fx: boolean, music: boolean): void {
 }
 
 // ---------- Ara sahne müziği ----------
-const FILM_VOL = 0.85;
+const FILM_VOL = 0.74;
 
 /**
  * Filmin hazır müziği (kaynak: tools/forge3d/score). Tarayıcı sesli videoyu dokunuşsuz başlatmaz;

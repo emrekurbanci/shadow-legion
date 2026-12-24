@@ -141,12 +141,13 @@ export class ResultsScene extends Phaser.Scene {
   /** Bu koşuda açılanlar: ruhlar, kartlar, modlar, yerler. Hiçbiri yoksa koşunun kartları. */
   private opened(d: ResultData): number {
     const s = d.spoils;
-    const list: { im: () => Phaser.GameObjects.Image; name: string; edge: number }[] = [];
+    const list: { im: () => Phaser.GameObjects.Image; name: string; edge: number; lv?: number }[] = [];
     // En özel olan başta: ruh, Kızıl Ay, sonra yer, mod ve kartlar
     for (const { id, n } of s?.souls ?? [])
       list.push({
         im: () => portrait(this, id, 56).setY(-14),
-        name: `${t(`boss.${id}`)}  ${soulLevel(n)}/3`,
+        name: t(`boss.${id}`),
+        lv: soulLevel(n),
         edge: 0xb05aff,
       });
     if (s?.moon)
@@ -182,8 +183,15 @@ export class ResultsScene extends Phaser.Scene {
       const c = this.add.container(cx + (i - (shown.length - 1) / 2) * (W + 7), 458, [
         g,
         q.im(),
-        text(this, 0, 38, q.name, 14, '#ffffff', { max: W - 12 }),
+        text(this, 0, 36, q.name, 13.5, '#ffffff', { wrap: W - 10, max: W - 8 }),
       ]);
+      // Ruhun seviyesi: köşede üç taş
+      if (q.lv) {
+        const pips = this.add.graphics();
+        for (let k = 0; k < 3; k++)
+          pips.fillStyle(k < q.lv ? 0xe2c4ff : 0x2c3358, 1).fillCircle(W / 2 - 12, -44 + k * 12, 4);
+        c.add(pips);
+      }
       c.setScale(0).setAlpha(0);
       this.tweens.add({
         targets: c,
@@ -210,7 +218,7 @@ export class ResultsScene extends Phaser.Scene {
       plate(g, 20, yy - 29, 500, 59, 0x0b0f1e, q.give.gold ? 0x4a5482 : 0xe9b64f, { cut: 10, alpha: 0.93 });
       const [frame, s] = rewardIcon(q);
       this.add.existing(icon(this, 52, yy, frame, s * 0.66)).setScale(SCALE[frame] * s * 0.66);
-      text(this, 86, yy - 13, t(`goal.${q.m}`, { n: goalN(q) }), 15.5, '#ffffff', { ox: 0, max: 300 });
+      text(this, 86, yy - 12, t(`goal.${q.m}`, { n: goalN(q) }), 15.5, '#ffffff', { ox: 0, max: 300 });
       const left = q.n - v;
       text(
         this,
@@ -224,7 +232,7 @@ export class ResultsScene extends Phaser.Scene {
           max: 116,
         },
       );
-      text(this, 506, yy + 7, rewardName(q), 12.5, q.give.gold ? CSS.dim : CSS.cyan, { ox: 1, max: 200 });
+      text(this, 506, yy + 3, rewardName(q), 12.5, q.give.gold ? CSS.dim : CSS.cyan, { ox: 1, max: 200 });
       const bar = this.add.graphics();
       const m = { k: 0 };
       this.tweens.add({

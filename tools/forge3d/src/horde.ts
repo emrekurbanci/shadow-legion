@@ -92,6 +92,8 @@ export interface Kind {
   strike?: (u: number) => Pose;
   /** Uc bakis acisi (0 kameraya, pi/2 yana, pi arkaya) */
   views?: number[];
+  /** Kendi iskeleti olanlarin hareketleri: [kare, dongu mu] */
+  clips?: Record<string, [number, boolean]>;
   /** Tekrarlanan ek hareketler (hucum, buyu) */
   extra?: Record<string, [number, (k: number) => Pose]>;
 }
@@ -103,6 +105,8 @@ const ez = {
 };
 /** Bir turun butun hareketleri: [kare sayisi, dongu mu, poz]. Hazirlik hafif asarak gerilir; vurus hizla iner, sarsilir, toparlanir. */
 export function anims(k: Kind, runN: number, windN: number, hitN: number): Record<string, [number, boolean, (u: number) => Pose]> {
+  // Iskeleti baska olanlar (kurt, orumcek, kaya) pozu kendi hesaplar
+  if (k.clips) return Object.fromEntries(Object.entries(k.clips).map(([a, [n, loop]]) => [a, [n, loop, (u: number) => ({ a, u }) as unknown as Pose]]));
   const o: Record<string, [number, boolean, (u: number) => Pose]> = { run: [runN, true, (u) => k.run(u)] };
   const rest = k.run(0.1);
   if (k.wind) {

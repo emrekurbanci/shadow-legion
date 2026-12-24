@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { BOSSES, KINDS } from './boss';
 import type { Fiend } from './fiend';
-const ALL = [...KINDS, ...BOSSES];
+import { BEASTS } from './beasts';
+import { KINDS2 } from './horde2';
+const ALL = [...KINDS, ...BOSSES, ...KINDS2, ...(BEASTS as any[])] as (typeof KINDS)[number][];
 import { G, ShadowPass } from './toon';
 
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
@@ -28,7 +30,7 @@ W.snap = (id: string, what: string, t: number, yaw: number, box: number[], ppm: 
   const f = made[id];
   for (const o of Object.values(made)) scene.remove(o.root);
   scene.add(f.root);
-  const p = what === 'run' ? k.run(t) : what === 'wind' ? k.wind! : k.hit!(t);
+  const p = anims(k, 16, 6, 8)[what][2](t);
   f.pose(p, t * 0.6, 0, 0, yaw);
   if ('settle' in f && what !== 'run') (f as any).settle();
   const [w, up, down] = box;
@@ -79,6 +81,7 @@ export interface Shot {
 const shots: Shot[] = [];
 W.shots = shots;
 const VIEWS = [0.5, 1.42, 2.52];
+W.viewsOf = (id: string): number => (ALL.find((q) => q.id === id)!.views ?? VIEWS).length;
 W.plan = (id: string, n: number[]): [string, number][] => Object.entries(anims(ALL.find((q) => q.id === id)!, n[0], n[1], n[2])).map(([a, [c]]) => [a, c]);
 /** Bir hareketin bir yondeki butun kareleri. `px`: oyun birimi basina piksel. */
 W.bake = (id: string, a: string, v: number, n: number[], px: number, ss: number, line: number, R = 1.9): number => {
@@ -110,6 +113,8 @@ W.bake = (id: string, a: string, v: number, n: number[], px: number, ss: number,
     shadow.render(r, scene, new THREE.Vector3(0, 0.9, 0));
     r.render(scene, c);
   };
+  for (const q of Object.values(made)) if (q !== f) q.root.visible = false;
+  f.root.visible = true;
   if (f instanceof King) {
     const back = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
     f.wind.copy(back).multiplyScalar(a === 'dash' ? 13 : a === 'run' ? 4.5 : a === 'cast' ? 1.5 : 2.5);
@@ -155,16 +160,22 @@ W.bake = (id: string, a: string, v: number, n: number[], px: number, ss: number,
   }
   return cnt;
 };
-/** Raflara dizer; sayfa resimleri ve kare tablosu. */
-W.pack = (S: number, q: number): { pages: string[]; frames: Record<string, Record<string, number[][][]>>; fill: number } => {
+/** Birkac sayfa eni ve yerlestirme kuraliyla dener, ekran kartinda en az yer tutani secer. */
+W.pack = (S: number, q: number): unknown => {
+  let best: ReturnType<typeof packTry> | null = null;
+  for (const w of S > 1024 ? [1024, 1536, S] : [S]) for (const h of [0, 1]) {
+    const r = packTry(w, S, h === 1);
+    if (r && (!best || r.area < best.area)) best = r;
+  }
+  return best!.out(q);
+};
+function packTry(S: number, H: number, low: boolean): { area: number; out: (q: number) => { pages: string[]; frames: Record<string, Record<string, number[][][]>>; fill: number } } | null {
   const list = [...shots].sort((a, b) => b.h - a.h || b.w - a.w);
   type Rect = { x: number; y: number; w: number; h: number };
   const pages: { c: HTMLCanvasElement; free: Rect[]; low: number }[] = [];
-  const add = (): void => {
-    const c = document.createElement('canvas');
-    c.width = c.height = S;
-    pages.push({ c, free: [{ x: 0, y: 0, w: S, h: S }], low: 0 });
-  };
+  if (list.some((s) => s.w + 2 > S || s.h + 2 > H)) return null;
+  const put: [number, HTMLCanvasElement, number, number][] = [];
+  const add = (): void => void pages.push({ c: null as unknown as HTMLCanvasElement, free: [{ x: 0, y: 0, w: S, h: H }], low: 0 });
   add();
   const frames: Record<string, Record<string, number[][][]>> = {};
   let area = 0;
@@ -174,8 +185,8 @@ W.pack = (S: number, q: number): { pages: string[]; frames: Record<string, Recor
     for (let tries = 0; tries < 2 && !best; tries++) {
       pages.forEach((p, pi) => {
         for (const f of p.free) if (f.w >= w && f.h >= h) {
-          const sc = Math.min(f.w - w, f.h - h);
-          const s2 = Math.max(f.w - w, f.h - h);
+          const sc = low ? f.y + h : Math.min(f.w - w, f.h - h);
+          const s2 = low ? f.x : Math.max(f.w - w, f.h - h);
           if (!best || pi < best[0] || (pi === best[0] && (sc < best[3] || (sc === best[3] && s2 < best[4])))) best = [pi, f.x, f.y, sc, s2];
         }
       });
@@ -183,7 +194,7 @@ W.pack = (S: number, q: number): { pages: string[]; frames: Record<string, Recor
     }
     const [pi, x, y] = best!;
     const p = pages[pi];
-    p.c.getContext('2d')!.drawImage(s.c, x + 1, y + 1);
+    put.push([pi, s.c, x + 1, y + 1]);
     p.low = Math.max(p.low, y + h);
     area += w * h;
     const U: Rect[] = [];
@@ -201,13 +212,19 @@ W.pack = (S: number, q: number): { pages: string[]; frames: Record<string, Recor
     const o = ((frames[s.k] ??= {})[s.a] ??= [[], [], []]);
     o[s.v][s.i] = [pi, x + 1, y + 1, s.w, s.h, Math.round(s.ax * 10) / 10, Math.round(s.ay * 10) / 10];
   }
-  const out = pages.map((p) => {
-    // Son sayfa yalniz dolu kismi kadar
-    const c = document.createElement('canvas');
-    c.width = S;
-    c.height = Math.min(S, Math.ceil(p.low / 4) * 4);
-    c.getContext('2d')!.drawImage(p.c, 0, 0);
-    return c.toDataURL('image/webp', q);
-  });
-  return { pages: out, frames, fill: area / (S * S) };
-};
+  const size = pages.map((p) => [S, Math.min(H, Math.ceil(p.low / 4) * 4)]);
+  const total = size.reduce((a, [w, h]) => a + w * h, 0);
+  return {
+    area: total,
+    out: (q) => {
+      const cs = size.map(([w, h]) => {
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        return c;
+      });
+      for (const [pi, c, x, y] of put) cs[pi].getContext('2d')!.drawImage(c, x, y);
+      return { pages: cs.map((c) => c.toDataURL('image/webp', q)), frames, fill: area / total };
+    },
+  };
+}

@@ -7,7 +7,7 @@ import { dropArenas, FLAT, FRONT, loadArena, STAGE } from '../art/pictures';
 import { TEX } from '../art/scenery';
 import { slashFrame, SLASH_KEY, SLASH_LEN, SLASH_R } from '../art/slash';
 import { ARENAS, arenaNow, type ArenaDef } from '../arenas';
-import { play, playEvents, setMood } from '../audio';
+import { play, playEvents, setMix, setMood, setPlace } from '../audio';
 import {
   ARENA,
   BOSS_KIN,
@@ -25,12 +25,13 @@ import {
   soulLevel,
   type BossId,
 } from '../config';
-import { MODE_IDS } from '../modes';
+import { FURY, MODE_IDS } from '../modes';
 import { params } from '../params';
 import { dayId, dayOf, modsOf, type Day } from '../meta/daily';
 import { lockedCards, pending, tallyOf } from '../meta/goals';
 import { moonMax, persist, reckon, save, type RunResult, type Spoils } from '../save';
 import { Bot } from '../sim/Bot';
+import { rageOf } from '../sim/bosses';
 import { roll, take } from '../sim/cards';
 import { castIds, duelOrder, FIRST_CAST, pickBosses, pickCast } from '../sim/cast';
 import { nearest, sweep } from '../sim/combat';
@@ -229,6 +230,7 @@ export class RunScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(0x04050b).fadeIn(300, 4, 5, 11);
     this.scene.launch('Hud', { run: this });
     this.events.once('shutdown', () => {
+      setMix(0, 0);
       kb?.off('keydown', this.key);
       document.removeEventListener('visibilitychange', this.hidden);
       this.scale.off('resize', this.fit, this);
@@ -240,6 +242,8 @@ export class RunScene extends Phaser.Scene {
     });
     if (params.bot || params.debug)
       (window as unknown as { __SFA: unknown }).__SFA = { run: this, world: this.world };
+    setPlace(this.place.id);
+    setMix(0, 0);
     setMood('run');
     this.render(0);
   }
@@ -642,7 +646,20 @@ export class RunScene extends Phaser.Scene {
       w.t += real * 0.3;
       this.deadT += real;
     }
+    this.score();
     this.render(real);
+  }
+
+  /** Müzik dövüşü izler: kombo ve öfkeli boss açar; kart, ulti ve az can boğar. */
+  private score(): void {
+    const w = this.world;
+    const U = w.ultT;
+    const low = w.p.hp < w.p.maxHp * 0.25 && !w.over ? 0.42 : 0;
+    const ui = this.frozenUi() || this.state === 'slow' ? 0.62 : 0;
+    const ult = U >= 0 && U < ULT.hit ? Math.min(1, U * 4) : 0;
+    const heat = w.boss ? (rageOf(w, w.boss) > 1 || w.boss.type === E.king ? 1 : 0) : w.comboN >= 30 ? 1 : 0;
+    const last = w.mode === 'fury' && w.t > FURY.sec - FURY.last ? 1.06 : 1;
+    setMix(heat, Math.max(low, ui, ult), last);
   }
 
   /** Final filmi dövüşün üstünde oynar; bitince sonsuz sürü kaldığı yerden sürer. */

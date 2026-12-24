@@ -109,6 +109,9 @@ void main(){
   #ifdef DEMON
   float ext = max(smoothstep(.3,.58,abs(vP.x)), smoothstep(.55,.12,vP.y));
   base = mix(uColor, uDark, ext);
+  #ifdef VCOL
+  base *= vCol;
+  #endif
   float ck = cracks(vP * uCrkS);
   float cm = (1. - smoothstep(.0,.055,ck)) * smoothstep(.42,.62, h3(floor(vP*5.)).x + .3*sin(vP.y*17.+vP.x*9.));
   #endif

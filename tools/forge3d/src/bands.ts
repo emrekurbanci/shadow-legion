@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { BOSSES } from './boss';
+import { BEASTS } from './beasts';
+import { KINDS2 } from './horde2';
 import { Actor } from './core';
 import { idle } from './moves';
 import { pose } from './rig';
@@ -49,7 +51,7 @@ const shoot = (scene: THREE.Scene, at: THREE.Vector3, from: THREE.Vector3, fov: 
   return o.toDataURL('image/png');
 };
 const Wn = window as any;
-Wn.eyes = async (k: number): Promise<string> => {
+Wn.eyes = async (k: number, dark = false): Promise<string> => {
   const scene = new THREE.Scene();
   const a = new Actor();
   await a.init(scene);
@@ -68,6 +70,26 @@ Wn.eyes = async (k: number): Promise<string> => {
     const m = o.material;
     if (m?.uniforms?.uEmi && /Iris/.test(o.name + (m.name ?? ''))) m.uniforms.uEmi.value.setRGB(0.3, 0.6, 0.7);
   });
+  if (dark) {
+    // Ayna Sovalye: ayni yuz, gece renkleri
+    light([-0.35, 0.75, 0.6], [0.95, 0.8, 0.95], [0.6, 0.46, 0.76], [0.9, 0.2, -0.4], [1.5, 0.2, 0.5], [-0.9, 0.2, -0.4], [0.8, 0.25, 1.4]);
+    scene.traverse((o: any) => {
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        const u = m?.uniforms;
+        if (!u?.uColor) continue;
+        const n = `${o.name}|${m.name ?? ''}`;
+        const set = (r: number, g: number, b: number): void => void u.uColor.value.set(r, g, b);
+        if (/Iris|EyeHighlight|Eye_/i.test(n)) {
+          set(1.3, 0.28, 0.75);
+          u.uEmi?.value.set?.(0.55, 0.02, 0.22);
+        } else if (/HAIR/i.test(n)) {
+          set(0.62, 0.05, 0.17);
+          u.uTip?.value.set?.(1.0, 0.45, 0.55);
+        } else if (/Skin|Face|Body/i.test(n)) u.uColor.value.multiply(V(0.86, 0.78, 0.98));
+        else set(0.35, 0.22, 0.5);
+      }
+    });
+  }
   const h = a.at('head', 0, 0.066, -0.1);
   return shoot(scene, h, h.clone().add(V(-0.03, 0.0, 0.62)), k ? 9.4 : 10.4, 0.0, 0.3, 1.7);
 };
@@ -89,5 +111,18 @@ Wn.boss = async (id: string): Promise<string> => {
   const h = f.raw('C_Head').localToWorld(V(0, id === 'king' ? 0.07 : 0.085, -0.1));
   const d = id === 'king' ? 13 : id === 'terror' ? 17.5 : 17;
   return shoot(scene, h, h.clone().add(V(0.12, id === 'king' ? -0.03 : -0.08, 1.15)), d, id === 'terror' ? 0.05 : -0.05, 0.6, 1.7);
+};
+/** Yeni boss'lar: bakilan yer, kameranin yeri (metre), gorus acisi, yatiklik, govdenin donusu, hareket. */
+Wn.near = async (id: string, at: number[], off: number[], fov: number, roll: number, yaw: number, anim: string, u: number, look: number[][]): Promise<string> => {
+  const k = [...(BEASTS as any[]), ...KINDS2].find((q: any) => q.id === id) as any;
+  const f = await k.make();
+  const scene = new THREE.Scene();
+  scene.add(f.root);
+  light(look[0], look[1], look[2], look[3], look[4], look[5], look[6]);
+  const P = k.clips ? { a: anim, u } : { ...k[anim](u), head: [0.1, 0, 0] };
+  f.pose(P, 0.1, 0, 0, yaw);
+  if (!k.clips && 'settle' in f) f.settle();
+  const a = V(at[0], at[1], at[2]);
+  return shoot(scene, a, a.clone().add(V(off[0], off[1], off[2])), fov, roll, 0.9, 1.7);
 };
 Wn.ready = true;

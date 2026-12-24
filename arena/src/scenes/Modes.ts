@@ -4,7 +4,7 @@ import { ARENAS, ARENA_IDS, arenaNow, lockOf, SKY_AT, type ArenaId } from '../ar
 import { params } from '../params';
 import { play, setMood } from '../audio';
 import { CSS, MOON, VIEW } from '../config';
-import { t } from '../i18n';
+import { getLang, t } from '../i18n';
 import type { ModeId } from '../modes';
 import { dayId, dayOf, turnDay, type Day } from '../meta/daily';
 import { modeLock } from '../meta/goals';
@@ -29,6 +29,8 @@ const LOOK: Record<Row, [icon: string, edge: number, fill: number, ink: string]>
   fury: ['ic_clock', 0xff6a4a, 0x2c0f10, '#ffb9a6'],
 };
 
+/** Yüzdenin yazılışı: Türkçede işaret başta */
+const pct = (n: number): string => (getLang() === 'tr' ? `%${n}` : `${n}%`);
 const record = (m: Row): string => {
   const { best, rec } = save;
   if (m === 'day') return save.day.best > 0 ? fmt(save.day.best) : '';
@@ -179,7 +181,9 @@ export class ModesScene extends Phaser.Scene {
     const n = text(this, at, y, '', 15, '#ff9a8a', { title: true, max: 190 });
     const show = (): void => {
       const { on } = save.moon;
-      const s = on ? `${t('moon.name', { n: on })}  +%${Math.round(on * MOON.gold * 100)}` : t('moon.off');
+      const s = on
+        ? `${t('moon.name', { n: on })}  +${pct(Math.round(on * MOON.gold * 100))}`
+        : t('moon.off');
       n.setText(titled(s)).setScale(1);
       n.setScale(Math.min(1, 200 / n.width)).setColor(on ? '#ff9a8a' : CSS.dim);
       plus.setAlpha(on < moonMax(save) ? 1 : 0.35);
