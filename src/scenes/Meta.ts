@@ -33,7 +33,7 @@ import {
   type Item,
 } from '../meta/progress';
 import { persist, save } from '../meta/save';
-import { fit, makeButton, textStyle, wrap } from '../ui/Button';
+import { fit, makeButton, onTap, textStyle, wrap } from '../ui/Button';
 import { backdrop } from '../ui/screen';
 import { addDot, currencyBar, SLOT_ICON } from '../ui/widgets';
 
@@ -223,12 +223,9 @@ export class MetaScene extends Phaser.Scene {
           .setOrigin(0.5);
         if (!can) return;
         fit(this.add.text(x, y + 145, t('gear.merge'), textStyle(14, CSS.gold)).setOrigin(0.5), 82);
-        this.add
-          .zone(x, y + 119, 96, 94)
-          .setInteractive({ useHandCursor: true })
-          .on('pointerup', () => {
-            if (merge(save, slot, r)) this.done(this.itemName({ slot, rarity: r + 1 }), 'merge');
-          });
+        onTap(this.add.zone(x, y + 119, 96, 94).setInteractive({ useHandCursor: true }), () => {
+          if (merge(save, slot, r)) this.done(this.itemName({ slot, rarity: r + 1 }), 'merge');
+        });
       });
     });
     const y = 752;

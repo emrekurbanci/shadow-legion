@@ -9,13 +9,15 @@ import { params } from '../params';
 import { save } from '../save';
 import { HEAL } from '../sim/cards';
 import { CutIn } from '../ui/CutIn';
-import { button, icon, plate, style, text, titled, wrap } from '../ui/kit';
+import { button, icon, onTap, plate, style, text, titled, wrap } from '../ui/kit';
 import { fmt, isTouch, safeTop, uiCamera, view } from '../ui/view';
 import { INTRO_SEC, type RunScene } from './Run';
 
 const cx = VIEW.w / 2;
 const BAR = { x: 64, w: 404 } as const;
 const BOSS_W = 380;
+/** Kartlar açılınca bu kadar saniye kilitli kalır: koşarken ekrana basan parmak okumadan seçmesin */
+const READ = 0.7;
 /** Boss bandındaki kare sırası */
 const BANDS: number[] = [E.chainbreaker, E.terror, E.king];
 export const KIND: Record<CardDef['kind'], [edge: number, fill: number, ink: string]> = {
@@ -134,7 +136,7 @@ export class HudScene extends Phaser.Scene {
     plate(pg, -22, -22, 44, 44, 0x0c1020, 0x4a5482, { cut: 9, alpha: 0.86 });
     pg.fillStyle(0xc3cbea, 1).fillRect(-8, -9, 5.5, 18).fillRect(2.5, -9, 5.5, 18);
     pb.add(pg).setSize(56, 56).setInteractive({ useHandCursor: true });
-    pb.on('pointerup', () => this.run.pause());
+    onTap(pb, () => this.run.pause());
 
     // Atılma
     this.dashArc = this.add.graphics();
@@ -358,6 +360,7 @@ export class HudScene extends Phaser.Scene {
 
   // ---------- pencereler ----------
   private close(): void {
+    this.tweens.killTweensOf(this.overlay);
     for (const o of this.overlay) o.destroy();
     this.overlay = [];
   }
@@ -384,12 +387,19 @@ export class HudScene extends Phaser.Scene {
       }),
     );
     if (chest) this.put(icon(this, cx, 112, 'gem_4', 1.7));
+    // Okuma süresi: kartlar soluk gelir, çizgi dolunca parlar ve seçilir olur
+    const bar = this.put(this.add.rectangle(cx, 208, 230, 3, chest ? 0xe9b64f : 0x39cdf0));
+    this.tweens.add({ targets: bar.setScale(0, 1), scaleX: 1, duration: READ * 1000 });
     const H = 156;
     run.choices.forEach((ci, i) => {
       const c = this.card(ci, i, H);
       const y = 300 + i * (H + 16);
+      const at = READ * 1000;
       c.setPosition(cx, y + 40).setAlpha(0);
-      this.tweens.add({ targets: c, y, alpha: 1, duration: 190, delay: i * 65, ease: 'Cubic.out' });
+      this.tweens.add({ targets: c, y, duration: 190, delay: i * 65, ease: 'Cubic.out' });
+      this.tweens.add({ targets: c, alpha: 0.7, duration: 190, delay: i * 65 });
+      this.tweens.add({ targets: c, alpha: 1, duration: 90, delay: at - 90 });
+      this.tweens.add({ targets: c, scale: 1.03, duration: 80, delay: at - 60 + i * 40, yoyo: true });
       this.put(c);
     });
   }
@@ -445,12 +455,11 @@ export class HudScene extends Phaser.Scene {
       );
     }
     c.setSize(W, H).setInteractive({ useHandCursor: true });
-    c.on('pointerdown', () => c.setScale(0.97));
-    c.on('pointerout', () => c.setScale(1));
-    c.on('pointerup', () => {
+    const pick = (): void => {
       play('click');
       this.run.pick(i);
-    });
+    };
+    onTap(c, pick, { press: 0.97, wait: READ, drift: 40 });
     return c;
   }
 

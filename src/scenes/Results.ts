@@ -55,7 +55,7 @@ export class ResultsScene extends Phaser.Scene {
       800,
       t((data.reward?.unlocked ?? -1) >= 0 ? 'results.next' : 'results.again'),
       again,
-      { w: 300, h: 66, fontSize: 26 },
+      { w: 300, h: 66, fontSize: 26, wait: 0.5 },
     );
     this.input.keyboard?.once('keydown-ENTER', again);
     // Kulede menünün yanında "Meydan oku"
@@ -65,6 +65,7 @@ export class ResultsScene extends Phaser.Scene {
       h: 56,
       fontSize: 20,
       tone: 'dim',
+      wait: 0.5,
     });
     if (share) challengeButton(this, 394, 882, 244, 56, save.tower.best);
     // Harcanacak bir şey varsa oyuncuyu menüye çağır

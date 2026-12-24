@@ -9,7 +9,7 @@ import { centerColumn, MAX_W, noTint } from '../ui/screen';
 import { t } from '../i18n';
 import { fmtTime } from '../meta/time';
 import { HEAL_CARD } from '../systems/LevelUp';
-import { fit, makeButton, textStyle, wrap } from '../ui/Button';
+import { fit, makeButton, onTap, textStyle, wrap } from '../ui/Button';
 import { safeTopGame } from '../ui/safeArea';
 import type { RunScene } from './Run';
 
@@ -18,6 +18,8 @@ type Bar = Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle;
 const PAD = 14;
 const BAR_W = VIEW.w - PAD * 2;
 const BOSS_W = 360;
+/** Kartlar açılınca bu kadar saniye kilitli kalır: koşarken ekrana basan parmak okumadan seçmesin */
+const READ_SEC = 0.7;
 /** Sayaçlar en fazla bu sıklıkta (sn) yenilenir */
 const TEXT_EVERY = 0.25;
 
@@ -153,7 +155,7 @@ export class HudScene extends Phaser.Scene {
     // Duraklat butonu
     const pb = this.add.image(VIEW.w - 38, 118 + this.oy, TEX.pause);
     pb.setInteractive({ useHandCursor: true });
-    pb.on('pointerup', () => this.run.togglePause());
+    onTap(pb, () => this.run.togglePause());
 
     if (this.run.world.tower && save.tower.runs === 0)
       this.showBanner(t('tower.hint'), CSS.shadowLight, 4, 24);
@@ -301,6 +303,7 @@ export class HudScene extends Phaser.Scene {
 
   // ---------- Overlay'ler ----------
   private closeOverlay(): void {
+    this.tweens.killTweensOf(this.overlay);
     for (const o of this.overlay) o.destroy();
     this.overlay = [];
   }
@@ -331,6 +334,9 @@ export class HudScene extends Phaser.Scene {
       strokeThickness: 5,
     });
     this.addText(cx, 200, t('levelup.pick'), { ...textStyle(18, CSS.inkDim), fontStyle: '500' });
+    const bar = this.add.rectangle(cx, 226, 220, 3, PALETTE.xp).setScale(0, 1);
+    this.tweens.add({ targets: bar, scaleX: 1, duration: READ_SEC * 1000 });
+    this.overlay.push(bar);
 
     const cardH = 150;
     const gap = 16;
@@ -407,13 +413,17 @@ export class HudScene extends Phaser.Scene {
     const cont = this.add.container(x, y, [g, icon, name, tag, desc, dots, lvTxt]);
     cont.setSize(w, h);
     cont.setInteractive({ useHandCursor: true });
-    cont.on('pointerdown', () => cont.setScale(0.97));
-    cont.on('pointerout', () => cont.setScale(1));
     fit(name, w - 108 - 24 - tag.width);
-    cont.on('pointerup', () => {
+    const pick = (): void => {
       play('click');
       this.run.pickChoice(i);
-    });
+    };
+    onTap(cont, pick, { press: 0.97, wait: READ_SEC, drift: 40 });
+    // Kilitliyken soluk durur, açılınca parlar
+    cont.setAlpha(0.7);
+    const at = READ_SEC * 1000;
+    this.tweens.add({ targets: cont, alpha: 1, delay: at - 90, duration: 90 });
+    this.tweens.add({ targets: cont, scale: 1.03, delay: at - 60 + i * 40, duration: 80, yoyo: true });
     return cont;
   }
 

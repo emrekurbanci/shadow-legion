@@ -3,6 +3,7 @@ import { ATLAS, SCALE } from '../art/atlas';
 import { play } from '../audio';
 import { CSS } from '../config';
 import { getLang, latin, noSpaces } from '../i18n';
+import { view } from './view';
 
 export const TITLE = 'Cinzel, serif';
 const BODY = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
@@ -91,6 +92,45 @@ const TONES: Record<Tone, [fill: number, edge: number, ink: string]> = {
   dim: [0x12162a, 0x4a5482, '#c3cbea'],
 };
 
+/** Basılıp bırakılabilen nesne */
+type Tappable = Phaser.GameObjects.GameObject & { setScale(k: number): unknown };
+
+/**
+ * Dokunuş: parmak bu nesnenin üstünde basmalı ve yine onun üstünde kalkmalı. Koşarken ekranı tutan parmak,
+ * altında açılan bir kartın ya da düğmenin üstünde kalksa da sayılmaz.
+ */
+export function onTap(
+  o: Tappable,
+  fn: () => void,
+  opts: {
+    /** Basılıyken küçülme oranı */
+    press?: number;
+    /** Açıldıktan sonra bu kadar saniye dokunuş almaz */
+    wait?: number;
+    /** Parmak bundan çok kayarsa sayılmaz (oyun birimi) */
+    drift?: number;
+  } = {},
+): void {
+  const from = performance.now() + (opts.wait ?? 0) * 1000;
+  let id = -1;
+  const rest = (): void => {
+    if (id === -1) return;
+    id = -1;
+    o.setScale(1);
+  };
+  o.on('pointerdown', (p: Phaser.Input.Pointer) => {
+    if (performance.now() < from) return;
+    id = p.id;
+    o.setScale(opts.press ?? 0.96);
+  });
+  o.on('pointerout', rest);
+  o.on('pointerup', (p: Phaser.Input.Pointer) => {
+    const hit = p.id === id && p.getDistance() <= (opts.drift ?? 1e9) * view.k;
+    rest();
+    if (hit) fn();
+  });
+}
+
 export function button(
   scene: Phaser.Scene,
   x: number,
@@ -99,7 +139,7 @@ export function button(
   h: number,
   label: string,
   onClick: () => void,
-  o: { tone?: Tone; size?: number; icon?: string; iconScale?: number } = {},
+  o: { tone?: Tone; size?: number; icon?: string; iconScale?: number; wait?: number } = {},
 ): Phaser.GameObjects.Container {
   const [fill, edge, ink] = TONES[o.tone ?? 'cyan'];
   const g = scene.add.graphics();
@@ -121,13 +161,11 @@ export function button(
     }
   } else c.add(text(scene, 0, 0, label, size, ink, { title: true, max: w - 26 }));
   c.setSize(w, h).setInteractive({ useHandCursor: true });
-  c.on('pointerdown', () => c.setScale(0.96));
-  c.on('pointerout', () => c.setScale(1));
-  c.on('pointerup', () => {
-    c.setScale(1);
+  const tap = (): void => {
     play('click');
     onClick();
-  });
+  };
+  onTap(c, tap, { wait: o.wait });
   return c;
 }
 

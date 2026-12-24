@@ -10,7 +10,7 @@ import { persist, save } from '../meta/save';
 import { tele } from '../telemetry';
 import { fmtTime } from '../meta/time';
 import { rankOf } from '../meta/tower';
-import { fit, makeButton, textStyle, wrap } from '../ui/Button';
+import { fit, makeButton, onTap, textStyle, wrap } from '../ui/Button';
 import { backdrop, isTouch, MAX_W, noTint } from '../ui/screen';
 import { addDot, currencyBar, fitted, rankBadge, sealIcon, sealRow } from '../ui/widgets';
 import type { MetaTab } from './Meta';
@@ -188,7 +188,7 @@ export class MenuScene extends Phaser.Scene {
     const box = this.add.container(0, 0).setDepth(40);
     const close = (): void => box.destroy();
     const dim = this.add.rectangle(cx, VIEW.h / 2, MAX_W, VIEW.h, 0x07050b, 0.84).setInteractive();
-    dim.on('pointerup', close);
+    onTap(dim, close, { press: 1 });
     const g = this.add.graphics();
     g.fillStyle(PALETTE.panel, 1);
     g.fillRoundedRect(20, 270, VIEW.w - 40, 420, 16);
@@ -242,13 +242,10 @@ export class MenuScene extends Phaser.Scene {
     // Üç mühür: dokununca hedefleri gösterir (ilk koşudan sonra)
     if (save.stats.runs > 0) {
       for (const im of sealRow(this, cx, y + 50, save.seals[i], 1.8, 36)) im.setDepth(10);
-      this.add
-        .zone(cx, y + 50, 160, 44)
-        .setInteractive({ useHandCursor: true })
-        .on('pointerup', () => {
-          play('click');
-          this.showSeals();
-        });
+      onTap(this.add.zone(cx, y + 50, 160, 44).setInteractive({ useHandCursor: true }), () => {
+        play('click');
+        this.showSeals();
+      });
     }
     const step = (d: number): void => {
       c.selected = i + d;

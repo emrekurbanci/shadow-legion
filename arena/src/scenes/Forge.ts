@@ -4,7 +4,7 @@ import { CSS, FORGE, forgeCost, VIEW, type ForgeId } from '../config';
 import { t } from '../i18n';
 import { persist, save } from '../save';
 import { backdrop, type Backdrop } from '../ui/backdrop';
-import { button, icon, plate, text } from '../ui/kit';
+import { button, icon, onTap, plate, text } from '../ui/kit';
 import { purse } from './Menu';
 
 const cx = VIEW.w / 2;
@@ -82,15 +82,14 @@ export class ForgeScene extends Phaser.Scene {
       }
       if (!ok) return;
       c.setSize(W, H).setInteractive({ useHandCursor: true });
-      c.on('pointerdown', () => c.setScale(0.97));
-      c.on('pointerout', () => c.setScale(1));
-      c.on('pointerup', () => {
+      const buy = (): void => {
         save.gold -= cost;
         save.forge[f.id]++;
         persist();
         play('buy');
         this.scene.restart();
-      });
+      };
+      onTap(c, buy, { press: 0.97, drift: 40 });
     });
     button(this, cx, 890, 300, 62, t('set.back'), () => this.scene.start('Menu'), { tone: 'dim', size: 22 });
     this.input.keyboard?.once('keydown-ESC', () => this.scene.start('Menu'));

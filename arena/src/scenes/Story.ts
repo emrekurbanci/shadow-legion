@@ -76,6 +76,8 @@ export class StoryScene extends Phaser.Scene {
   private dots!: Phaser.GameObjects.Text;
   private wait = 0;
   private said = '';
+  /** Bu ekranda basılan parmak */
+  private finger = -1;
   /** Bekliyor → oynuyor → başlık (yalnız açılış) → kapanıyor */
   private phase: 'wait' | 'play' | 'title' | 'out' = 'wait';
 
@@ -87,6 +89,7 @@ export class StoryScene extends Phaser.Scene {
     this.info = d;
     this.wait = 0;
     this.said = '';
+    this.finger = -1;
     this.phase = 'wait';
     setMood('off');
     this.add.rectangle(cx, VIEW.h / 2, 2400, 1240, 0x000000);
@@ -128,15 +131,23 @@ export class StoryScene extends Phaser.Scene {
       .setPadding(18, 14)
       .setOrigin(1, 0.5)
       .setInteractive({ useHandCursor: true });
-    skip.on('pointerup', (_p: unknown, _x: unknown, _y: unknown, e: Phaser.Types.Input.EventData) => {
+    const onSkip = (
+      p: Phaser.Input.Pointer,
+      _x: number,
+      _y: number,
+      e: Phaser.Types.Input.EventData,
+    ): void => {
       e.stopPropagation();
-      this.finish();
-    });
+      if (p.id === this.finger) this.finish();
+    };
+    skip.on('pointerup', onSkip);
     uiCamera(this, (w) => {
       skip.setPosition(cx + w / 2 - 6, safeTop() + 40);
       this.line.setY(view.bottom - 122);
       this.cover();
     });
+    // Koşudan basılı gelen parmak kalkınca film atlamasın
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => void (this.finger = p.id));
     this.input.on('pointerup', this.jump, this);
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
       if (['Escape', 'Enter', ' '].includes(e.key)) this.finish();
@@ -156,8 +167,9 @@ export class StoryScene extends Phaser.Scene {
   }
 
   /** Dokununca sonraki kesmeye geçer. */
-  private jump(): void {
-    if (this.phase !== 'play') return;
+  private jump(p: Phaser.Input.Pointer): void {
+    if (this.phase !== 'play' || p.id !== this.finger) return;
+    this.finger = -1;
     const t = this.film.getCurrentTime();
     const next = SCRIPT[this.info.kind].cuts.find((c) => c > t + 0.35);
     if (next === undefined) this.over();

@@ -11,6 +11,47 @@ export interface ButtonOpts {
   tone?: 'gold' | 'dim' | 'shadow';
   depth?: number;
   sfx?: Sfx;
+  /** Açıldıktan sonra bu kadar saniye dokunuş almaz */
+  wait?: number;
+}
+
+/** Basılıp bırakılabilen nesne */
+type Tappable = Phaser.GameObjects.GameObject & { setScale(k: number): unknown };
+
+/**
+ * Dokunuş: parmak bu nesnenin üstünde basmalı ve yine onun üstünde kalkmalı. Koşarken ekranı tutan parmak,
+ * altında açılan bir kartın ya da düğmenin üstünde kalksa da sayılmaz.
+ */
+export function onTap(
+  o: Tappable,
+  fn: () => void,
+  opts: {
+    /** Basılıyken küçülme oranı */
+    press?: number;
+    /** Açıldıktan sonra bu kadar saniye dokunuş almaz */
+    wait?: number;
+    /** Parmak bundan çok kayarsa sayılmaz (oyun birimi) */
+    drift?: number;
+  } = {},
+): void {
+  const from = performance.now() + (opts.wait ?? 0) * 1000;
+  let id = -1;
+  const rest = (): void => {
+    if (id === -1) return;
+    id = -1;
+    o.setScale(1);
+  };
+  o.on('pointerdown', (p: Phaser.Input.Pointer) => {
+    if (performance.now() < from) return;
+    id = p.id;
+    o.setScale(opts.press ?? 0.96);
+  });
+  o.on('pointerout', rest);
+  o.on('pointerup', (p: Phaser.Input.Pointer) => {
+    const hit = p.id === id && p.getDistance() <= (opts.drift ?? 1e9);
+    rest();
+    if (hit) fn();
+  });
 }
 
 /** Satır kaydırma: Çince/Japoncada boşluk olmadığı için harf harf böler. */
@@ -66,13 +107,11 @@ export function makeButton(
   const c = scene.add.container(x, y, [g, t]);
   c.setSize(w, h);
   c.setInteractive({ useHandCursor: true });
-  c.on('pointerdown', () => c.setScale(0.96));
-  c.on('pointerout', () => c.setScale(1));
-  c.on('pointerup', () => {
-    c.setScale(1);
+  const tap = (): void => {
     play(opts.sfx ?? 'click');
     onClick();
-  });
+  };
+  onTap(c, tap, { wait: opts.wait });
   if (opts.depth !== undefined) c.setDepth(opts.depth);
   return c;
 }
