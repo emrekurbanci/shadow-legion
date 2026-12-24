@@ -3,8 +3,9 @@ import { SCALE } from '../art/atlas';
 import { FONT } from '../art/font';
 import { TEX } from '../art/scenery';
 import { play } from '../audio';
-import { CARDS, COMBO, CSS, E, ENEMIES, ULT, VIEW, type CardDef } from '../config';
+import { BOSSES, CARDS, COMBO, CSS, E, ENEMIES, ULT, VIEW, type CardDef } from '../config';
 import { t } from '../i18n';
+import { FURY } from '../modes';
 import { params } from '../params';
 import { save } from '../save';
 import { HEAL } from '../sim/cards';
@@ -27,6 +28,9 @@ export const KIND: Record<CardDef['kind'], [edge: number, fill: number, ink: str
 };
 
 /** Dövüşün üstündeki göstergeler, atılma düğmesi, kart ve duraklatma ekranları. */
+/** Altın harfle duyurulanlar; tehlikeler kan kırmızısı, yetenek camgöbeği. */
+const GOLDEN = new Set(['champion', 'revive', 'timeup']);
+
 export class HudScene extends Phaser.Scene {
   private run!: RunScene;
   private bars!: Phaser.GameObjects.Graphics;
@@ -39,6 +43,8 @@ export class HudScene extends Phaser.Scene {
   private dbg: Phaser.GameObjects.BitmapText | null = null;
   private bossName!: Phaser.GameObjects.Text;
   private banner!: Phaser.GameObjects.Text;
+  private vig!: Phaser.GameObjects.Image;
+  private rest$!: Phaser.GameObjects.Text;
   private red!: Phaser.GameObjects.Image;
   private blue!: Phaser.GameObjects.Image;
   private joyBase!: Phaser.GameObjects.Graphics;
@@ -54,6 +60,7 @@ export class HudScene extends Phaser.Scene {
   private overlay: Phaser.GameObjects.GameObject[] = [];
   private top = 0;
   private hp = 1;
+  private restN = -1;
   private last = { t: -1, kills: -1, gold: -1, lv: -1, combo: -1 };
 
   constructor() {
@@ -73,7 +80,7 @@ export class HudScene extends Phaser.Scene {
       const im = this.add.image(cx, VIEW.h / 2, key).setTint(tint);
       return add ? im.setBlendMode(Phaser.BlendModes.ADD).setAlpha(0) : im;
     };
-    const vig = full(TEX.vignette, 0xffffff, false).setAlpha(0.8);
+    const vig = (this.vig = full(TEX.vignette, 0xffffff, false));
     this.red = full(TEX.edge, 0xff2036, true);
     this.blue = full(TEX.edge, 0x22c8ff, true);
 
@@ -119,6 +126,8 @@ export class HudScene extends Phaser.Scene {
     this.combo$ = num(VIEW.w - 14, y + 132, 40, 1, 0x9ff6ff);
     this.comboL = text(this, VIEW.w - 16, y + 162, t('hud.combo'), 15, CSS.cyan, { ox: 1, stroke: 4 });
     this.bossName = text(this, cx, y + 106, '', 19, '#ffb3a6', { title: true, stroke: 5 });
+    // Boss Yarışı: molada sıradaki boss ve geri sayım
+    this.rest$ = text(this, cx, 232, '', 21, CSS.gold, { stroke: 6, max: VIEW.w - 40 }).setVisible(false);
     this.banner = this.add
       .text(cx, 270, '', {
         ...style(38, CSS.ink, true),
@@ -207,10 +216,18 @@ export class HudScene extends Phaser.Scene {
         (k: string) =>
           this.say(
             t(`hud.${k}`),
-            k === 'champion' || k === 'revive' ? CSS.gold : k === 'ultReady' ? CSS.cyan : CSS.blood,
+            GOLDEN.has(k) ? CSS.gold : k === 'ultReady' ? CSS.cyan : CSS.blood,
             k === 'champion' ? 2.6 : 1.4,
-            k === 'champion' || k === 'ultReady',
+            k === 'champion' || k === 'timeup' || k === 'ultReady',
           ),
+      ],
+      [
+        'rest',
+        (n: number) => {
+          this.hush();
+          this.time.delayedCall(500, () => this.say(t('hud.rest'), CSS.gold, 1.6, true, 42));
+          void n;
+        },
       ],
       [
         'ult',
@@ -302,10 +319,31 @@ export class HudScene extends Phaser.Scene {
       g.fillStyle(0x39cdf0, 1).fillRect(VIEW.w - 14 - 90 * k, y + 176, 90 * k, 4);
     }
     L.combo = c;
-    const sec = Math.floor(w.t);
+    const fury = w.mode === 'fury';
+    const left = FURY.sec - w.t;
+    const sec = fury ? Math.max(0, Math.ceil(left)) : Math.floor(w.t);
     if (sec !== L.t) {
       L.t = sec;
       this.time$.setText(fmt(sec));
+      // Son saniyeler: sayı kızarır ve atar
+      if (fury && sec <= 10 && sec > 0) {
+        this.time$.setTint(0xff5a4e).setScale(1.35);
+        play('tick');
+      }
+    }
+    if (this.time$.scale > 1) this.time$.setScale(Math.max(1, this.time$.scale - dt * 1.2));
+    this.vig.setAlpha(this.run.place.vignette);
+    // Mola: sıradaki boss ve kalan süre
+    const rest = w.mode === 'boss' && w.boss === null && w.restT > 0 && !w.over;
+    this.rest$.setVisible(rest && this.run.state !== 'cards');
+    if (rest) {
+      const n = Math.ceil(w.restT);
+      if (n !== this.restN) {
+        this.restN = n;
+        const name = t(`boss.${BOSSES[w.round % BOSSES.length].id}`);
+        this.rest$.setText(`${t('hud.next', { name })}  ${n}`);
+        this.rest$.setScale(Math.min(1, (VIEW.w - 40) / this.rest$.width));
+      }
     }
     if (w.kills !== L.kills) this.kills$.setText(String((L.kills = w.kills)));
     const gold = Math.floor(w.gold);

@@ -1,4 +1,6 @@
+import { ARENA_IDS, type ArenaId } from './arenas';
 import { FORGE, type ForgeId } from './config';
+import { MODE_IDS, type ModeId } from './modes';
 import { NO_FORGE, type ForgeLevels } from './sim/stats';
 
 export interface Save {
@@ -18,6 +20,11 @@ export interface Save {
   maxK: number;
   /** Açılış filmi izlendi mi */
   film: boolean;
+  /** Son seçilen yer ve mod */
+  arena: ArenaId;
+  mode: ModeId;
+  /** Öteki modların rekorları: devrilen boss (ve sonuncusunun devrildiği an), 3 dakikada leş */
+  rec: { boss: { n: number; t: number }; fury: number };
 }
 
 export const newSave = (): Save => ({
@@ -33,6 +40,9 @@ export const newSave = (): Save => ({
   shake: true,
   maxK: 0,
   film: false,
+  arena: 'keep',
+  mode: 'war',
+  rec: { boss: { n: 0, t: 0 }, fury: 0 },
 });
 
 const KEY = 'sfa_save';
@@ -60,6 +70,11 @@ export function parseSave(txt: string | null): Save {
   if (typeof raw.lang === 'string') s.lang = raw.lang;
   for (const k of ['sfx', 'music', 'shake', 'film'] as const)
     if (typeof raw[k] === 'boolean') s[k] = raw[k] as boolean;
+  s.arena = ARENA_IDS.find((a) => a === raw.arena) ?? s.arena;
+  s.mode = MODE_IDS.find((m) => m === raw.mode) ?? s.mode;
+  const r = (raw.rec ?? {}) as Record<string, unknown>;
+  const rb = (r.boss ?? {}) as Record<string, unknown>;
+  s.rec = { boss: { n: Math.floor(num(rb.n, 0)), t: num(rb.t, 0) }, fury: Math.floor(num(r.fury, 0)) };
   return s;
 }
 
@@ -88,10 +103,29 @@ export interface RunResult {
   combo: number;
   gold: number;
   champion: boolean;
+  mode: ModeId;
+  /** Boss Yarışı: devrilen boss ve sonuncusunun devrildiği an */
+  bosses: number;
+  bossT: number;
+  /** 3 Dakika tamamlandı mı */
+  done: boolean;
 }
 
 /** Koşuyu kayda işler; yeni rekor mu döner. */
 export function settle(s: Save, r: RunResult): boolean {
+  if (r.mode !== 'war') {
+    s.runs++;
+    s.gold += r.gold;
+    if (r.mode === 'fury') {
+      const old = s.rec.fury;
+      s.rec.fury = Math.max(old, r.kills);
+      return old > 0 && r.kills > old;
+    }
+    const old = s.rec.boss;
+    const better = r.bosses > old.n || (r.bosses > 0 && r.bosses === old.n && r.bossT < old.t);
+    if (better) s.rec.boss = { n: r.bosses, t: r.bossT };
+    return better && old.n > 0;
+  }
   const record = r.t > s.best.t && s.runs > 0;
   s.runs++;
   s.gold += r.gold;

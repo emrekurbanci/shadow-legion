@@ -10,7 +10,7 @@ export function dropAt(w: World, kind: number, x: number, y: number, v: number, 
   const g = w.gems.acquire();
   if (!g) {
     // Havuz dolu: değeri doğrudan ver
-    if (kind < 2) w.p.xp += v;
+    if (kind < 2) w.p.xp += v * w.xpMul;
     else if (kind === 3) w.gold += v * w.st.gold;
     return;
   }
@@ -57,7 +57,7 @@ export function updateDrops(w: World, dt: number): void {
     }
     if (d > PLAYER.r + 9) continue;
     if (g.kind < 2) {
-      p.xp += g.v;
+      p.xp += g.v * w.xpMul;
       w.ev.push(EV.GEM, g.x, g.y, g.kind);
     } else if (g.kind === 2) {
       p.hp = Math.min(p.maxHp, p.hp + PLAYER.healOrb);
@@ -101,8 +101,8 @@ export function updateTorches(w: World, dt: number): void {
     const r = w.rng.next();
     if (r < DROP.torchHeal) dropAt(w, 2, t.x, t.y, 0, 30);
     else if (r < DROP.torchHeal + DROP.torchCoin)
-      for (let k = 0; k < 3; k++) dropAt(w, 3, t.x, t.y, 1 + Math.floor(w.t / 120), 50);
-    else for (let k = 0; k < 4; k++) dropAt(w, 0, t.x, t.y, 1 + Math.floor(w.t / 60), 50);
+      for (let k = 0; k < 3; k++) dropAt(w, 3, t.x, t.y, 1 + Math.floor(w.age / 120), 50);
+    else for (let k = 0; k < 4; k++) dropAt(w, 0, t.x, t.y, 1 + Math.floor(w.age / 60), 50);
     w.ev.push(EV.TORCH, t.x, t.y);
   }
 }

@@ -2,11 +2,13 @@ import Phaser from 'phaser';
 import { ATLAS, BALL_FRAMES, FLAME_FRAMES, HOME, SCALE } from '../art/atlas';
 import { cel, mobScale, viewOf, type Cel } from '../art/mobs';
 import { FONT } from '../art/font';
-import { FLAT, FRONT, STAGE } from '../art/pictures';
+import { dropArenas, FLAT, FRONT, loadArena, STAGE } from '../art/pictures';
 import { TEX } from '../art/scenery';
 import { slashFrame, SLASH_KEY, SLASH_LEN, SLASH_R, WAVE_FRAME, WAVE_SCALE } from '../art/slash';
-import { playEvents, setMood } from '../audio';
+import { ARENAS, arenaNow, type ArenaDef } from '../arenas';
+import { play, playEvents, setMood } from '../audio';
 import { AI, ARENA, BOSS, DASH, E, ENEMIES, FORGE, GATES, LIMITS, ORBIT, SLASH, ULT } from '../config';
+import { MODE_IDS } from '../modes';
 import { params } from '../params';
 import { persist, save, settle, type RunResult } from '../save';
 import { Bot } from '../sim/Bot';
@@ -15,8 +17,10 @@ import { nearest, sweep } from '../sim/combat';
 import { attackOf } from '../sim/enemies';
 import type { Enemy, Torch } from '../sim/entities';
 import { EV } from '../sim/events';
+import { updateFx as stepFx } from '../sim/fx';
 import type { ForgeLevels } from '../sim/stats';
 import { World } from '../sim/World';
+import { Air } from '../ui/Air';
 import { Film } from '../ui/Film';
 import { Hero3D, hero3dReady } from '../ui/Hero3D';
 import { HeroView } from '../ui/HeroView';
@@ -25,7 +29,7 @@ import { applySize, view } from '../ui/view';
 import { hasFilm, warmFilm } from './Story';
 
 type Img = Phaser.GameObjects.Image;
-export type State = 'play' | 'slow' | 'cards' | 'paused' | 'dead' | 'film';
+export type State = 'play' | 'slow' | 'cards' | 'paused' | 'dead' | 'won' | 'film';
 
 const D = {
   floor: 0,
@@ -111,6 +115,11 @@ export class RunScene extends Phaser.Scene {
   private sconces: Img[] = [];
   private dark: Img[] = [];
   private film!: Film;
+  /** Dövüşün geçtiği yer */
+  place: ArenaDef = ARENAS.keep;
+  private ground!: Img;
+  private wall!: Img;
+  private air!: Air;
   /** Boss giriş kesmesi: dünya bekler. `t` geçen süre (yoksa -1) */
   readonly intro = { t: -1, type: 0 };
   private zoom = 1;
@@ -154,7 +163,8 @@ export class RunScene extends Phaser.Scene {
       params.power >= 0
         ? (Object.fromEntries(FORGE.map((f) => [f.id, Math.round(f.max * params.power)])) as ForgeLevels)
         : { ...save.forge };
-    this.world = new World(params.seed, forge);
+    const mode = MODE_IDS.find((m) => m === params.mode) ?? save.mode;
+    this.world = new World(params.seed, forge, mode);
     if (params.t > 0) this.world.t = params.t;
     if (low) this.lower();
     this.bot = params.bot ? new Bot() : null;
@@ -186,19 +196,25 @@ export class RunScene extends Phaser.Scene {
 
   /** Zemin ve duvarlar tek boyalı resim; ışıklar üstünde kıpırdar. */
   private stage(): void {
-    const put = (p: typeof STAGE | typeof FRONT, depth: number): Img =>
-      this.add.image(p.x, p.y, p.key).setOrigin(0).setDisplaySize(p.w, p.h).setDepth(depth);
-    put(STAGE, D.floor);
-    put(FRONT, D.front);
+    const want = ARENAS[arenaNow(save)];
+    // Resim inmediyse (bağlantı koptu) bellekte olan yerde dövüşülür
+    this.place = this.textures.exists(want.stage)
+      ? want
+      : (Object.values(ARENAS).find((a) => this.textures.exists(a.stage)) ?? ARENAS.keep);
+    dropArenas(this, this.place.id);
+    const put = (p: typeof STAGE | typeof FRONT, key: string, depth: number): Img =>
+      this.add.image(p.x, p.y, key).setOrigin(0).setDisplaySize(p.w, p.h).setDepth(depth);
+    this.ground = put(STAGE, this.place.stage, D.floor);
+    this.wall = put(FRONT, this.place.front, D.front);
     this.sigil = this.add
       .image(0, 0, TEX.sigilLit)
       .setScale(1 / 1.75, FLAT / 1.75)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setDepth(D.glow);
     for (const g of GATES)
-      this.gateGlow.push(this.light(g.x + g.dx * 14, g.y + g.dy * 16, 1.1, 0xff4a22, 0.3));
-    // Duvar meşaleleri
-    for (let i = -5; i <= 5; i += 2)
+      this.gateGlow.push(this.light(g.x + g.dx * 14, g.y + g.dy * 16, 1.1, this.place.gate, 0.3));
+    // Duvar meşaleleri (kalede)
+    for (let i = -5; this.place.lamp === 'brazier' && i <= 5; i += 2)
       this.sconces.push(
         this.add
           .image(i * 100, -ARENA.hh - 96, ATLAS, 'flame_0')
@@ -223,9 +239,11 @@ export class RunScene extends Phaser.Scene {
       this.add.image(0, 0, ATLAS, frame).setVisible(false).setDepth(depth);
     const many = (n: number, frame: string, depth: number): Img[] =>
       Array.from({ length: n }, () => mk(frame, depth));
-    this.halo = this.light(0, 0, 1.9, 0x39cdf0, 0.34);
+    this.halo = this.light(0, 0, 1.9, 0x39cdf0, this.place.bright ? 0.14 : 0.34);
     for (const t of this.world.torches) {
-      this.lamps.push(this.light(t.x, t.y - 14, 1.9, 0xff7a22, 0.2));
+      this.lamps.push(
+        this.light(t.x, t.y - 14, 1.9, this.place.lamp === 'lantern' ? 0xffc45a : 0xff7a22, 0.2),
+      );
       // Resimde meşale yanık boyalı: sönünce üstüne gölge iner
       this.dark.push(
         this.add
@@ -253,6 +271,7 @@ export class RunScene extends Phaser.Scene {
     this.shots = many(LIMITS.shots, 'ball_0', D.shot);
     for (let i = 0; i < 4; i++) this.ghosts.push({ im: mk('puff', D.back - 0.1), t: 0 });
     this.fx = many(LIMITS.fx, 'puff', D.fx);
+    this.air = new Air(this, this.place, D.fx + 0.4, D.light, low ? 0.4 : 1);
     this.film = new Film(this, { body: D.blade - 0.1, night: D.front + 0.5, top: D.text + 0.5 });
     if (this.hero instanceof Hero3D) {
       const m = this.hero.model;
@@ -351,6 +370,10 @@ export class RunScene extends Phaser.Scene {
       combo: w.comboBest,
       gold: Math.round(w.gold + ((w.t - params.t) / 10) * w.st.gold),
       champion: w.champion,
+      mode: w.mode,
+      bosses: w.bossKills,
+      bossT: w.bossDown,
+      done: w.done,
     };
     let record = false;
     // Botun ve geliştirme linklerinin sonucu kayda yazılmaz
@@ -415,7 +438,8 @@ export class RunScene extends Phaser.Scene {
           if (w.over) break;
         }
         this.drain();
-        if (w.over) this.die();
+        if (w.done) this.win();
+        else if (w.over) this.die();
         else if (this.state === 'play' && w.pending > 0 && w.ultT < 0) {
           this.state = 'slow';
           this.slow = 0.3;
@@ -429,6 +453,10 @@ export class RunScene extends Phaser.Scene {
         this.slow -= real;
         if (this.slow <= 0) this.openCards();
       }
+    } else if (this.state === 'won') {
+      this.deadT += real;
+      w.p.slashT += real;
+      stepFx(w, real);
     } else if (this.state === 'dead') {
       // Son vuruş ağır çekimde söner
       w.t += real * 0.3;
@@ -440,6 +468,7 @@ export class RunScene extends Phaser.Scene {
   /** Final filmi dövüşün üstünde oynar; bitince sonsuz sürü kaldığı yerden sürer. */
   private ending(): void {
     const go = (): void => {
+      this.sunrise();
       this.world.p.safe = 2;
       setMood('run');
       this.events.emit('say', 'endless');
@@ -473,6 +502,39 @@ export class RunScene extends Phaser.Scene {
     const cam = this.cameras.main;
     this.time.delayedCall(650, () => cam.fadeOut(700, 4, 5, 11));
     cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('Results', data));
+  }
+
+  /** 3 Dakika tamamlandı: sürü dağılır, kılıç göğe kalkar. */
+  private win(): void {
+    this.state = 'won';
+    this.deadT = 0;
+    setMood('off');
+    play('champion');
+    this.joy.enable(false);
+    this.events.emit('say', 'timeup');
+    this.film.rush(0.6, 0.9, 0xffe9a8);
+    this.shake(420, 0.01);
+    const data = this.result();
+    const cam = this.cameras.main;
+    this.time.delayedCall(1900, () => cam.fadeOut(600, 4, 5, 11));
+    cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('Results', data));
+  }
+
+  /** Kral düştü: bin yıl sonra arenaya şafak vurur, sonsuz sürü gün ışığında sürer. */
+  private sunrise(): void {
+    if (this.place.id !== 'keep') return;
+    const { dawn } = ARENAS;
+    void loadArena(this, 'dawn')
+      .then(() => {
+        if (!this.scene.isActive() && !this.scene.isSleeping()) return;
+        this.place = dawn;
+        this.ground.setTexture(dawn.stage).setDisplaySize(STAGE.w, STAGE.h);
+        this.wall.setTexture(dawn.front).setDisplaySize(FRONT.w, FRONT.h);
+        this.halo.setAlpha(0.14);
+        this.air.set(dawn);
+        this.cameras.main.flash(900, 255, 226, 176);
+      })
+      .catch(() => undefined);
   }
 
   private shake(ms: number, k: number): void {
@@ -531,7 +593,17 @@ export class RunScene extends Phaser.Scene {
         case EV.ELITE:
           this.events.emit('say', 'elite');
           break;
+        case EV.LAST:
+          this.shake(400, 0.004);
+          this.events.emit('say', 'last');
+          break;
+        case EV.REST:
+          this.events.emit('rest', v);
+          break;
         case EV.BOSS:
+          // Kralın ardından gelecek şafak şimdiden inmeye başlar
+          if (v === E.king && this.place.id === 'keep' && !this.world.champion)
+            void loadArena(this, 'dawn').catch(() => undefined);
           setMood('boss');
           this.shake(700, 0.006);
           this.events.emit('boss', v);
@@ -595,8 +667,10 @@ export class RunScene extends Phaser.Scene {
     this.punch *= Math.pow(0.004, real);
     cam.setZoom(this.zoom * (1 + (Math.abs(this.punch) < 0.001 ? 0 : this.punch)));
 
-    this.sigil.setAlpha(0.42 + 0.2 * Math.sin(t * 1.7) + (p.slashFin && p.slashT < 0.3 ? 0.3 : 0));
+    const lit = 0.42 + 0.2 * Math.sin(t * 1.7) + (p.slashFin && p.slashT < 0.3 ? 0.3 : 0);
+    this.sigil.setAlpha(this.place.bright ? lit * 0.45 : lit);
     this.halo.setPosition(p.x, p.y - 10);
+    this.air.update(t, this.state === 'paused' || this.state === 'cards' ? 0 : real, cx, cy, hw, hh);
     this.drawTorches(t);
     this.drawZones(t);
     this.drawActors(t, cx, cy, hw + 110, hh + 130);
@@ -625,14 +699,17 @@ export class RunScene extends Phaser.Scene {
     for (let i = 0; i < ts.length; i++) {
       const f = this.flames[i];
       const l = this.lamps[i];
-      f.setVisible(ts[i].lit);
+      f.setVisible(ts[i].lit && this.place.flame);
       l.setVisible(ts[i].lit);
-      this.dark[i].setVisible(!ts[i].lit);
+      this.dark[i].setVisible(!ts[i].lit && !this.place.bright);
       if (!ts[i].lit) continue;
       f.setPosition(ts[i].x, ts[i].y - 38);
       f.setFrame(FLAME[Math.floor(t * 15 + i * 2.3) % FLAME_FRAMES]).setScale(SCALE.flame_0);
       const k = Math.sin(t * 9 + i * 2.1) * Math.sin(t * 5.3 + i);
-      l.setAlpha(0.2 + 0.07 * k).setScale(SCALE.light * (1.9 + 0.1 * k), SCALE.light * (1.6 + 0.08 * k));
+      l.setAlpha((this.place.bright ? 0.13 : 0.2) + 0.07 * k).setScale(
+        SCALE.light * (1.9 + 0.1 * k),
+        SCALE.light * (1.6 + 0.08 * k),
+      );
     }
   }
 
@@ -702,7 +779,7 @@ export class RunScene extends Phaser.Scene {
         const l = lamps[ti++];
         const s = next(l.y);
         if (!s) break;
-        this.put(s, l.lit ? 'brazier' : 'brazier_x', l.x, l.y, 1, false);
+        this.put(s, l.lit ? this.place.lamp : `${this.place.lamp}_x`, l.x, l.y, 1, false);
         s.setTint(0xffffff).setTintMode(Phaser.TintModes.MULTIPLY).setAlpha(1).setRotation(0);
         this.shades[ns++].setVisible(true).setPosition(l.x, l.y).setScale(0.62).setAlpha(1);
       }
@@ -750,34 +827,40 @@ export class RunScene extends Phaser.Scene {
     const loop = (t * pace + e.ph) % 1;
     if (boss && wind) {
       const u = 1 - e.actT / (BOSS.windup / (e.hp < e.maxHp * BOSS.rage ? BOSS.rageMul : 1));
-      c = cel(e.type, 'wind', e.view, u * 2.6);
+      c = cel(e.type, 'wind', e.view, u * 1.3);
     } else if (boss && e.act === 2)
       c =
         atk === 'charge'
           ? cel(e.type, 'dash', e.view, (t * 2.6) % 1)
           : atk === 'slam'
-            ? cel(e.type, 'hit', e.view, (0.35 - e.actT) / 0.16)
+            ? cel(e.type, 'hit', e.view, (0.35 - e.actT) / 0.35)
             : cel(e.type, 'cast', e.view, (t * 1.3) % 1);
-    else if (e.type === E.claw && wind) c = cel(e.type, 'wind', e.view, (1 - e.actT / AI.clawWind) * 3);
-    else if (e.type === E.claw && e.act === 2)
-      c = cel(e.type, 'hit', e.view, (1 - e.actT / AI.clawLeap) * 1.5);
-    else if (e.type === E.horned && e.cd > AI.hornCd - 0.3)
-      c = cel(e.type, 'hit', e.view, (AI.hornCd - e.cd) / 0.2);
+    else if (e.type === E.claw && wind) c = cel(e.type, 'wind', e.view, (1 - e.actT / AI.clawWind) * 1.2);
+    else if (e.type === E.claw && e.act === 2) c = cel(e.type, 'hit', e.view, 1 - e.actT / AI.clawLeap);
+    else if (e.type === E.horned && e.cd > AI.hornCd - 0.44)
+      c = cel(e.type, 'hit', e.view, (AI.hornCd - e.cd) / 0.44);
     else if (e.type === E.horned && e.cd < 0.5 && dx * dx + dy * dy < (AI.hornRange * 1.25) ** 2)
-      c = cel(e.type, 'wind', e.view, (0.5 - e.cd) / 0.3);
-    else if (e.type === E.brute && wind) c = cel(e.type, 'wind', e.view, (1 - e.actT / AI.bruteWind) * 2.4);
+      c = cel(e.type, 'wind', e.view, (0.5 - e.cd) / 0.42);
+    else if (e.type === E.brute && wind) c = cel(e.type, 'wind', e.view, (1 - e.actT / AI.bruteWind) * 1.15);
     else if (e.type === E.brute && e.cd > AI.bruteCd - AI.bruteRest)
-      c = cel(e.type, 'hit', e.view, (AI.bruteCd - e.cd) / 0.12);
+      c = cel(e.type, 'hit', e.view, (AI.bruteCd - e.cd) / AI.bruteRest);
+    else if (e.type === E.imp && e.enter <= 0 && dx * dx + dy * dy < (e.r + 44) ** 2)
+      // Dibindeki iblis sağlı sollu pençe atar
+      c = cel(e.type, 'hit', e.view, (t * 2.1 + e.ph) % 1);
     else c = cel(e.type, 'run', e.view, loop);
     if (s.texture.key === c.key) s.setFrame(c.name);
     else s.setTexture(c.key, c.name);
     const jx = wind ? Math.sin(t * 70) * (boss ? 2 : 1.4) : 0;
     const k = mobScale(e.type) * e.scale;
     s.setVisible(true).setPosition(e.x + jx, e.y);
+    // Darbede geriye kaykılır ve ezilir; kapıdan çıkarken karanlıktan belirir
+    const hit = boss ? 0 : Math.min(1, e.hit / 0.1);
+    const out = Math.max(0, 1 - e.enter * 1.5);
+    const grow = e.enter > 0 ? 0.7 + 0.3 * out : 1;
     // Tutunma noktası ortada değil: aynalamak için ölçek eksi yapılır
-    s.setScale(dx < 0 ? -k : k, k);
-    s.setAlpha(e.enter > 0 ? Math.min(1, 1.15 - e.enter * 0.9) : 1);
-    s.setRotation(0);
+    s.setScale((dx < 0 ? -k : k) * grow * (1 + 0.14 * hit), k * grow * (1 - 0.1 * hit));
+    s.setAlpha(e.enter > 0 ? Math.min(1, 0.25 + out) : 1);
+    s.setRotation(hit > 0 ? (dx < 0 ? 0.22 : -0.22) * hit : 0);
     if (e.hit > 0.045) {
       // Boss kocaman: tam beyaz ekranı patlatır, hafifçe parlar
       if (boss) s.setTint(0x6a5a50).setTintMode(Phaser.TintModes.ADD);
@@ -795,7 +878,8 @@ export class RunScene extends Phaser.Scene {
     const p = w.p;
     const U = w.ultT;
     const dead = this.state === 'dead';
-    const play = this.state === 'play' || this.state === 'slow';
+    const won = this.state === 'won';
+    const play = this.state === 'play' || this.state === 'slow' || won;
     h.setDepth(U >= 0 ? D.front + 0.7 : D.hero);
     h.setVisible(seen);
     const dt = play || dead ? real * (this.state === 'slow' ? 0.35 : this.stop > 0 ? 0.12 : 1) : 0;
@@ -805,10 +889,10 @@ export class RunScene extends Phaser.Scene {
     h.update(dt, {
       x: p.x,
       y: p.y,
-      vx: U >= 0 || dead ? 0 : p.vx,
-      vy: U >= 0 || dead ? 0 : p.vy,
+      vx: U >= 0 || dead || won ? 0 : p.vx,
+      vy: U >= 0 || dead || won ? 0 : p.vy,
       slash:
-        U >= 0 || dead
+        U >= 0 || dead || won
           ? null
           : {
               t: p.slashT,
@@ -820,12 +904,13 @@ export class RunScene extends Phaser.Scene {
               soon: p.slashCd,
             },
       dash: p.dashT > 0 ? { k: 1 - p.dashT / DASH.sec, a: Math.atan2(p.dashY, p.dashX) } : null,
-      act: dead ? 'dead' : U < 0 ? 'free' : U > ULT.cutIn ? 'iai' : 'raise',
-      t: dead
-        ? Math.min(1, this.deadT / 0.5)
-        : U > ULT.cutIn
-          ? Math.max(0, (U - ULT.hit - 0.1) / 0.3)
-          : Math.min(1, Math.max(0, U) / 0.3),
+      act: dead ? 'dead' : won ? 'raise' : U < 0 ? 'free' : U > ULT.cutIn ? 'iai' : 'raise',
+      t:
+        dead || won
+          ? Math.min(1, this.deadT / 0.5)
+          : U > ULT.cutIn
+            ? Math.max(0, (U - ULT.hit - 0.1) / 0.3)
+            : Math.min(1, Math.max(0, U) / 0.3),
       glow: 0.2 + 0.65 * w.ult,
       hurt: Math.max(0, this.hurtT / 0.2),
       foe: foe && Math.atan2(foe.y - p.y, foe.x - p.x),

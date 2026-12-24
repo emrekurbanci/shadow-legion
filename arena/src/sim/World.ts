@@ -2,9 +2,10 @@ import { Pool } from '../../../src/systems/Pools';
 import { EventBuf } from '../../../src/systems/Events';
 import { Rng } from '../../../src/systems/Rng';
 import { SpatialHash } from '../../../src/systems/SpatialHash';
+import { DUEL, FURY, type ModeId } from '../modes';
 import { ARENA, BOSSES, CARDS, COMBO, DASH, ENEMIES, LIMITS, PLAYER, SPAWN, ULT } from '../config';
 import { xpNeed } from './cards';
-import { area, kill, strike, updateCombo, updateShots, updateWeapons } from './combat';
+import { area, kill, scatter, strike, updateCombo, updateShots, updateWeapons } from './combat';
 import { newTorches, updateDrops, updateTorches } from './drops';
 import { updateEnemies, updateSpawner, updateZones } from './enemies';
 import { DmgText, Enemy, Fx, Gem, Player, Shot, Zone, type Torch } from './entities';
@@ -26,6 +27,8 @@ export class World {
   killer = -1;
   champion = false;
   bossKills = 0;
+  /** Son boss'un devrildiği an (sn) */
+  bossDown = 0;
 
   comboN = 0;
   comboT = 0;
@@ -45,6 +48,11 @@ export class World {
   nextElite: number = SPAWN.eliteFirst;
   nextRush: number = SPAWN.rushFirst;
   spawnAcc = 0;
+
+  /** 3 Dakika: süre doldu. Boss Yarışı: devrilen boss sayısı ve molanın kalanı */
+  done = false;
+  round = 0;
+  restT = 0;
 
   /** Görünen alanın yarısı; düşük kalitede parçacık ve düşman azalır */
   viewHW = 270;
@@ -71,6 +79,7 @@ export class World {
   constructor(
     seed?: number,
     readonly forge: ForgeLevels = NO_FORGE,
+    readonly mode: ModeId = 'war',
   ) {
     this.rng = new Rng(seed);
     this.st.derive(this.picks, forge);
@@ -79,12 +88,30 @@ export class World {
     p.hp = p.maxHp = this.st.maxHp;
     p.need = xpNeed(1);
     p.revives = forge.revive;
+    if (mode === 'war') return;
+    this.nextBoss = Infinity;
+    this.pending = mode === 'fury' ? FURY.picks : DUEL.picks;
+    this.nextElite = mode === 'fury' ? FURY.eliteFirst : Infinity;
+    this.nextRush = mode === 'fury' ? FURY.rushFirst : Infinity;
+    this.restT = mode === 'boss' ? DUEL.first : 0;
+  }
+
+  /** Zorluk saati (sn): sürünün gücü ve kalabalığı buna bakar. */
+  get age(): number {
+    if (this.mode === 'fury') return FURY.from + this.t * FURY.speed;
+    if (this.mode === 'boss') return DUEL.from + this.round * DUEL.perRound;
+    return this.t;
+  }
+  get xpMul(): number {
+    return this.mode === 'fury' ? FURY.xp : this.mode === 'boss' ? DUEL.xp : 1;
   }
 
   /** Düşman hasarı zamanla artar. */
   get dmgMul(): number {
-    const late = Math.max(0, this.t - SPAWN.endless);
-    return 1 + this.t * SPAWN.dmgPerSec + late * late * SPAWN.dmgLate;
+    const t = this.age;
+    const late = Math.max(0, t - SPAWN.endless);
+    const k = this.mode === 'fury' ? FURY.dmg : 1;
+    return k * (1 + t * SPAWN.dmgPerSec + late * late * SPAWN.dmgLate);
   }
 
   /** Arena sınırına sığdırır; dönen nesne her çağrıda aynıdır. */
@@ -244,6 +271,26 @@ export class World {
       this.ev.push(EV.LEVEL, p.x, p.y, p.lv);
     }
     if (p.hp <= 0) this.fall();
+    else if (this.mode === 'fury') this.clock(dt);
+  }
+
+  /** 3 Dakika'nın saati: son düzlükte haber verir, dolunca sürü dağılır. */
+  private clock(dt: number): void {
+    const left = FURY.sec - this.t;
+    if (left <= FURY.last && left + dt > FURY.last) this.ev.push(EV.LAST, 0, 0);
+    if (left > 0) return;
+    for (let i = this.enemies.count - 1; i >= 0; i--) {
+      const e = this.enemies.items[i];
+      const dx = e.x - this.p.x;
+      const dy = e.y - this.p.y;
+      const d = Math.hypot(dx, dy) || 1;
+      scatter(this, e, dx / d, dy / d);
+    }
+    this.shots.releaseAll();
+    this.zones.releaseAll();
+    ring(this, this.p.x, this.p.y, 620, 0xf0c76a, 0.7);
+    this.over = this.done = true;
+    this.ev.push(EV.TIMEUP, this.p.x, this.p.y);
   }
 
   private fall(): void {

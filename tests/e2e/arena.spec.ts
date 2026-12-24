@@ -54,3 +54,33 @@ test('Shadowfall Arena: menü açılır, koşu başlar, bot dövüşür', async 
   expect(Number.isFinite(b.x)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test('Shadowfall Arena: savaş seçimi, bahçede 3 Dakika başlar', async ({ page }) => {
+  test.setTimeout(200_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => real(m) && errors.push(m.text()));
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('sfa_save'))
+      localStorage.setItem('sfa_save', JSON.stringify({ film: true, runs: 2, best: { t: 40 } }));
+  });
+  const active = (k: string): Promise<unknown> =>
+    page.waitForFunction(`window.__GAME?.scene.isActive("${k}")`, undefined, { timeout: 60_000 });
+  await page.goto('./arena/?debug=1&lang=tr');
+  await active('Menu');
+  await page.waitForTimeout(800);
+  await page.keyboard.press('Enter');
+  await active('Modes');
+  await page.waitForTimeout(500);
+  // Kilitli yer (Gök Tapınağı) başlatmaz
+  for (const k of ['ArrowRight', 'ArrowRight', 'Enter']) await page.keyboard.press(k);
+  await page.waitForTimeout(600);
+  expect(await page.evaluate('window.__GAME.scene.isActive("Modes")')).toBe(true);
+  for (const k of ['ArrowLeft', 'ArrowDown', 'ArrowDown', 'Enter']) await page.keyboard.press(k);
+  await active('Run');
+  const got = await page.evaluate('({ place: __SFA.run.place.id, mode: __SFA.world.mode })');
+  expect(got).toEqual({ place: 'garden', mode: 'fury' });
+  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('sfa_save') ?? '{}') as object);
+  expect(kept).toMatchObject({ arena: 'garden', mode: 'fury', runs: 2 });
+  expect(errors).toEqual([]);
+});

@@ -154,7 +154,103 @@ function ribs(): THREE.Group {
   return g;
 }
 
+// ---------- Aydinlik arenalarin isiklari ----------
+const granite = toon({ color: 0xb9bcc0, s1: [0.66, 0.68, 0.8], s2: [0.42, 0.46, 0.62], rim: 0.35, line: 1.6, ink: [0.1, 0.12, 0.2] });
+const mossy = toon({ color: 0x86a860, s1: [0.6, 0.7, 0.66], s2: [0.38, 0.5, 0.52], rim: 0.3, line: 1.4, ink: [0.08, 0.16, 0.12] });
+const marble = toon({ color: 0xf2f4fb, s1: [0.72, 0.78, 0.94], s2: [0.5, 0.58, 0.82], rim: 0.3, line: 1.6, ink: [0.14, 0.18, 0.34] });
+const shiny = toon({ metal: [[0.5, 0.3, 0.1], [0.82, 0.56, 0.2], [1, 0.84, 0.42], [1.1, 1.05, 0.8]], rim: 0.2, side: THREE.DoubleSide, line: 1.4, ink: [0.2, 0.1, 0.05] });
+/** Tas fener: kaide, govde, isikli kutu, kivrik cati. Kirikken catisi yanda yatar. */
+export function lantern(lit: boolean): THREE.Group {
+  const g = new THREE.Group();
+  const hex = (a: number[][]): THREE.BufferGeometry => lathe(a, 6).toNonIndexed();
+  const flat = (q: THREE.BufferGeometry): THREE.BufferGeometry => (q.computeVertexNormals(), q);
+  add(g, flat(hex([[0, 0], [0.27, 0], [0.27, 0.07], [0.22, 0.1], [0.13, 0.13], [0, 0.13]])), granite);
+  add(g, lathe([[0.085, 0.12], [0.075, 0.2], [0.07, 0.42], [0.085, 0.5]], 16), granite);
+  add(g, lathe([[0.09, 0.29], [0.105, 0.31], [0.09, 0.33]], 16), granite);
+  add(g, flat(hex([[0, 0.48], [0.1, 0.5], [0.23, 0.57], [0.24, 0.62], [0, 0.62]])), granite);
+  const top = new THREE.Group();
+  const glow = toon({ color: 0xffd98a, emi: [1.1, 0.72, 0.28], rim: 0, line: 0 });
+  const dead = toon({ color: 0x3a3a48, rim: 0, line: 0 });
+  add(top, flat(hex([[0, 0.62], [0.15, 0.62], [0.15, 0.93], [0, 0.93]])), lit ? glow : dead);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    add(top, new THREE.BoxGeometry(0.035, 0.32, 0.035).rotateY(a).translate(Math.sin(a) * 0.16, 0.77, Math.cos(a) * 0.16), granite);
+  }
+  const roof = new THREE.Group();
+  add(roof, flat(hex([[0, 0.93], [0.18, 0.92], [0.29, 0.95], [0.3, 0.98], [0.21, 1.02], [0.11, 1.1], [0, 1.13]])), granite);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const [n, c] = [Math.sin(a), Math.cos(a)];
+    add(roof, tube([[n * 0.09, 1.1, c * 0.09], [n * 0.21, 1.02, c * 0.21], [n * 0.31, 1.0, c * 0.31], [n * 0.35, 1.05, c * 0.35]], 0.02, 10), granite);
+  }
+  add(roof, lathe([[0, 1.11], [0.065, 1.12], [0.045, 1.15], [0.07, 1.2], [0.045, 1.25], [0, 1.31]], 14), granite);
+  add(roof, flat(new THREE.IcosahedronGeometry(0.09, 1).scale(1.2, 0.35, 1).translate(-0.1, 1.05, 0.1)), mossy);
+  if (lit) top.add(roof);
+  else {
+    roof.position.set(0.42, -0.86, 0.12);
+    roof.rotation.z = 0;
+    const q = new THREE.Group();
+    q.add(roof);
+    roof.position.set(0, -1.03, 0);
+    q.position.set(0.4, 0.2, 0.14);
+    q.rotation.set(0.5, 0.4, -1.2);
+    g.add(q);
+    top.rotation.z = 0.06;
+  }
+  g.add(top);
+  add(g, flat(new THREE.IcosahedronGeometry(0.1, 1).scale(1.5, 0.4, 1).translate(0.16, 0.08, 0.16)), mossy);
+  return g;
+}
+/** Mermer ayakli altin ates canagi. */
+export function bowl(lit: boolean): THREE.Group {
+  const g = new THREE.Group();
+  add(g, lathe([[0, 0], [0.24, 0], [0.24, 0.06], [0.19, 0.09], [0.12, 0.14], [0, 0.14]], 32), marble);
+  add(g, lathe([[0.1, 0.13], [0.085, 0.2], [0.08, 0.44], [0.1, 0.52]], 24), marble);
+  add(g, lathe([[0.195, 0.075], [0.21, 0.09], [0.185, 0.105]], 32), shiny);
+  add(g, lathe([[0.09, 0.47], [0.125, 0.5], [0.09, 0.54]], 24), shiny);
+  add(g, lathe([[0, 0.52], [0.08, 0.53], [0.2, 0.6], [0.29, 0.71], [0.32, 0.8], [0.285, 0.8], [0.25, 0.72], [0, 0.68]], 36), shiny);
+  for (let i = 0; i < 4; i++) {
+    const a = 0.4 + (i / 4) * Math.PI * 2;
+    const [n, c] = [Math.sin(a), Math.cos(a)];
+    add(g, tube([[n * 0.27, 0.66, c * 0.27], [n * 0.38, 0.68, c * 0.38], [n * 0.41, 0.8, c * 0.41], [n * 0.34, 0.84, c * 0.34]], 0.018, 14), shiny);
+  }
+  const coal = toon({ color: lit ? 0xffb03c : 0x4a4a5c, emi: lit ? [1.1, 0.62, 0.14] : [0, 0, 0], rim: 0, line: 0.8, ink: lit ? [0.6, 0.24, 0.04] : INK });
+  let s = 9;
+  const r = (): number => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 26; i++) {
+    const a = r() * 6.28;
+    const q = Math.sqrt(r()) * 0.22;
+    const c = new THREE.DodecahedronGeometry(0.035 + r() * 0.03, 0);
+    c.rotateX(r() * 3);
+    c.translate(Math.sin(a) * q, 0.735 + 0.035 * (1 - q * 4) + r() * 0.02, Math.cos(a) * q);
+    add(g, c, coal);
+  }
+  return g;
+}
+function rocks(): THREE.Group {
+  const g = new THREE.Group();
+  for (const [x, z, r, h] of [[0, 0, 0.27, 0.8], [0.3, 0.12, 0.16, 0.7], [-0.25, 0.16, 0.12, 0.7]]) {
+    const q = new THREE.IcosahedronGeometry(r, 1).toNonIndexed();
+    const p = q.getAttribute('position');
+    for (let i = 0; i < p.count; i++) {
+      const k = 1 + 0.16 * Math.sin(p.getX(i) * 31 + p.getY(i) * 17 + x * 9) * Math.cos(p.getZ(i) * 23);
+      p.setXYZ(i, p.getX(i) * k + x, Math.max(-0.02, p.getY(i) * k * h + r * 0.45), p.getZ(i) * k + z);
+    }
+    q.computeVertexNormals();
+    add(g, q, granite);
+    const m = new THREE.IcosahedronGeometry(r * 0.62, 1).toNonIndexed().scale(1, 0.3, 0.9).translate(x - r * 0.12, r * (0.45 + h * 0.82), z);
+    m.computeVertexNormals();
+    add(g, m, mossy);
+  }
+  return g;
+}
+
 export const SETS: Record<string, () => THREE.Group> = {
+  lantern: () => lantern(true),
+  lantern_x: () => lantern(false),
+  bowl: () => bowl(true),
+  bowl_x: () => bowl(false),
+  rocks,
   brazier: () => brazier(true),
   brazier_x: () => brazier(false),
   sword1: () => {

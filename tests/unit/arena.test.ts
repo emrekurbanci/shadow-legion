@@ -1,10 +1,14 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { ARENAS, ARENA_IDS, arenaNow, lockOf, SKY_AT } from '../../arena/src/arenas';
 import { AI, ARENA, CARDS, ENEMIES, ULT } from '../../arena/src/config';
 import { dicts } from '../../arena/src/i18n';
+import { DUEL, FURY, type ModeId } from '../../arena/src/modes';
+import { newSave, parseSave, settle } from '../../arena/src/save';
 import { Bot } from '../../arena/src/sim/Bot';
 import { roll, take } from '../../arena/src/sim/cards';
 import { spawnAt } from '../../arena/src/sim/enemies';
+import { EV } from '../../arena/src/sim/events';
 import { NO_FORGE } from '../../arena/src/sim/stats';
 import { World } from '../../arena/src/sim/World';
 import { logicalSize } from '../../arena/src/ui/view';
@@ -128,5 +132,73 @@ describe('Ekran ölçüsü', () => {
     expect(logicalSize(412, 915)).toEqual({ w: 540, h: 1200 });
     expect(logicalSize(1848, 2960)).toEqual({ w: 599, h: 960 });
     expect(logicalSize(1280, 720)).toEqual({ w: 1707, h: 960 });
+  });
+});
+
+describe('Modlar', () => {
+  const run = (mode: ModeId, seed: number, sec: number): { w: World; ev: number[] } => {
+    const w = new World(seed, { ...NO_FORGE }, mode);
+    const bot = new Bot();
+    const ev: number[] = [];
+    for (let i = 0; i < sec * 60 && !w.over; i++) {
+      bot.cards(w);
+      bot.think(w, DT);
+      // Mod kurallarına bakılır: oyuncu düşmesin
+      w.p.hp = w.p.maxHp;
+      w.step(DT, bot.ix, bot.iy);
+      for (let k = 0; k < w.ev.count; k++) ev.push(w.ev.kind[k]);
+      w.ev.clear();
+    }
+    return { w, ev };
+  };
+
+  it('3 Dakika süresinde biter, dağılan sürü sayıya girmez', () => {
+    const { w, ev } = run('fury', 4, 200);
+    expect(w.done && w.over).toBe(true);
+    expect(w.t).toBeGreaterThan(FURY.sec - 0.1);
+    expect(w.t).toBeLessThan(FURY.sec + 0.1);
+    expect(w.enemies.count).toBe(0);
+    expect(w.kills).toBeGreaterThan(300);
+    expect(ev.filter((k) => k === EV.LAST)).toHaveLength(1);
+    expect(ev.at(-1)).toBe(EV.TIMEUP);
+    expect(w.bossKills).toBe(0);
+  });
+
+  it('Boss Yarışı: boss, mola, sıradaki boss; kral filmi başlatmaz', () => {
+    const { w, ev } = run('boss', 2, 420);
+    expect(w.over).toBe(false);
+    expect(w.bossKills).toBeGreaterThanOrEqual(3);
+    expect(w.round).toBe(w.bossKills);
+    expect(ev.filter((k) => k === EV.REST)).toHaveLength(w.bossKills);
+    expect(ev).not.toContain(EV.CHAMPION);
+    // Boss'lar arasında en az bir mola kadar süre geçer
+    expect(w.bossDown).toBeGreaterThan(DUEL.first + DUEL.rest * (w.bossKills - 1));
+  });
+
+  it('rekorlar ayrı tutulur, eski kayıt bozulmadan okunur', () => {
+    const s = parseSave('{"gold":50,"best":{"t":99},"runs":4,"arena":"yok","mode":"boss"}');
+    expect([s.gold, s.best.t, s.arena, s.mode, s.rec.fury]).toEqual([50, 99, 'keep', 'boss', 0]);
+    const r = { t: 180, kills: 700, lv: 9, combo: 40, gold: 30, champion: false, bosses: 0, bossT: 0 };
+    expect(settle(s, { ...r, mode: 'fury', done: true })).toBe(false);
+    expect(settle(s, { ...r, kills: 800, mode: 'fury', done: true })).toBe(true);
+    expect(settle(s, { ...r, bosses: 3, bossT: 150, mode: 'boss', done: false })).toBe(false);
+    expect(settle(s, { ...r, bosses: 3, bossT: 120, mode: 'boss', done: false })).toBe(true);
+    expect([s.rec.fury, s.rec.boss.n, s.rec.boss.t, s.best.t, s.best.kills]).toEqual([800, 3, 120, 99, 0]);
+    expect(parseSave(JSON.stringify(s)).rec).toEqual(s.rec);
+  });
+
+  it('arenalar: resimleri yerinde, kilitler koşula bağlı', () => {
+    const dir = 'arena/src/assets';
+    const have = [...readdirSync(dir), ...readdirSync(`${dir}/arenas`)];
+    for (const a of Object.values(ARENAS))
+      for (const f of [a.stage, a.front, a.mini]) expect(have).toContain(`${f}.webp`);
+    const s = newSave();
+    expect(ARENA_IDS.map((id) => lockOf(id, s))).toEqual([null, null, 'time', 'king']);
+    s.arena = 'dawn';
+    expect(arenaNow(s)).toBe('keep');
+    s.champ = 1;
+    s.best.t = SKY_AT;
+    expect(ARENA_IDS.every((id) => lockOf(id, s) === null)).toBe(true);
+    expect(arenaNow(s)).toBe('dawn');
   });
 });

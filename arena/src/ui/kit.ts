@@ -52,7 +52,7 @@ export function text(
   }
   const st: Style = { ...style(size, color, o.title) };
   if (o.stroke) Object.assign(st, { stroke: '#05060c', strokeThickness: o.stroke });
-  if (o.wrap) Object.assign(st, { align: 'center', wordWrap: wrap(o.wrap) });
+  if (o.wrap) Object.assign(st, { align: o.ox === 0 ? 'left' : 'center', wordWrap: wrap(o.wrap) });
   const t = scene.add.text(x, y, s, st).setOrigin(o.ox ?? 0.5, 0.5);
   return o.max ? fit(t, o.max) : t;
 }

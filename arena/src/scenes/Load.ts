@@ -3,11 +3,13 @@ import { buildAtlas } from '../art/atlas';
 import { buildFilm, loadBands } from '../art/film';
 import { buildFont } from '../art/font';
 import { loadBosses, loadMobs } from '../art/mobs';
-import { FRONT, picture, STAGE } from '../art/pictures';
+import { loadArena, picture } from '../art/pictures';
+import { arenaNow } from '../arenas';
 import { buildScenery } from '../art/scenery';
 import { loadSlash } from '../art/slash';
 import { CSS, VIEW } from '../config';
 import { params } from '../params';
+import { save } from '../save';
 import { text } from '../ui/kit';
 import { hero3dReady, preloadHero } from '../ui/Hero3D';
 import { uiCamera } from '../ui/view';
@@ -39,8 +41,8 @@ export class LoadScene extends Phaser.Scene {
     const model = Promise.all([
       preloadHero(),
       loadMobs(this),
-      picture(this, STAGE.key),
-      picture(this, FRONT.key),
+      loadArena(this, arenaNow(save)),
+      picture(this, 'lamps'),
       loadSlash(this),
       loadBands(this),
       picture(this, 'props'),

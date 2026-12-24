@@ -25,23 +25,32 @@ export class ResultsScene extends Phaser.Scene {
     this.bg = backdrop(this, 0.62);
     this.cameras.main.fadeIn(300, 4, 5, 11);
     if (r.champion) this.time.delayedCall(250, () => play('champion'));
-    text(this, cx, 120, t(r.champion ? 'res.champ' : 'res.dead'), 50, r.champion ? CSS.gold : CSS.blood, {
+    const gold$ = r.champion || r.done;
+    const title = r.done ? 'hud.timeup' : r.champion ? 'res.champ' : 'res.dead';
+    text(this, cx, 116, t(title), 50, gold$ ? CSS.gold : CSS.blood, {
       title: true,
       stroke: 8,
       max: VIEW.w - 40,
     });
+    text(this, cx, 66, t(`mode.${r.mode}`), 18, CSS.dim, { title: true, stroke: 5 });
     if (d.record) text(this, cx, 172, t('res.record'), 21, CSS.gold, { stroke: 5 });
 
-    // Süre büyük, gerisi dört kutuda
-    text(this, cx, 236, fmt(r.t), 72, '#ffffff', { title: true, stroke: 8 });
-    text(this, cx, 286, t('res.time'), 16, CSS.dim, { stroke: 4 });
-    (
-      [
-        ['res.kills', String(r.kills)],
-        ['res.level', String(r.lv)],
-        ['res.combo', String(r.combo)],
-      ] as const
-    ).forEach(([k, v], i) => {
+    // Modun ölçüsü büyük, gerisi üç kutuda
+    const all = {
+      time: ['res.time', fmt(r.t)],
+      kills: ['res.kills', String(r.kills)],
+      level: ['res.level', String(r.lv)],
+      combo: ['res.combo', String(r.combo)],
+      boss: ['res.bosses', String(r.bosses)],
+    } as const;
+    const [big, ...boxes] = {
+      war: [all.time, all.kills, all.level, all.combo],
+      boss: [all.boss, all.time, all.kills, all.level],
+      fury: [all.kills, all.time, all.level, all.combo],
+    }[r.mode];
+    text(this, cx, 236, big[1], 72, '#ffffff', { title: true, stroke: 8 });
+    text(this, cx, 286, t(big[0]), 16, CSS.dim, { stroke: 4 });
+    boxes.forEach(([k, v], i) => {
       const x = cx + (i - 1) * 164;
       const g = this.add.graphics();
       plate(g, x - 76, 318, 152, 84, 0x0b0f1e, 0x3a4470, { cut: 10, alpha: 0.9 });

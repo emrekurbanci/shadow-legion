@@ -39,7 +39,7 @@ const cut = (
 });
 
 /** `props`: alevler, ateş topları ve üç boyutlu meşale (kod: forge3d/arena). `flat`: iki boyutlu yedek şövalye. */
-function jobs(props: CanvasImageSource, flat: boolean): Job[] {
+function jobs(props: CanvasImageSource, lamps: CanvasImageSource, flat: boolean): Job[] {
   const one = (name: string, box: Box, paint: (c: Ctx) => void, scale = 2): Job => ({
     name,
     box,
@@ -64,6 +64,23 @@ function jobs(props: CanvasImageSource, flat: boolean): Job[] {
     ),
     cut('brazier', props, [0, 274, 91, 137], 48.5, 116.5, 2),
     cut('brazier_x', props, [95, 274, 91, 137], 48.5, 116.5, 2),
+    cut('lantern', lamps, [0, 0, 91, 151], 45.5, 127.5, 2),
+    cut('lantern_x', lamps, [95, 0, 116, 125], 34.5, 101.5, 2),
+    cut('bowl', lamps, [215, 0, 103, 132], 51.5, 109.5, 2),
+    cut('bowl_x', lamps, [322, 0, 103, 132], 51.5, 109.5, 2),
+    one('petal', [-7, -5, 7, 5], (c) => {
+      const g = c.createLinearGradient(-6, 0, 6, 0);
+      g.addColorStop(0, '#f58fb4');
+      g.addColorStop(1, '#ffe3ec');
+      c.fillStyle = g;
+      c.beginPath();
+      c.moveTo(-6, 0);
+      c.bezierCurveTo(-3, -5, 4, -5, 6, -1.4);
+      c.lineTo(4.4, 0);
+      c.lineTo(6, 1.4);
+      c.bezierCurveTo(4, 5, -3, 5, -6, 0);
+      c.fill();
+    }),
     one('ula', [-28, -22, 76, 22], ula),
     one('bolt_0', [-34, -336, 34, 10], (c) => bolt(c, 0), 1.5),
     one('bolt_1', [-34, -336, 34, 10], (c) => bolt(c, 1), 1.5),
@@ -71,6 +88,8 @@ function jobs(props: CanvasImageSource, flat: boolean): Job[] {
     one('ic_heal', square(33), (c) => ICONS.heal(c)),
     one('ic_chest', square(33), (c) => ICONS.chest(c)),
     one('ic_ult', square(33), (c) => ICONS.ult(c)),
+    one('ic_boss', square(33), (c) => ICONS.boss(c)),
+    one('ic_clock', square(33), (c) => ICONS.clock(c)),
     one('gem_0', [-14, -16, 14, 16], (c) => crystal(c, false)),
     one('gem_1', [-19, -24, 19, 24], (c) => crystal(c, true)),
     one('gem_2', [-21, -20, 21, 21], healOrb),
@@ -267,7 +286,8 @@ export async function buildAtlas(
   onProgress: (k: number) => void,
 ): Promise<void> {
   const props = scene.textures.get('props').getSourceImage() as HTMLImageElement;
-  await pack(scene, ATLAS, flat ? SIZE : SIZE / 2, jobs(props, flat), onProgress);
+  const lamps = scene.textures.get('lamps').getSourceImage() as HTMLImageElement;
+  await pack(scene, ATLAS, flat ? SIZE : SIZE / 2, jobs(props, lamps, flat), onProgress);
 }
 
 /** Karenin 1 dünya birimi = 1 piksel olması için gereken ölçek */

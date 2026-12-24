@@ -9,6 +9,7 @@ import { ForgeScene } from './scenes/Forge';
 import { HudScene } from './scenes/Hud';
 import { LoadScene } from './scenes/Load';
 import { MenuScene } from './scenes/Menu';
+import { ModesScene } from './scenes/Modes';
 import { ResultsScene } from './scenes/Results';
 import { RunScene } from './scenes/Run';
 import { SettingsScene } from './scenes/Settings';
@@ -30,7 +31,17 @@ const game = new Phaser.Game({
   audio: { noAudio: true },
   input: { activePointers: 3 },
   fps: { target: 60, smoothStep: true },
-  scene: [LoadScene, MenuScene, ForgeScene, SettingsScene, RunScene, HudScene, ResultsScene, StoryScene],
+  scene: [
+    LoadScene,
+    MenuScene,
+    ModesScene,
+    ForgeScene,
+    SettingsScene,
+    RunScene,
+    HudScene,
+    ResultsScene,
+    StoryScene,
+  ],
 });
 
 addEventListener('resize', () => applySize(game));

@@ -13,6 +13,7 @@ import {
   type Attack,
   type EnemyId,
 } from '../config';
+import { DUEL, FURY } from '../modes';
 import { fireball, hurt, MAX_R } from './combat';
 import type { Enemy, Zone } from './entities';
 import { EV } from './events';
@@ -52,7 +53,7 @@ export function spawnAt(w: World, type: number, x: number, y: number, elite = fa
   e.y = y;
   e.scale = elite ? SPAWN.eliteScale : 1;
   e.r = def.r * e.scale;
-  e.maxHp = e.hp = def.hp * (boss ? 1 : hpMul(w.t)) * (elite ? SPAWN.eliteHp : 1) * mul;
+  e.maxHp = e.hp = def.hp * (boss ? 1 : hpMul(w.age)) * (elite ? SPAWN.eliteHp : 1) * mul;
   e.spd = def.spd * (boss ? 1 : 0.92 + w.rng.next() * 0.16);
   e.dmg = def.dmg * (elite ? 1.3 : 1);
   e.elite = elite;
@@ -114,10 +115,47 @@ function updateBossTimer(w: World): void {
   w.nextBoss = i + 1 < BOSSES.length ? BOSSES[i + 1].at : w.t + BOSS_LOOP.every;
 }
 
+/** Boss Yarışı: mola biter, sıradaki boss girer; dövüşürken az sayıda küçük iblis gelir. */
+function updateDuel(w: World, dt: number): void {
+  const p = w.p;
+  const r = w.round;
+  if (!w.boss) {
+    if (r > 0) p.hp = Math.min(p.maxHp, p.hp + ((p.maxHp * DUEL.heal) / DUEL.rest) * dt);
+    w.restT -= dt;
+    if (w.restT > 0) return;
+    const b = BOSSES[r % BOSSES.length];
+    if (!spawnBoss(w, b.id, DUEL.even[b.id] * (DUEL.hp + r * DUEL.hpStep + r * r * DUEL.hpGrow))) return;
+    for (let n = r >= DUEL.guards ? 1 + Math.floor((r - DUEL.guards) / 2) : 0; n > 0; n--)
+      spawnFromGate(w, [E.claw, E.horned, E.brute][w.rng.int(3)], pickGate(w), true);
+    return;
+  }
+  w.spawnAcc += DUEL.mobs * (1 + r * 0.12) * dt;
+  if (w.spawnAcc < 1) return;
+  w.spawnAcc = 0;
+  if (w.enemies.count <= DUEL.mobsMax + r * DUEL.mobsStep) crowd(w, phase(w.age));
+}
+
+/** Aşamanın karışımından bir düşman (ya da öbek) çıkarır. */
+function crowd(w: World, ph: (typeof TABLE)[number]): void {
+  const r = w.rng.next() * ph.total;
+  let k = 0;
+  while (k < ph.cum.length - 1 && r >= ph.cum[k]) k++;
+  const type = ph.ids[k];
+  const g = pickGate(w);
+  for (let n = ENEMIES[type].group ?? 1; n > 0; n--) spawnFromGate(w, type, g);
+}
+
 export function updateSpawner(w: World, dt: number): void {
-  updateBossTimer(w);
-  const ph = phase(w.t);
-  let rate = ph.rate * (1 + w.t * SPAWN.ratePerSec);
+  if (w.mode === 'boss') {
+    updateDuel(w, dt);
+    return;
+  }
+  const fury = w.mode === 'fury';
+  const age = w.age;
+  if (!fury) updateBossTimer(w);
+  const ph = phase(age);
+  let rate = ph.rate * (1 + age * SPAWN.ratePerSec);
+  if (fury) rate *= FURY.rate * (w.t > FURY.sec - FURY.last ? FURY.lastRate : 1);
   if (w.boss) {
     // Boss uzun yaşarsa sürü yeniden kabarır
     const late = Math.max(0, w.t - w.bossAt - 35) / 40;
@@ -130,27 +168,22 @@ export function updateSpawner(w: World, dt: number): void {
       w.spawnAcc = 0;
       break;
     }
-    const r = w.rng.next() * ph.total;
-    let k = 0;
-    while (k < ph.cum.length - 1 && r >= ph.cum[k]) k++;
-    const type = ph.ids[k];
-    const g = pickGate(w);
-    for (let n = ENEMIES[type].group ?? 1; n > 0; n--) spawnFromGate(w, type, g);
+    crowd(w, ph);
   }
   if (w.t >= w.nextElite) {
-    w.nextElite += SPAWN.eliteEvery;
+    w.nextElite += fury ? FURY.eliteEvery : SPAWN.eliteEvery;
     if (!w.boss) {
-      const pool = w.t < 80 ? 1 : w.t < 150 ? 3 : 4;
+      const pool = age < 80 ? 1 : age < 150 ? 3 : 4;
       const type = [E.imp, E.claw, E.horned, E.brute][w.rng.int(pool)];
       if (spawnFromGate(w, type, pickGate(w), true)) w.ev.push(EV.ELITE, 0, 0, type);
     }
   }
   if (w.t >= w.nextRush) {
-    w.nextRush += SPAWN.rushEvery;
+    w.nextRush += fury ? FURY.rushEvery : SPAWN.rushEvery;
     if (!w.boss) {
-      const n = SPAWN.rushN + Math.floor(w.t / 12);
+      const n = SPAWN.rushN + Math.floor(age / 12);
       for (let i = 0; i < n && w.enemies.count < w.cap; i++)
-        spawnFromGate(w, w.t > 200 && i % 5 === 0 ? E.claw : E.imp, i % GATES.length);
+        spawnFromGate(w, age > 200 && i % 5 === 0 ? E.claw : E.imp, i % GATES.length);
       w.ev.push(EV.RUSH, 0, 0, n);
     }
   }

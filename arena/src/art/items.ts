@@ -329,7 +329,112 @@ const boot: Pt[] = [
   [-9, 14],
 ];
 
-export const ICONS: Record<CardId | 'heal' | 'chest' | 'ult', (ctx: Ctx) => void> = {
+export const ICONS: Record<CardId | 'heal' | 'chest' | 'ult' | 'boss' | 'clock', (ctx: Ctx) => void> = {
+  // Boynuzlu, taçlı kafatası
+  boss(ctx) {
+    for (const s of [-1, 1]) {
+      const horn = blob([
+        [s * 9, -9],
+        [s * 21, -13],
+        [s * 27, -27],
+        [s * 21, -20],
+        [s * 11, -18],
+      ]);
+      draw(ctx, [{ path: horn, base: '#c9b48e', shade: '#7a5a44', off: [0, 3] }], 2);
+    }
+    const skull = blob([
+      [0, -20],
+      [15, -14],
+      [18, 0],
+      [11, 9],
+      [9, 20],
+      [-9, 20],
+      [-11, 9],
+      [-18, 0],
+      [-15, -14],
+    ]);
+    draw(ctx, [{ path: skull, base: '#f4ead6', shade: '#b79f92', off: [0, 4] }], 2.2);
+    for (const s of [-1, 1]) {
+      ctx.fillStyle = '#1a0710';
+      ctx.fill(
+        poly([
+          [s * 3, 1],
+          [s * 13, -6],
+          [s * 13, 3],
+          [s * 6, 6],
+        ]),
+      );
+      glow(ctx, oval(s * 8.4, 0.4, 2.4, 2), '#ff6a3a', '#ff2a1a', 7);
+    }
+    ctx.fillStyle = '#1a0710';
+    ctx.fill(
+      poly([
+        [0, 5],
+        [3, 11],
+        [-3, 11],
+      ]),
+    );
+    for (const x of [-5, 0, 5]) ctx.fillRect(x - 0.7, 14, 1.4, 6);
+    const crown = poly([
+      [-14, -14],
+      [-16, -26],
+      [-8, -20],
+      [0, -30],
+      [8, -20],
+      [16, -26],
+      [14, -14],
+    ]);
+    draw(ctx, [{ path: crown, base: '#ffd45e', shade: '#c27a22', off: [0, 4] }], 2);
+    glow(ctx, oval(0, -18, 2.6), '#ff5a4a', '#ff2a1a', 6);
+  },
+  // Kum saati
+  clock(ctx) {
+    const glass = blob(
+      [
+        [-14, -20],
+        [14, -20],
+        [11, -8],
+        [2, 0],
+        [11, 8],
+        [14, 20],
+        [-14, 20],
+        [-11, 8],
+        [-2, 0],
+        [-11, -8],
+      ],
+      0.55,
+    );
+    draw(ctx, [{ path: glass, base: '#cfeaf6', shade: '#7fb3d0', off: [3, 2] }], 2);
+    ctx.save();
+    ctx.clip(glass);
+    glow(
+      ctx,
+      poly([
+        [-12, -11],
+        [12, -11],
+        [0, 1],
+      ]),
+      '#ff8a4a',
+      '#ff5a2a',
+      5,
+    );
+    glow(
+      ctx,
+      poly([
+        [-14, 21],
+        [0, 8],
+        [14, 21],
+      ]),
+      '#ff8a4a',
+      '#ff5a2a',
+      5,
+    );
+    ctx.fillStyle = '#ff9a5a';
+    ctx.fillRect(-0.8, 0, 1.6, 12);
+    ctx.restore();
+    for (const y of [-24, 24])
+      draw(ctx, [{ path: limb(-15, y, 15, y, 3.6, 3.6), base: '#ffd45e', shade: '#c27a22', off: [0, 2] }], 2);
+  },
   // Uyanan göz: ışınların ortasında dikey gözbebeği
   ult(ctx) {
     for (let i = 0; i < 8; i++) {

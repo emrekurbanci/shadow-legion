@@ -88,23 +88,42 @@ export interface Kind {
   run: (f: number) => Pose;
   wind?: Pose;
   hit?: (k: number) => Pose;
+  /** Vurusun tamami (0..1); yoksa hazirlik ve vurus pozundan uretilir */
+  strike?: (u: number) => Pose;
   /** Uc bakis acisi (0 kameraya, pi/2 yana, pi arkaya) */
   views?: number[];
   /** Tekrarlanan ek hareketler (hucum, buyu) */
   extra?: Record<string, [number, (k: number) => Pose]>;
 }
 
-/** Bir turun butun hareketleri: [kare sayisi, dongu mu, poz]. */
+const ez = {
+  out: (k: number): number => 1 - (1 - Math.min(1, Math.max(0, k))) ** 2.4,
+  in: (k: number): number => Math.min(1, Math.max(0, k)) ** 2.2,
+  io: (k: number): number => ((k = Math.min(1, Math.max(0, k))), k * k * (3 - 2 * k)),
+};
+/** Bir turun butun hareketleri: [kare sayisi, dongu mu, poz]. Hazirlik hafif asarak gerilir; vurus hizla iner, sarsilir, toparlanir. */
 export function anims(k: Kind, runN: number, windN: number, hitN: number): Record<string, [number, boolean, (u: number) => Pose]> {
   const o: Record<string, [number, boolean, (u: number) => Pose]> = { run: [runN, true, (u) => k.run(u)] };
+  const rest = k.run(0.1);
   if (k.wind) {
-    const [a, b] = [k.run(0.1), k.wind];
-    o.wind = [windN, false, (u) => blend(a, b, 1 - (1 - u) ** 2)];
-  }
-  if (k.hit) {
     const b = k.wind;
+    // Once ters yone cokme, sonra gerilme
+    o.wind = [windN, false, (u) => blend(rest, b, u < 0.8 ? 1.08 * ez.io(u / 0.8) - 0.12 * Math.sin(Math.min(1, u / 0.35) * Math.PI) : 1.08 - 0.08 * ez.io((u - 0.8) / 0.2))];
+  }
+  if (k.strike) o.hit = [hitN, false, k.strike];
+  else if (k.hit) {
+    const b = k.wind ?? rest;
     const h = k.hit;
-    o.hit = [hitN, false, (u) => (b && u < 0.34 ? blend(b, h(0), 0.62) : h((u - 0.34) / 0.66))];
+    o.hit = [
+      hitN,
+      false,
+      (u) =>
+        u < 0.42
+          ? blend(b, h(0), 0.04 + 1.06 * ez.in(u / 0.42))
+          : u < 0.6
+            ? blend(b, h((u - 0.42) / 0.18), 1.1 - 0.12 * ez.out((u - 0.42) / 0.18))
+            : blend(h(1), rest, 0.8 * ez.io((u - 0.6) / 0.4)),
+    ];
   }
   for (const [n, [c, f]] of Object.entries(k.extra ?? {})) o[n] = [c, true, f];
   return o;
@@ -156,6 +175,36 @@ export const KINDS: Kind[] = [
       return f;
     },
     run: (q) => lope(q, { lean: 0.55, low: 0.12, reach: 0.16, sway: 1 }),
+    extra: {
+      // Dibine girince sagli sollu pence atar
+      hit: [
+        10,
+        (q) => {
+          const r = lope(q * 0.5 + 0.1, { lean: 0.5, low: 0.14, reach: 0.16, sway: 0.4 });
+          const arm = (p: number): number[] => {
+            p = ((p % 1) + 1) % 1;
+            // 0-.3 kalkar, .3-.45 iner, sonra doner
+            const up = p < 0.3 ? ez.io(p / 0.3) : p < 0.46 ? 1 - ez.in((p - 0.3) / 0.16) : 0;
+            const down = p < 0.3 ? 0 : p < 0.46 ? ez.in((p - 0.3) / 0.16) : 1 - ez.io((p - 0.46) / 0.54);
+            return [0.32 - 0.36 * down, 0.98 + 0.52 * up - 0.24 * down, 0.3 - 0.22 * up + 0.34 * down, up, down];
+          };
+          const R = arm(q);
+          const L = arm(q + 0.5);
+          const w = (R[3] - R[4] - L[3] + L[4]) * 0.5;
+          const hop = 0.05 * Math.abs(Math.sin(q * Math.PI * 2));
+          return pose({
+            ...r,
+            hip: [0, r.hip[1] + hop - 0.03, 0.03],
+            chest: [0.42, -0.62 * w, 0.14 * w],
+            head: [-0.36, 0.18 * w, -0.1 * w],
+            RH: [-R[0], R[1], R[2]],
+            LH: [L[0], L[1], L[2]],
+            blade: [0.72, 0.3, 0.2],
+            edge: [0, 0.6 * (R[3] + L[3]) - 0.6 * (R[4] + L[4]), 0.8],
+          });
+        },
+      ],
+    },
   },
   {
     id: 'claw',
@@ -196,6 +245,16 @@ export const KINDS: Kind[] = [
     run: (q) => lope(q, { lean: 0.85, low: 0.2, reach: -0.12, sway: 0.7 }),
     wind: pose({ hip: [0, 0.6, -0.12], hipR: [0.5, 0, 0], chest: [0.55, 0, 0], head: [-0.2, 0, 0], RH: [-0.52, 1.25, -0.2], LH: [0.52, 1.25, -0.2], blade: [0.6, 0.4, 0.2], edge: [-0.5, 0.6, 0.5], elR: [-1, 0.6, -0.4], elL: [1, 0.6, -0.4], RF: [-0.2, 0.17, -0.34], LF: [0.18, 0.141, 0.16], RFr: [0.4, -0.3, 0], LFr: [0, 0.2, 0], grip: [0, 0.2, 0.1], toe: [0, 0] }),
     hit: (k) => pose({ hip: [0, 0.72, 0.14], hipR: [0.62, 0, 0], chest: [0.6, 0, 0], head: [-0.3, 0, 0], RH: [-0.16 + 0.2 * k, 0.86 - 0.2 * k, 0.62], LH: [0.16 - 0.2 * k, 0.9 - 0.2 * k, 0.62], blade: [0.7, 0.5, 0.1], edge: [0.1, -0.7, 0.8], elR: [-1, 0.4, 0], elL: [1, 0.4, 0], RF: [-0.12, 0.36, -0.52], LF: [0.12, 0.2, 0.3], RFr: [1.1, 0, 0], LFr: [0.2, 0, 0], grip: [0, 0, 0.1], toe: [0, 0] }),
+    // Sicrar, havada acilir, iki pencesiyle caprazlama yirtar, comelerek iner
+    strike: (u) => {
+      const k = KINDS[1];
+      const fly = pose({ hip: [0, 0.98, 0.06], hipR: [0.75, 0, 0], chest: [0.1, 0, 0], head: [-0.55, 0, 0], RH: [-0.56, 1.62, 0.3], LH: [0.56, 1.62, 0.3], blade: [0.7, 0.3, 0.1], edge: [-0.3, 0.7, 0.6], elR: [-1, 0.2, -0.2], elL: [1, 0.2, -0.2], RF: [-0.13, 0.62, -0.56], LF: [0.13, 0.5, -0.34], RFr: [1.3, 0, 0], LFr: [0.9, 0, 0], grip: [0, 0.2, 0], toe: [0.3, 0.3] });
+      const land = pose({ hip: [0, 0.52, 0.02], hipR: [0.5, 0, 0], chest: [0.75, 0, 0], head: [-0.35, 0, 0], RH: [0.16, 0.42, 0.52], LH: [-0.16, 0.5, 0.52], blade: [0.6, 0.3, 0.2], edge: [0.2, -0.8, 0.6], elR: [-1, 0.5, 0], elL: [1, 0.5, 0], RF: [-0.2, 0.16, -0.26], LF: [0.2, 0.141, 0.26], RFr: [0.4, -0.3, 0], LFr: [0, 0.3, 0], grip: [0, 0, 0.1], toe: [0.3, 0] });
+      const cut = k.hit!(0.6);
+      if (u < 0.34) return blend(k.wind!, fly, ez.out(u / 0.34));
+      if (u < 0.56) return blend(fly, cut, ez.in((u - 0.34) / 0.22) * 1.06);
+      return blend(cut, land, ez.out((u - 0.56) / 0.44));
+    },
   },
   {
     id: 'horned',

@@ -201,7 +201,9 @@ typedef struct { V p, c; float r; int kind; } Lt;
 static Lt LT[96]; static int LN = 0;
 static void light(float x, float y, float z, V c, float r, int kind) { LT[LN++] = (Lt){v3(x, y / S, z), c, r, kind}; }
 
+static int DAWN = 0;
 int main(int ac, char **av) {
+  DAWN = getenv("DAWN") != NULL;
   BOT = ac > 4 ? atoi(av[4]) : 0; if (BOT == 1) { Y0 = 600; WH = 150; } if (BOT == 2) { S = 1; X0 = -700; WW = 1400; Y0 = -700; WH = 1400; } if (BOT >= 3) { Y0 = -870; WH = 230; } if (BOT == 4) NOG = 1; if (BOT != 1) FILM = BOT; if (BOT > 1) BOT = 0; float K = ac > 1 ? atof(av[1]) : 1.f; const char *out = ac > 2 ? av[2] : "/tmp/g3/arena.ppm"; int paint = ac > 3 ? atoi(av[3]) : 1;
   int W = (int)(WW * K), H = (int)(WH * K); size_t N = (size_t)W * H;
   FILE *f = fopen("/tmp/g3/sigil_mask.pgm", "rb"); int a, b, c; if (fscanf(f, "P5 %d %d %d", &a, &b, &c) != 3) return 1; fgetc(f); SG = malloc(a * b); if (!fread(SG, 1, a * b, f)) return 1; fclose(f); SGn = a;
@@ -226,7 +228,7 @@ int main(int ac, char **av) {
   for (int i = 0; i < 9; i++) light(GX[i] + (i > 2 && i < 7 ? (GX[i] > 0 ? 26 : -26) : 0), GY[i] + (i < 3 ? 6 : i > 6 ? 30 : 0), 34, v3(1.25f, .24f, .06f), i < 3 ? 125 : 105, 0);
   for (int i = 0; i < 24; i++) { float t = i * .2617994f, q = i & 1 ? 150 : 74; light(cosf(t) * q, sinf(t) * q * S, 26, v3(.012f, .105f, .165f), 78, 0); }
   for (int i = -3; i <= 3; i += 2) light(i * 200.f, -HH + 40, 96, v3(.75f, .1f, .26f), 90, 0);
-  V moon = norm(v3(-.55f, -.5f, .67f)), mc = v3(.34f, .47f, .95f);
+  V moon = norm(v3(-.55f, -.5f, .67f)), mc = v3(.34f, .47f, .95f); if (DAWN) { moon = norm(v3(-.72f, -.30f, .62f)); mc = v3(3.7f, 2.3f, 1.02f); for (int i = 0; i < LN; i++) LT[i].c = mul(LT[i].c, i < 18 ? .28f : i < 27 ? .8f : .9f); }
   // Bulanik yukseklik: oyuk golgesi
   float *bl = malloc(N * 4), *tm = malloc(N * 4); memcpy(bl, hh, N * 4); int R = (int)(4 * K + .5f);
   for (int p = 0; p < 2; p++) {
@@ -242,7 +244,7 @@ int main(int ac, char **av) {
     float gx = (hh[(size_t)j * W + i1] - hh[(size_t)j * W + i0]) * K / mx(1, i1 - i0), gy = (hh[(size_t)j1 * W + i] - hh[(size_t)j0 * W + i]) * K / mx(1, j1 - j0) * (g == 0 ? S : 1);
     V P, NN, view; if (g == 1) { P = v3(x, -HH / S + hh[n], -HH - y); NN = norm(v3(-gx, 1, gy)); view = norm(v3(0, .85f, .53f)); } else { P = v3(x, y / S, hh[n] + (g == 2 ? 60 : 0)); NN = norm(v3(-gx, -gy, 1)); view = norm(v3(0, .62f, .78f)); }
     float ao = cl(1 - mx(0, bl[n] - hh[n]) * .16f); ao *= ao; V A = al[n]; float gl = 1 - ro[n]; float sp = 8 + 90 * gl * gl;
-    V L = mul(v3(.072f, .088f, .178f), ao * (.7f + .3f * NN.z));
+    V L = mul(DAWN ? v3(.27f, .29f, .47f) : v3(.072f, .088f, .178f), ao * (.7f + .3f * NN.z));
     // Ay
     float md = mx(0, dot(NN, moon)); float sh = 1; { float hx = moon.x, hy = moon.y, hz = moon.z; if (g != 1) for (int s = 1; s < 14; s++) { float t = s * 2.4f; int ii = i + (int)(hx * t * K), jj = j + (int)(hy * t * K * S); if (ii < 0 || jj < 0 || ii >= W || jj >= H) break; size_t q = (size_t)jj * W + ii; if (rg[q] != g) break; sh = mn(sh, 1 - cl((hh[q] - hh[n] - hz * t) * .8f)); } }
     L = add(L, mul(mc, .37f * md * sh * (g == 1 ? .5f : 1))); V spec = v3(0, 0, 0); { V hv = norm(add(moon, view)); spec = add(spec, mul(mc, gl * .5f * sh * powf(mx(0, dot(NN, hv)), sp))); }
@@ -259,7 +261,9 @@ int main(int ac, char **av) {
       // Yan duvarin ay golgesi (sagdan sola degil: sol duvar golge dusurur)
       float sx = x + HW; if (sx > 0 && sx < 95 && fabsf(fabsf(y) - 240) > 50) L = mul(L, .55f + .45f * st(60, 95, sx));
     }
-    V col = add(mulv(A, mul(L, 2.35f)), mul(spec, .55f)); co[n] = add(col, em[n]);
+    if (DAWN && g == 0 && FILM != 2) { // SAFAK
+      float e = x + HW, Y = y / S; float yy = y - e * .20f, w = fabsf(fabsf(yy) - 240); float k = st(196, 176, e + 14 * (fbm(x * .02f, Y * .02f, 3) - .5f)); k *= st(44, 52, w); float beam = st(52, 40, w) * st(760, 60, e) * st(-40, 30, e); V sh2 = v3(.34f, .36f, .56f); L = mixv(L, mul(sh2, ao), .80f * k); L = add(L, mul(v3(.55f, .34f, .13f), beam * (.4f + .6f * mx(0, dot(NN, moon))))); }
+    V col = add(mulv(A, mul(L, DAWN ? 2.05f : 2.35f)), mul(spec, .55f)); co[n] = add(col, em[n]);
   }
   // Isima: parlak yerler genis bulanir
   int dw = W / 4, dh = H / 4; V *g1 = calloc((size_t)dw * dh, sizeof(V)), *g2b = malloc((size_t)dw * dh * sizeof(V));

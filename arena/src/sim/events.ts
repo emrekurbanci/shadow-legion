@@ -34,4 +34,9 @@ export const EV = {
   ULT: 32,
   ULT_HIT: 33,
   ULT_READY: 34,
+  /** 3 Dakika: son düzlük ve bitiş */
+  LAST: 35,
+  TIMEUP: 36,
+  /** Boss Yarışı: mola başladı (v = devrilen boss) */
+  REST: 37,
 } as const;

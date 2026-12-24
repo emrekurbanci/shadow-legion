@@ -233,6 +233,7 @@ const FX = {
       noise(1.6, 0.22, 300, 60);
     },
   ],
+  tick: [0.4, () => tone('square', 880, 880, 0.07, 0.07)],
   champion: [1, () => [294, 370, 440, 587, 740, 880].forEach((f, i) => horn(f, 0.7, 0.085, i * 0.14))],
   revive: [
     0.5,
@@ -332,6 +333,8 @@ const MAP: Partial<Record<number, Sfx>> = {
   [EV.ELITE]: 'rush',
   [EV.BOSS]: 'boss',
   [EV.CHAMPION]: 'champion',
+  [EV.LAST]: 'rush',
+  [EV.REST]: 'revive',
   [EV.REVIVE]: 'revive',
   [EV.DEATH]: 'death',
   [EV.WALL]: 'wall',

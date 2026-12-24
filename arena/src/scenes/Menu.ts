@@ -83,7 +83,12 @@ export class MenuScene extends Phaser.Scene {
         max: 510,
       });
 
-    const go = button(this, cx, 772 + low, 380, 84, t('menu.play'), () => startRun(this), { size: 36 });
+    // İlk koşu doğrudan başlar; sonrasında yer ve mod seçilir
+    const fight = (): void => {
+      if (save.runs === 0) startRun(this);
+      else this.scene.start('Modes');
+    };
+    const go = button(this, cx, 772 + low, 380, 84, t('menu.play'), fight, { size: 36 });
     this.tweens.add({ targets: go, scale: 1.035, duration: 720, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     const f = button(this, cx - 98, 874 + low, 184, 64, t('menu.forge'), () => this.scene.start('Forge'), {
       tone: 'gold',
@@ -95,8 +100,8 @@ export class MenuScene extends Phaser.Scene {
       size: 20,
     });
     purse(this);
-    this.input.keyboard?.once('keydown-ENTER', () => startRun(this));
-    this.input.keyboard?.once('keydown-SPACE', () => startRun(this));
+    this.input.keyboard?.once('keydown-ENTER', fight);
+    this.input.keyboard?.once('keydown-SPACE', fight);
   }
 
   update(time: number, ms: number): void {

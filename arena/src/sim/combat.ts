@@ -1,3 +1,4 @@
+import { DUEL } from '../modes';
 import { BOLT, COMBO, DASH, DROP, E, ENEMIES, ORBIT, PLAYER, SLASH, SPAWN, WAVE } from '../config';
 import { dropAt, dropGem } from './drops';
 import type { Enemy } from './entities';
@@ -50,6 +51,14 @@ export function strike(
   if (e.hp <= 0) kill(w, e, kx, ky);
 }
 
+/** Süre bitince dağılan iblis: ikiye ayrılır, sayıya ve komboya girmez, ganimet bırakmaz. */
+export function scatter(w: World, e: Enemy, kx: number, ky: number): void {
+  if (!e.active) return;
+  body(w, e, kx, ky);
+  if (w.rng.next() < 0.5) sparks(w, e.x, e.y - ENEMIES[e.type].tall * 0.4, ENEMIES[e.type].color, 5, 210);
+  w.enemies.release(e);
+}
+
 export function kill(w: World, e: Enemy, kx = 0, ky = 0): void {
   if (!e.active) return;
   const def = ENEMIES[e.type];
@@ -65,6 +74,7 @@ export function kill(w: World, e: Enemy, kx = 0, ky = 0): void {
   if (boss) {
     w.boss = null;
     w.bossKills++;
+    w.bossDown = w.t;
     for (let i = 0; i < 14; i++) dropAt(w, 1, e.x, e.y, Math.ceil(def.xp / 14), 190);
     for (let i = 0; i < 8; i++) dropAt(w, 3, e.x, e.y, Math.round((def.gold ?? 40) / 8), 170);
     dropAt(w, 2, e.x - 20, e.y, 0, 60);
@@ -72,11 +82,17 @@ export function kill(w: World, e: Enemy, kx = 0, ky = 0): void {
     ring(w, e.x, e.y - 30, 330, def.color, 0.6);
     flash(w, e.x, e.y - 50, 5, 0xffffff, 0.3);
     w.ev.push(EV.BOSS_DEAD, e.x, e.y, e.type);
-    if (e.type === E.king && !w.champion) {
+    if (e.type === E.king && !w.champion && w.mode === 'war') {
       w.champion = true;
       w.ev.push(EV.CHAMPION, e.x, e.y);
     }
     w.sweep(e);
+    if (w.mode === 'boss') {
+      w.round++;
+      w.restT = DUEL.rest;
+      dropAt(w, 4, e.x - 14, e.y + 8, 0, 60);
+      w.ev.push(EV.REST, e.x, e.y, w.round);
+    }
   } else if (e.elite) {
     for (let i = 0; i < 5; i++) dropAt(w, 1, e.x, e.y, 5, 120);
     dropAt(w, 4, e.x, e.y, 0, 30);
@@ -85,7 +101,7 @@ export function kill(w: World, e: Enemy, kx = 0, ky = 0): void {
     dropGem(w, e.x, e.y, def.xp);
     const r = w.rng.next();
     if (r < DROP.heal) dropAt(w, 2, e.x, e.y, 0, 40);
-    else if (r < DROP.heal + DROP.coin) dropAt(w, 3, e.x, e.y, 1 + Math.floor(w.t / 150), 40);
+    else if (r < DROP.heal + DROP.coin) dropAt(w, 3, e.x, e.y, 1 + Math.floor(w.age / 150), 40);
   }
   w.enemies.release(e);
   combo(w);
