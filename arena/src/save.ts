@@ -20,8 +20,8 @@ export interface Save {
   maxK: number;
   /** Açılış filmi izlendi mi */
   film: boolean;
-  /** Son seçilen yer ve mod */
-  arena: ArenaId;
+  /** Son seçilen yer ('' = henüz seçmedi) ve mod */
+  arena: ArenaId | '';
   mode: ModeId;
   /** Öteki modların rekorları: devrilen boss (ve sonuncusunun devrildiği an), 3 dakikada leş */
   rec: { boss: { n: number; t: number }; fury: number };
@@ -40,7 +40,7 @@ export const newSave = (): Save => ({
   shake: true,
   maxK: 0,
   film: false,
-  arena: 'keep',
+  arena: '',
   mode: 'war',
   rec: { boss: { n: 0, t: 0 }, fury: 0 },
 });

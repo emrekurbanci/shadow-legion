@@ -77,7 +77,7 @@ export const ARENA_IDS = Object.keys(ARENAS) as ArenaId[];
 /** Oynanacak arena: link → oyuncunun seçtiği (hâlâ açıksa) → kale */
 export function arenaNow(s: Save): ArenaId {
   const link = ARENA_IDS.find((a) => a === params.arena);
-  return link ?? (lockOf(s.arena, s) ? 'keep' : s.arena);
+  return link ?? (s.arena === '' || lockOf(s.arena, s) ? 'keep' : s.arena);
 }
 
 /** Gök Tapınağı'nı açan dayanma süresi (sn) */

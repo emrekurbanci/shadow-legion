@@ -72,8 +72,8 @@ test('Shadowfall Arena: savaş seçimi, bahçede 3 Dakika başlar', async ({ pag
   await page.keyboard.press('Enter');
   await active('Modes');
   await page.waitForTimeout(500);
-  // Kilitli yer (Gök Tapınağı) başlatmaz
-  for (const k of ['ArrowRight', 'ArrowRight', 'Enter']) await page.keyboard.press(k);
+  // Bahçeyle açılır; bir sağdaki kilitli yer (Gök Tapınağı) başlatmaz
+  for (const k of ['ArrowRight', 'Enter']) await page.keyboard.press(k);
   await page.waitForTimeout(600);
   expect(await page.evaluate('window.__GAME.scene.isActive("Modes")')).toBe(true);
   for (const k of ['ArrowLeft', 'ArrowDown', 'ArrowDown', 'Enter']) await page.keyboard.press(k);

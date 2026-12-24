@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { loadArena, picture } from '../art/pictures';
 import { ARENAS, ARENA_IDS, arenaNow, lockOf, SKY_AT, type ArenaId } from '../arenas';
+import { params } from '../params';
 import { play, setMood } from '../audio';
 import { CSS, VIEW } from '../config';
 import { t } from '../i18n';
@@ -51,7 +52,8 @@ export class ModesScene extends Phaser.Scene {
     this.busy = false;
     this.rows = [];
     this.mode = save.mode;
-    this.at = ARENA_IDS.indexOf(arenaNow(save));
+    // İlk açılışta kaleyi zaten görmüş olan oyuncuya bahçe gösterilir
+    this.at = ARENA_IDS.indexOf(save.arena === '' && !params.arena ? 'garden' : arenaNow(save));
     this.bg = backdrop(this, 0.6);
     this.cameras.main.fadeIn(180, 4, 5, 11);
     const top = Math.max(0, safeTop() + 14);

@@ -177,7 +177,8 @@ describe('Modlar', () => {
 
   it('rekorlar ayrı tutulur, eski kayıt bozulmadan okunur', () => {
     const s = parseSave('{"gold":50,"best":{"t":99},"runs":4,"arena":"yok","mode":"boss"}');
-    expect([s.gold, s.best.t, s.arena, s.mode, s.rec.fury]).toEqual([50, 99, 'keep', 'boss', 0]);
+    expect([s.gold, s.best.t, s.arena, s.mode, s.rec.fury]).toEqual([50, 99, '', 'boss', 0]);
+    expect(arenaNow(s)).toBe('keep');
     const r = { t: 180, kills: 700, lv: 9, combo: 40, gold: 30, champion: false, bosses: 0, bossT: 0 };
     expect(settle(s, { ...r, mode: 'fury', done: true })).toBe(false);
     expect(settle(s, { ...r, kills: 800, mode: 'fury', done: true })).toBe(true);
