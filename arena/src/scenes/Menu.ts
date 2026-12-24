@@ -1,12 +1,12 @@
 import Phaser from 'phaser';
-import { HERO, HERO_FRAMES, HERO_K } from '../art/hero';
 import { setMood } from '../audio';
 import { CSS, FORGE, forgeCost, VIEW } from '../config';
 import { t } from '../i18n';
 import { save } from '../save';
-import { backdrop, type Backdrop } from '../ui/backdrop';
+import { KeyView } from '../ui/KeyView';
 import { button, icon, plate, text } from '../ui/kit';
-import { fmt, isTouch, safeTop } from '../ui/view';
+import { Motes, Vista } from '../ui/Vista';
+import { fmt, isTouch, safeTop, uiCamera, view } from '../ui/view';
 
 const cx = VIEW.w / 2;
 
@@ -25,10 +25,16 @@ export function purse(scene: Phaser.Scene): Phaser.GameObjects.Text {
   return tx;
 }
 
+/** Koşuya başla; hikâye hiç izlenmediyse önce o oynar. */
+export function startRun(scene: Phaser.Scene): void {
+  if (save.seen) scene.scene.start('Run');
+  else scene.scene.start('Story', { kind: 'intro', next: 'Run' });
+}
+
 export class MenuScene extends Phaser.Scene {
-  private bg!: Backdrop;
-  private hero!: Phaser.GameObjects.Image;
-  private blade!: Phaser.GameObjects.Image;
+  private vista!: Vista;
+  private hero!: KeyView;
+  private fire!: Motes;
 
   constructor() {
     super('Menu');
@@ -36,25 +42,30 @@ export class MenuScene extends Phaser.Scene {
 
   create(): void {
     setMood('menu');
-    this.bg = backdrop(this);
     this.cameras.main.fadeIn(260, 4, 5, 11);
+    let w0 = view.w;
+    uiCamera(this, (w) => {
+      // Manzara ekran genişliğine göre kurulur: ekran dönünce baştan
+      if (w !== w0) this.scene.restart();
+      w0 = w;
+    });
+    this.vista = new Vista(this, 'night', -20);
+    this.hero = new KeyView(this, cx - 2, 432, 0.98);
+    this.fire = new Motes(this, 26, 0xff9a4a, 0, 42);
 
-    // Şövalye ve omzuna yaslı Ula
-    const K = 3.15;
-    icon(this, cx, 652, 'shade', K * 0.9);
-    this.blade = this.add
-      .image(cx + 46, 652 - 34 * K, 'ula_big')
-      .setOrigin(30 / 112, 0.5)
-      .setScale(K / HERO_K)
-      .setRotation(-0.92);
-    this.hero = this.add.image(cx, 652, HERO, 'h0').setScale(K / HERO_K);
+    const shade = this.add.graphics();
+    shade.fillGradientStyle(0x04050b, 0x04050b, 0x04050b, 0x04050b, 0, 0, 0.95, 0.95);
+    shade.fillRect(cx - 1000, 560, 2000, 190);
+    shade.fillStyle(0x04050b, 0.95).fillRect(cx - 1000, 750, 2000, 240);
+    shade.fillGradientStyle(0x04050b, 0x04050b, 0x04050b, 0x04050b, 0.86, 0.86, 0, 0);
+    shade.fillRect(cx - 1000, -10, 2000, 250);
 
     // Başlık
-    const top = 96 + safeTop();
+    const top = 88 + safeTop();
     const title = text(this, cx, top, 'SHADOWFALL', 62, '#eafcff', { title: true, stroke: 9 });
     title.setShadow(0, 0, '#1fc8ff', 22, true, true);
     if (title.width > VIEW.w - 24) title.setScale((VIEW.w - 24) / title.width);
-    text(this, cx, top + 52, 'A  R  E  N  A', 28, CSS.gold, { title: true, stroke: 7 });
+    text(this, cx, top + 50, 'A  R  E  N  A', 28, CSS.gold, { title: true, stroke: 7 });
 
     const b = save.best;
     if (save.runs > 0) {
@@ -70,7 +81,7 @@ export class MenuScene extends Phaser.Scene {
         max: 510,
       });
 
-    const go = button(this, cx, 772, 380, 84, t('menu.play'), () => this.play(), { size: 36 });
+    const go = button(this, cx, 772, 380, 84, t('menu.play'), () => startRun(this), { size: 36 });
     this.tweens.add({ targets: go, scale: 1.035, duration: 720, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     const f = button(this, cx - 98, 874, 184, 64, t('menu.forge'), () => this.scene.start('Forge'), {
       tone: 'gold',
@@ -82,18 +93,16 @@ export class MenuScene extends Phaser.Scene {
       size: 20,
     });
     purse(this);
-    this.input.keyboard?.once('keydown-ENTER', () => this.play());
-    this.input.keyboard?.once('keydown-SPACE', () => this.play());
+    this.input.keyboard?.once('keydown-ENTER', () => startRun(this));
+    this.input.keyboard?.once('keydown-SPACE', () => startRun(this));
   }
 
-  private play(): void {
-    this.scene.start('Run');
-  }
-
-  update(time: number): void {
+  update(time: number, ms: number): void {
     const s = time / 1000;
-    this.bg.update(s);
-    this.hero.setFrame(`h${Math.floor(s * 3.2) % HERO_FRAMES}`);
-    this.blade.setRotation(-0.92 + Math.sin(s * 1.6) * 0.025);
+    const dt = Math.min(ms, 60) / 1000;
+    this.vista.update(s, dt, 0, 1, 40);
+    this.vista.orbAt(cx + 34, 300, 1.2);
+    this.hero.update(s, 1);
+    this.fire.update(s, dt);
   }
 }

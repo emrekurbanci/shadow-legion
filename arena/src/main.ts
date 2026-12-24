@@ -13,6 +13,7 @@ import { MenuScene } from './scenes/Menu';
 import { ResultsScene } from './scenes/Results';
 import { RunScene } from './scenes/Run';
 import { SettingsScene } from './scenes/Settings';
+import { StoryScene } from './scenes/Story';
 import { applySize, measure, view } from './ui/view';
 
 setLang(pickLang(params.lang, save.lang, navigator.language || ''));
@@ -30,7 +31,7 @@ const game = new Phaser.Game({
   audio: { noAudio: true },
   input: { activePointers: 3 },
   fps: { target: 60, smoothStep: true },
-  scene: [LoadScene, MenuScene, ForgeScene, SettingsScene, RunScene, HudScene, ResultsScene],
+  scene: [LoadScene, MenuScene, ForgeScene, SettingsScene, RunScene, HudScene, ResultsScene, StoryScene],
 });
 
 addEventListener('resize', () => applySize(game));

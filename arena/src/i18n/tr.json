@@ -12,6 +12,7 @@
   "hud.elite": "Şampiyon iblis!",
   "hud.boss": "{name} arenada!",
   "hud.champion": "ARENA ŞAMPİYONU!",
+  "hud.endless": "Sonsuz sürü başlıyor!",
   "hud.revive": "Ula seni bırakmadı!",
   "hud.dashTip": "Atıl: tehlikenin içinden geç",
   "hud.dashKey": "BOŞLUK",
@@ -97,5 +98,15 @@
   "set.music": "Müzik",
   "set.shake": "Sarsıntı",
   "set.lang": "Dil",
-  "set.back": "Geri"
+  "set.story": "Hikâyeyi izle",
+  "set.back": "Geri",
+  "story.skip": "Geç",
+  "story.1": "Kızıl Kral’ın arenasında güneş doğmaz.",
+  "story.2": "Düşen her savaşçı, sürüye bir gölge daha katar.",
+  "story.3": "Yüzlercesi girdi. Hiçbiri çıkmadı.",
+  "story.4": "Ama kadim kılıç Ula hâlâ uyanıktı... ve birini bekliyordu.",
+  "story.5": "Bu gece kapı son kez açılıyor.",
+  "end.1": "Taç düştü.",
+  "end.2": "Bin yıl sonra arenaya ilk kez şafak vurdu.",
+  "end.3": "Ama gölge, adını unutmaz..."
 }

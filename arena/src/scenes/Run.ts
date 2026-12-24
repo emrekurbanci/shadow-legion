@@ -22,7 +22,7 @@ import { Joystick } from '../ui/Joystick';
 import { applySize, view } from '../ui/view';
 
 type Img = Phaser.GameObjects.Image;
-export type State = 'play' | 'slow' | 'cards' | 'paused' | 'dead';
+export type State = 'play' | 'slow' | 'cards' | 'paused' | 'dead' | 'film';
 
 const D = {
   floor: 0,
@@ -106,6 +106,8 @@ export class RunScene extends Phaser.Scene {
   readonly intro = { t: -1, type: 0 };
   private zoom = 1;
   private punch = 0;
+  /** Kral düştükten sonra final sahnesine kalan süre */
+  private finale = 0;
 
   constructor() {
     super('Run');
@@ -116,7 +118,7 @@ export class RunScene extends Phaser.Scene {
     this.state = 'play';
     this.choices = [];
     this.stop = this.slow = this.winMs = this.winN = this.winMax = 0;
-    this.chests = this.deadT = this.punch = 0;
+    this.chests = this.deadT = this.punch = this.finale = 0;
     this.intro.t = -1;
     this.stride = 0;
     for (const k of [
@@ -445,6 +447,10 @@ export class RunScene extends Phaser.Scene {
           this.slow = 0.3;
         }
       }
+      if (this.finale > 0 && this.state === 'play' && w.ultT < 0) {
+        this.finale -= real;
+        if (this.finale <= 0) this.ending();
+      }
       if (this.state === 'slow') {
         this.slow -= real;
         if (this.slow <= 0) this.openCards();
@@ -455,6 +461,26 @@ export class RunScene extends Phaser.Scene {
       this.deadT += real;
     }
     this.render(real);
+  }
+
+  /** Final sahnesi dövüşün üstünde oynar; bitince sonsuz sürü kaldığı yerden sürer. */
+  private ending(): void {
+    this.state = 'film';
+    this.joy.enable(false);
+    this.scene.sleep('Hud');
+    this.scene.launch('Story', {
+      kind: 'end',
+      done: () => {
+        this.scene.wake();
+        this.scene.wake('Hud');
+        this.state = 'play';
+        this.joy.enable(true);
+        this.world.p.safe = 2;
+        setMood('run');
+        this.events.emit('say', 'endless');
+      },
+    });
+    this.scene.sleep();
   }
 
   private die(): void {
@@ -556,6 +582,7 @@ export class RunScene extends Phaser.Scene {
           break;
         case EV.CHAMPION:
           this.events.emit('say', 'champion');
+          if (!this.bot) this.finale = 1.9;
           break;
         case EV.REVIVE:
           this.cameras.main.flash(500, 255, 240, 200);

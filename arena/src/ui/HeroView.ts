@@ -116,6 +116,7 @@ export class HeroView {
   private hx = 8;
   private hy = -46;
   private wobble = 0;
+  private tint = 0xffffff;
 
   constructor(
     scene: Phaser.Scene,
@@ -147,6 +148,10 @@ export class HeroView {
 
   setVisible(on: boolean): void {
     for (const p of this.parts) p.setVisible(on);
+  }
+
+  destroy(): void {
+    for (const p of this.parts) p.destroy();
   }
 
   setDepth(d: number): void {
@@ -250,11 +255,14 @@ export class HeroView {
     });
 
     const al = s.alpha ?? 1;
-    for (const p of this.parts) {
-      p.setAlpha(al);
-      if ('setTint' in p) {
-        p.setTint(s.tint ?? 0xffffff).setTintMode(s.add ? Phaser.TintModes.ADD : Phaser.TintModes.MULTIPLY);
-      }
+    const tint = s.tint ?? 0xffffff;
+    const mode = s.add ? Phaser.TintModes.ADD : Phaser.TintModes.MULTIPLY;
+    for (const im of [this.body, this.upper, this.sword, this.fore])
+      im.setAlpha(al).setTint(tint).setTintMode(mode);
+    for (const { r } of this.ropes) r.setAlpha(al).setTintMode(mode);
+    if (tint !== this.tint) {
+      this.tint = tint;
+      for (const { r } of this.ropes) r.setColors(tint);
     }
   }
 }

@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { buildAtlas } from '../art/atlas';
 import { buildFilm } from '../art/film';
 import { buildFont } from '../art/font';
-import { heroBig } from '../art/hero';
+import { keyArt, vistaArt } from '../art/gallery';
 import { buildScenery } from '../art/scenery';
 import { generateSlash } from '../art/slash';
 import { CSS, VIEW } from '../config';
@@ -44,7 +44,7 @@ export class LoadScene extends Phaser.Scene {
       ...buildFilm(this),
       () => generateSlash(this),
       () => buildFont(this),
-      () => heroBig(this),
+      ...(params.bot ? [] : [...vistaArt(this, 'night'), ...keyArt(this)]),
     ];
     for (let i = 0; i < rest.length; i++) {
       rest[i]();

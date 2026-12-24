@@ -54,7 +54,20 @@ export class SettingsScene extends Phaser.Scene {
         { tone: l === getLang() ? 'gold' : 'dim', size: 18 },
       );
     });
-    button(this, cx, 800, 300, 64, t('set.back'), () => this.scene.start('Menu'), { size: 24 });
+    button(
+      this,
+      cx,
+      744,
+      380,
+      58,
+      t('set.story'),
+      () => this.scene.start('Story', { kind: 'intro', next: 'Settings' }),
+      {
+        tone: 'gold',
+        size: 21,
+      },
+    );
+    button(this, cx, 830, 300, 64, t('set.back'), () => this.scene.start('Menu'), { size: 24 });
     this.input.keyboard?.once('keydown-ESC', () => this.scene.start('Menu'));
   }
 

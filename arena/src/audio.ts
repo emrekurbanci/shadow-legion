@@ -69,7 +69,7 @@ function noise(
 }
 
 /** Yavaş açılan, koro gibi yumuşak ses. */
-function pad(f: number, dur: number, vol: number, at: number, cut = 700): void {
+function pad(f: number, dur: number, vol: number, at = 0, cut = 700): void {
   const c = ctx!;
   const t = c.currentTime + at;
   const g = c.createGain();
@@ -307,6 +307,136 @@ const FX = {
       tone('sawtooth', 98, 30, 0.8, 0.16);
       for (const f of [294, 440, 587, 880]) tone('triangle', f, f, 1.3, 0.07, 0.05);
       for (let i = 0; i < 7; i++) tone('sine', vary(2600, 0.3), 1800, 0.12, 0.035, 0.08 + i * 0.05);
+    },
+  ],
+  // ---- ara sahneler ----
+  sMoon: [
+    1,
+    () => {
+      for (const f of [73.4, 110, 146.8, 174.6]) pad(f, 6.4, 0.12, 0, 520);
+      noise(5.4, 0.07, 220, 520, 'bandpass', 0, undefined, 0.7);
+      tone('sine', 55, 41, 2.6, 0.3, 0.2);
+    },
+  ],
+  sBell: [
+    0.5,
+    () => {
+      for (const [f, v] of [
+        [220, 0.2],
+        [441, 0.1],
+        [607, 0.06],
+        [908, 0.04],
+      ])
+        tone('sine', f, f * 0.998, 3.2, v);
+    },
+  ],
+  sHorde: [
+    1,
+    () => {
+      for (const at of [0, 0.28, 1.1, 1.38, 2.2, 2.48]) tone('sine', 62, 34, 0.32, 0.5, at);
+      noise(3, 0.12, 120, 1400, 'bandpass', 0, undefined, 1.6);
+      for (const f of [73.4, 77.8]) pad(f, 4.4, 0.13, 0, 380);
+    },
+  ],
+  sThunder: [
+    0.5,
+    () => {
+      noise(0.16, 0.5, 9000, 2000, 'highpass');
+      noise(1.7, 0.6, 1600, 40, 'lowpass', 0.03);
+      tone('sawtooth', 120, 34, 1.2, 0.18);
+      tone('sine', 70, 24, 1.5, 0.5);
+    },
+  ],
+  sKing: [
+    1,
+    () => {
+      for (const f of [73.4, 87.3, 110, 146.8]) pad(f, 5, 0.12, 0, 600);
+      [147, 175, 220].forEach((f, i) => horn(f / 2, 1.7, 0.05, i * 0.5));
+    },
+  ],
+  sBraam: [
+    0.5,
+    () => {
+      for (const f of [36.7, 55, 73.4, 110]) tone('sawtooth', f * 1.03, f, 1.9, 0.13);
+      tone('square', 36.7, 36.2, 1.7, 0.09);
+      noise(1.2, 0.3, 500, 50);
+      tone('sine', 60, 24, 1.5, 0.5);
+    },
+  ],
+  sUla: [
+    1,
+    () => {
+      for (const f of [146.8, 220, 293.7]) pad(f, 6.4, 0.085, 0, 900);
+      [587, 880, 698, 1047, 880, 1175].forEach((f, i) => {
+        tone('sine', f, f, 1.5, 0.075, 0.5 + i * 0.46);
+        tone('sine', f * 2, f * 2, 0.8, 0.02, 0.5 + i * 0.46);
+      });
+    },
+  ],
+  sRune: [
+    0.5,
+    () => {
+      noise(1.1, 0.2, 300, 7000, 'bandpass', 0, undefined, 0.8);
+      tone('sine', 82, 36, 1.1, 0.5);
+      [294, 440, 587, 740, 880, 1175].forEach((f, i) => tone('triangle', f, f, 1.7, 0.09, i * 0.05));
+      for (const f of [146.8, 185, 220, 293.7]) pad(f, 3, 0.11, 0, 1500);
+    },
+  ],
+  sEyes: [
+    0.4,
+    () => {
+      tone('sine', 1760, 2349, 0.7, 0.13);
+      tone('triangle', 3520, 3480, 0.6, 0.05);
+      noise(0.5, 0.18, 1800, 9000, 'bandpass', 0, undefined, 1.4);
+      tone('sine', 74, 30, 0.7, 0.45);
+    },
+  ],
+  sGrip: [
+    0.3,
+    () => {
+      noise(0.07, 0.4, 5200, 1500, 'highpass');
+      [1240, 1860, 2790].forEach((f, i) => tone('triangle', f, f * 0.985, 0.6 - i * 0.12, 0.08));
+      tone('sine', 120, 44, 0.3, 0.4);
+    },
+  ],
+  sDraw: [
+    0.4,
+    () => {
+      // Kınından çıkan çelik
+      noise(0.75, 0.42, 2200, 9500, 'bandpass', 0, undefined, 3);
+      [2093, 3136, 4186].forEach((f, i) => tone('sine', f, f * 1.01, 1.6 - i * 0.3, 0.06, 0.05));
+      tone('sine', 110, 30, 0.8, 0.5);
+    },
+  ],
+  sTitle: [
+    0.5,
+    () => {
+      noise(1.6, 0.5, 2400, 40);
+      tone('sine', 98, 24, 1.6, 0.6);
+      for (const f of [146.8, 220, 293.7, 349.2, 440]) pad(f, 4.2, 0.13, 0, 1700);
+      [147, 220, 294].forEach((f) => horn(f, 1.5, 0.05));
+    },
+  ],
+  sClang: [
+    0.2,
+    () => {
+      [830, 1245, 1990, 2790].forEach((f, i) => tone('triangle', f, f * 0.99, 1.5 - i * 0.25, 0.11));
+      noise(0.5, 0.45, 3000, 60);
+      tone('sine', 90, 30, 0.7, 0.5);
+    },
+  ],
+  sClink: [
+    0.2,
+    () => [1245, 1990, 3100].forEach((f, i) => tone('triangle', f, f * 0.99, 0.7 - i * 0.12, 0.06)),
+  ],
+  sDawn: [
+    1,
+    () => {
+      for (const f of [146.8, 220, 277.2, 370, 440]) pad(f, 6.4, 0.1, 0, 1500);
+      [294, 370, 440, 587, 740, 880, 1109, 1175].forEach((f, i) => {
+        tone('sine', f, f, 1.7, 0.09, 0.3 + i * 0.34);
+        tone('triangle', f * 2, f * 2, 0.9, 0.018, 0.3 + i * 0.34);
+      });
     },
   ],
   click: [0.03, () => tone('triangle', 440, 660, 0.05, 0.12)],

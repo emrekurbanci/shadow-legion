@@ -12,6 +12,7 @@
   "hud.elite": "A champion fiend!",
   "hud.boss": "{name} enters the arena!",
   "hud.champion": "ARENA CHAMPION!",
+  "hud.endless": "The endless horde begins!",
   "hud.revive": "Ula won't let you fall!",
   "hud.dashTip": "Dash: slip straight through danger",
   "hud.dashKey": "SPACE",
@@ -97,5 +98,15 @@
   "set.music": "Music",
   "set.shake": "Screen shake",
   "set.lang": "Language",
-  "set.back": "Back"
+  "set.story": "Watch the story",
+  "set.back": "Back",
+  "story.skip": "Skip",
+  "story.1": "In the Crimson King’s arena, the sun never rises.",
+  "story.2": "Every warrior who falls adds one more shadow to the horde.",
+  "story.3": "Hundreds went in. None came out.",
+  "story.4": "But the ancient blade Ula was still awake... and waiting for someone.",
+  "story.5": "Tonight the gate opens one last time.",
+  "end.1": "The crown has fallen.",
+  "end.2": "For the first time in a thousand years, dawn touched the arena.",
+  "end.3": "But the shadow never forgets your name..."
 }
