@@ -172,6 +172,9 @@ export class RunScene extends Phaser.Scene {
   private film!: Film;
   /** Açık Dünya'nın zemini ve eşyaları; öteki modlarda yoktur */
   private wild: Wild | null = null;
+  /** Yaralı canavarların can çubukları; şampiyonların seviyesi */
+  private life: Phaser.GameObjects.Graphics | null = null;
+  private ranks: Phaser.GameObjects.BitmapText[] = [];
   private readonly gaze = { x: 0, y: 0 };
   private keepT = 0;
   /** Kayda işlenmiş altın ve sayılar: sekme kapansa da ilerleme yitmez */
@@ -210,6 +213,8 @@ export class RunScene extends Phaser.Scene {
 
   create(): void {
     this.wild = null;
+    this.life = null;
+    this.ranks = [];
     this.gaze.x = this.gaze.y = this.keepT = this.paid = 0;
     this.banked = null;
     Object.assign(this.won, { record: false, goals: [], quests: [], bonus: 0, souls: [], moon: 0 });
@@ -521,6 +526,18 @@ export class RunScene extends Phaser.Scene {
       beam(D.front + 0.62, 0xfff2cc),
       beam(D.front + 0.75, 0xffe9b0),
     ];
+    if (this.wild) {
+      this.life = this.add.graphics().setDepth(D.front - 0.25);
+      for (let i = 0; i < 10; i++)
+        this.ranks.push(
+          this.add
+            .bitmapText(0, 0, FONT, '', 17)
+            .setOrigin(1, 0.5)
+            .setTint(0xffd45e)
+            .setVisible(false)
+            .setDepth(D.front - 0.2),
+        );
+    }
     this.hpBack = mk('px', D.front - 0.2)
       .setOrigin(0, 0.5)
       .setTint(0x05060c);
@@ -1266,6 +1283,7 @@ export class RunScene extends Phaser.Scene {
       this.nextBoss();
     }
     this.drawActors(t, cx, cy, hw + 110, hh + 130);
+    this.drawLife(cx, cy, hw, hh);
     const seen = this.film.update(
       this.frozenUi() ? 0 : real,
       cx,
@@ -1453,6 +1471,28 @@ export class RunScene extends Phaser.Scene {
       for (let i = used[k]; i < this.used[k]; i++) list[i]?.setVisible(false);
     });
     this.used = used;
+  }
+
+  /** Açık dünyada yaralı canavarın ve şampiyonun başında can çubuğu durur. */
+  private drawLife(cx: number, cy: number, hw: number, hh: number): void {
+    const g = this.life;
+    if (!g) return;
+    g.clear();
+    let k = 0;
+    const hide = this.world.ultT >= 0 || this.state === 'travel';
+    for (const e of hide ? NONE : this.order) {
+      if (!e.active || e === this.world.boss || (!e.elite && e.hp >= e.maxHp)) continue;
+      if (Math.abs(e.x - cx) > hw || Math.abs(e.y - cy) > hh || e.enter > 0 || e.hook) continue;
+      const w = e.elite ? 62 : 22 + e.r;
+      const h = e.elite ? 6 : 4;
+      const x = e.x - w / 2;
+      const y = e.y - ENEMIES[e.type].tall * e.scale - (e.elite ? 20 : 12);
+      g.fillStyle(0x05060c, 0.85).fillRect(x - 1.5, y - 1.5, w + 3, h + 3);
+      g.fillStyle(e.elite ? 0xffb02e : 0xff4a4e, 1).fillRect(x, y, w * Math.max(0, e.hp / e.maxHp), h);
+      if (e.elite && k < this.ranks.length)
+        this.ranks[k++].setVisible(true).setText(String(e.lv)).setPosition(x + 1, y + 3);
+    }
+    for (; k < this.ranks.length; k++) this.ranks[k].setVisible(false);
   }
 
   /** Eşya ekranda mı: uzun ağaç, ayağı ekranın altında kalsa da görünür. */

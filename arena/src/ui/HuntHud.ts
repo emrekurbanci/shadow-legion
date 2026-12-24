@@ -35,9 +35,9 @@ export const GOAL_TINT = { seal: 0xff3a6a, lair: 0xff7a2a, gate: 0xffc85a } as c
 /** Bulunulan yer şövalyeye göre ne kadar çetin: 1 dengeli, 2 ve üstü tehlikeli. */
 export function perilOf(w: World): number {
   const lv = w.land!.level;
-  const slow = (44 * foeHp(lv)) / Math.max(1, w.st.dps) / 0.9;
+  const slow = (44 * foeHp(lv)) / Math.max(1, w.st.dps) / 1.8;
   const hits = w.p.maxHp / (1 - w.st.armor) / (12 * HUNT.bite * Math.pow(HUNT.dmg, lv - 1));
-  return Math.max(slow, 9 / hits);
+  return Math.max(slow, 7 / hits);
 }
 
 /** Bir gücün oyuncuya görünen toplam etkisi */

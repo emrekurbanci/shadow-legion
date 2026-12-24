@@ -115,6 +115,8 @@ export class Land {
   /** `near` değişince artar */
   turn = 0;
   private readonly chunks = new Map<number, Chunk>();
+  /** Açılan sandık ve içilen pınarların dolacağı an: kampa dönmek onları doldurmaz */
+  private memo = new Map<number, number>();
   private readonly fixed: Thing[] = [];
   private readonly fires: Torch[] = [];
   private scanT = 0;
@@ -156,6 +158,7 @@ export class Land {
       this.seals.map((s) => s.done),
     );
     l.lair.state = this.lair.state;
+    l.memo = this.memo;
     return l;
   }
 
@@ -292,17 +295,18 @@ export class Land {
       return null;
     };
     const u = r.next();
+    const used = this.memo.get(keyOf(cx, cy)) ?? 0;
     if (u < HUNT.spring) {
       const q = free(60);
       if (q) {
-        c.spring = { x: q[0], y: q[1], t: 0 };
+        c.spring = { x: q[0], y: q[1], t: used };
         c.things.push({ id: 'spring1', x: q[0], y: q[1], r: PROPS.spring1[0], flip: false, s: 1 });
       }
     } else if (u < HUNT.spring + HUNT.chest) {
       const q = free(26);
       if (q) {
-        c.chest = { x: q[0], y: q[1], t: 0 };
-        c.things.push({ id: 'chest1', x: q[0], y: q[1], r: PROPS.chest1[0], flip: r.next() < 0.5, s: 1 });
+        c.chest = { x: q[0], y: q[1], t: used };
+        c.things.push({ id: used ? 'chest1_x' : 'chest1', x: q[0], y: q[1], r: PROPS.chest1[0], flip: r.next() < 0.5, s: 1 });
       }
     }
     this.herd(c, r);
@@ -648,6 +652,7 @@ export class Land {
       const s = c.spring;
       if (s && w.t > s.t && p.hp < p.maxHp * 0.9 && Math.hypot(p.x - s.x, p.y - s.y) < 96) {
         s.t = w.t + HUNT.springEvery;
+        this.memo.set(keyOf(c.cx, c.cy), s.t);
         p.hp = Math.min(p.maxHp, p.hp + p.maxHp * HUNT.springHeal);
         ring(w, p.x, p.y, 130, 0x7df3ff, 0.5);
         sparks(w, p.x, p.y - 20, 0x9ff6ff, 16, 200);
@@ -657,10 +662,12 @@ export class Land {
       if (!b) continue;
       if (b.t > 0 && w.t > b.t) {
         b.t = 0;
+        this.memo.delete(keyOf(c.cx, c.cy));
         this.lid(c, false);
       }
       if (b.t === 0 && Math.hypot(p.x - b.x, p.y - b.y) < 62) {
         b.t = w.t + HUNT.chestEvery;
+        this.memo.set(keyOf(c.cx, c.cy), b.t);
         this.lid(c, true);
         const lv = this.levelAt(b.x, b.y);
         for (let i = 0; i < 9; i++) dropAt(w, 3, b.x, b.y, Math.ceil(2 * this.goldK(lv)), 140);
