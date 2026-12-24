@@ -3,7 +3,7 @@ import { setMood } from '../audio';
 import { CSS, FORGE, forgeCost, VIEW } from '../config';
 import { t } from '../i18n';
 import { save } from '../save';
-import { button, icon, plate, text, tile } from '../ui/kit';
+import { button, fade, icon, plate, text, tile } from '../ui/kit';
 import { Motes, Night, Stand } from '../ui/Night';
 import { giftReady } from './Goals';
 import { hasFilm, warmFilm } from './Story';
@@ -57,11 +57,9 @@ export class MenuScene extends Phaser.Scene {
     this.fire = new Motes(this, 26, 0xff9a4a, 0, 42);
 
     const shade = this.add.graphics();
-    shade.fillGradientStyle(0x04050b, 0x04050b, 0x04050b, 0x04050b, 0, 0, 0.95, 0.95);
-    shade.fillRect(cx - 1000, 560 + low, 2000, 190);
+    fade(shade, cx - 1000, 560 + low, 2000, 190, 0x04050b, 0, 0.95);
     shade.fillStyle(0x04050b, 0.95).fillRect(cx - 1000, 750 + low, 2000, 240);
-    shade.fillGradientStyle(0x04050b, 0x04050b, 0x04050b, 0x04050b, 0.86, 0.86, 0, 0);
-    shade.fillRect(cx - 1000, view.top - 10, 2000, 250);
+    fade(shade, cx - 1000, view.top - 10, 2000, 250, 0x04050b, 0.86, 0);
 
     // Başlık
     const top = 88 + safeTop();

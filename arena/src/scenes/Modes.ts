@@ -10,7 +10,7 @@ import { dayId, dayOf, turnDay, type Day } from '../meta/daily';
 import { modeLock } from '../meta/goals';
 import { moonMax, persist, save } from '../save';
 import { backdrop, type Backdrop } from '../ui/backdrop';
-import { button, icon, onTap, plate, text, titled } from '../ui/kit';
+import { button, fade, icon, onTap, plate, text, titled } from '../ui/kit';
 import { goalN } from '../ui/Toast';
 import { fmt, safeTop, view } from '../ui/view';
 import { startRun } from './Menu';
@@ -81,8 +81,7 @@ export class ModesScene extends Phaser.Scene {
     this.pic = this.add.image(cx, PIC.y, '__DEFAULT').setVisible(false);
     this.shade = this.add.rectangle(cx, PIC.y, PIC.w, PIC.h, 0x04050b, 0.66);
     const band = this.add.graphics();
-    band.fillGradientStyle(0x04050b, 0x04050b, 0x04050b, 0x04050b, 0, 0, 0.9, 0.9);
-    band.fillRect(cx - PIC.w / 2, PIC.y + PIC.h / 2 - 84, PIC.w, 84);
+    fade(band, cx - PIC.w / 2, PIC.y + PIC.h / 2 - 84, PIC.w, 84, 0x04050b, 0, 0.9);
     this.name$ = text(this, cx, PIC.y + PIC.h / 2 - 34, '', 27, '#ffffff', {
       title: true,
       stroke: 6,

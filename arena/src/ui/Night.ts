@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { SCALE } from '../art/atlas';
+import still from '../assets/stand.webp?url';
 import { VIEW } from '../config';
 import { VIGIL } from '../hero3d/act';
 import { HeroModel, type HeroFile } from '../hero3d/Model';
@@ -71,7 +72,10 @@ export class Stand {
     private readonly yaw = 0.2,
   ) {
     const f: HeroFile | null = heroFile();
-    if (!f) return;
+    if (!f) {
+      this.picture(x, y, upm, depth);
+      return;
+    }
     const px = Math.min(1.5, view.k * 0.75);
     this.line = px;
     const m = new HeroModel(f, px, upm, 0.07, { w: 2.5, up: 1.95, down: 0.32 });
@@ -101,6 +105,29 @@ export class Stand {
     for (let i = 0; i < 90; i++) this.step(1 / 60);
     this.draw();
     scene.events.once('shutdown', () => this.destroy());
+  }
+
+  /** WebGL2 yoksa aynı duruşun hazır resmi (metresi 593 piksel). */
+  private picture(x: number, y: number, upm: number, depth: number): void {
+    const { scene } = this;
+    const show = (): void =>
+      void scene.add
+        .image(x, y, 'stand2d')
+        .setOrigin(0.228, 0.916)
+        .setScale(upm / 593)
+        .setDepth(depth);
+    if (scene.textures.exists('stand2d')) {
+      show();
+      return;
+    }
+    let open = true;
+    scene.events.once('shutdown', () => (open = false));
+    const im = new Image();
+    im.onload = () => {
+      if (!scene.textures.exists('stand2d')) scene.textures.addImage('stand2d', im);
+      if (open) show();
+    };
+    im.src = still;
   }
 
   private step(dt: number): void {

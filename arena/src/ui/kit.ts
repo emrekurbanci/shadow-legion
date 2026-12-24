@@ -57,6 +57,26 @@ export function text(
   return o.max ? fit(t, o.max) : t;
 }
 
+/** Dikey geçişli dolgu. Canvas çiziciye düşen tarayıcıda geçiş yoktur: şeritlerle kurulur. */
+export function fade(
+  g: Phaser.GameObjects.Graphics,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  color: number,
+  from: number,
+  to: number,
+): void {
+  if (g.scene.game.renderer.type === Phaser.WEBGL) {
+    g.fillGradientStyle(color, color, color, color, from, from, to, to).fillRect(x, y, w, h);
+    return;
+  }
+  const n = Math.ceil(h / 6);
+  for (let i = 0; i < n; i++)
+    g.fillStyle(color, from + ((to - from) * (i + 0.5)) / n).fillRect(x, y + (h * i) / n, w, h / n);
+}
+
 /** Köşeleri kesik gotik levha. */
 export function plate(
   g: Phaser.GameObjects.Graphics,
