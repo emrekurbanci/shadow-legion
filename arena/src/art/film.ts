@@ -1,8 +1,8 @@
 import type Phaser from 'phaser';
-import { chainbreaker, king, terror } from './bosses';
-import { poly, type Ctx, type Pt } from './pen';
+import { poly, type Ctx } from './pen';
 import { eyesBand } from './portrait';
 import { seeded } from './stage';
+import { villain } from './villains';
 
 /** Film dili: odak çizgileri, akan çizgiler, mercek parlaması, kesme bantları. */
 export const FILM = {
@@ -163,37 +163,14 @@ export function buildFilm(scene: Phaser.Scene): (() => void)[] {
         );
     },
     () => {
-      // Boss yüzleri: yakın plan, alttan ışık
-      const list: [(c: Ctx, t: number) => void, number, Pt][] = [
-        [chainbreaker, 3.1, [2, -122]],
-        [terror, 2.7, [34, -126]],
-        [king, 2.9, [3, -146]],
-      ];
       const tex = make(scene, FILM.boss, BAND.w, BAND.h * 3, 1.2, (c) => {
-        list.forEach(([f, k, [x, y]], i) => {
+        for (const i of [0, 1, 2]) {
           c.save();
-          c.beginPath();
-          c.rect(0, BAND.h * i, BAND.w, BAND.h);
-          c.clip();
-          const g = c.createRadialGradient(
-            BAND.w / 2,
-            BAND.h * (i + 1.1),
-            20,
-            BAND.w / 2,
-            BAND.h * (i + 0.6),
-            430,
-          );
-          g.addColorStop(0, i === 1 ? '#6a1250' : '#8a1c10');
-          g.addColorStop(0.6, i === 1 ? '#23062e' : '#2c0710');
-          g.addColorStop(1, '#07040c');
-          c.fillStyle = g;
-          c.fillRect(0, BAND.h * i, BAND.w, BAND.h);
-          c.translate(BAND.w / 2 - x * k, BAND.h * (i + 0.5) - y * k);
-          c.scale(k, k);
-          f(c, 0.2);
+          c.translate(BAND.w / 2, BAND.h * (i + 0.5));
+          villain(c, i);
           c.restore();
           fadeSides(c, 0, BAND.h * i, BAND.w, BAND.h, 110);
-        });
+        }
       });
       for (const i of [0, 1, 2])
         tex?.add(

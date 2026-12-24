@@ -4,7 +4,8 @@ import { blob, glow, line, oval, poly, type Ctx, type Pt } from './pen';
 
 const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
 
-function taper(
+/** Ortası kalın, iki ucu incelen fırça darbesi. */
+export function taper(
   ctx: Ctx,
   pts: readonly Pt[],
   w0: number,
@@ -12,7 +13,6 @@ function taper(
   w2: number,
   color: string | CanvasGradient,
 ): void {
-  // Ortası kalın, iki ucu incelen fırça darbesi
   const n = 18;
   const at = (k: number): Pt => {
     // İkinci derece eğri: üç nokta
@@ -224,8 +224,23 @@ export function bigBrow(ctx: Ctx, d: number, open: number, angry: number): void 
   ctx.restore();
 }
 
+export interface HairTone {
+  root: string;
+  mid: string;
+  tip: string;
+  line: string;
+  ink: string;
+}
+export const SILVER: HairTone = {
+  root: '#ffffff',
+  mid: '#d5dcf2',
+  tip: '#8b98c8',
+  line: 'rgba(104,118,176,0.7)',
+  ink: '#20264a',
+};
+
 /** Saç tutamı: kökten uca sivrilen, iki tonlu. */
-function strand(
+export function strand(
   ctx: Ctx,
   x0: number,
   y0: number,
@@ -234,18 +249,19 @@ function strand(
   x1: number,
   y1: number,
   w: number,
+  tone: HairTone = SILVER,
 ): void {
   const g = ctx.createLinearGradient(x0, y0, x1, y1);
-  g.addColorStop(0, '#ffffff');
-  g.addColorStop(0.55, '#d5dcf2');
-  g.addColorStop(1, '#8b98c8');
+  g.addColorStop(0, tone.root);
+  g.addColorStop(0.55, tone.mid);
+  g.addColorStop(1, tone.tip);
   const side = (s: number): Pt => [cx + s * w * 0.62, cy];
   const p = new Path2D();
   p.moveTo(x0 - w / 2, y0);
   p.quadraticCurveTo(...side(-1), x1, y1);
   p.quadraticCurveTo(...side(1), x0 + w / 2, y0);
   p.closePath();
-  ctx.strokeStyle = '#20264a';
+  ctx.strokeStyle = tone.ink;
   ctx.lineWidth = 3.4;
   ctx.lineJoin = 'round';
   ctx.stroke(p);
@@ -253,7 +269,7 @@ function strand(
   ctx.fill(p);
   ctx.save();
   ctx.clip(p);
-  ctx.strokeStyle = 'rgba(104,118,176,0.7)';
+  ctx.strokeStyle = tone.line;
   ctx.lineWidth = 1.6;
   for (const k of [-0.22, 0.12, 0.3]) {
     ctx.beginPath();
