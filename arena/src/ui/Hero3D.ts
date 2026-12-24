@@ -3,7 +3,7 @@ import binUrl from '../assets/hero.bin?url';
 import texUrl from '../assets/hero.webp?url';
 import { cut, DASH, E } from '../hero3d/act';
 import { HeroModel, loadHero, type HeroFile } from '../hero3d/Model';
-import { Motion, UPM, type MotionInput } from '../hero3d/motion';
+import { breeze, Motion, UPM, type MotionInput } from '../hero3d/motion';
 import type { Pose } from '../hero3d/rig';
 
 let file: HeroFile | null = null;
@@ -128,15 +128,7 @@ export class Hero3D {
     this.hot += ((a.live ? 1.1 : 0) - this.hot) * Math.min(1, dt * (a.live ? 40 : 7));
     const m = this.model;
     m.glow = s.glow + this.hot;
-    // Koşarken pelerin arkaya uçar, durunca yana savrulur
-    const g = Math.min(1, a.go);
-    const u = Math.sin(this.time * 0.9);
-    const spd = Math.hypot(s.vx, s.vy) || 1;
-    m.wind.set(
-      (1 - g) * (8.5 + 3.5 * u) - (g * s.vx * 9) / spd,
-      1.2 + 3.4 * g + 0.8 * u,
-      -1.5 * (1 - g) - (g * s.vy * 9) / spd,
-    );
+    breeze(m.wind, a.go, s.vx, s.vy, this.time);
     if (s.act === 'raise') m.wind.set(0, 15 * E.io(s.t), 0);
     m.step(dt, a.pose, a.yaw, s.x / UPM, s.y / UPM);
     m.draw(Math.max(0.8, this.px * this.k * 0.52));

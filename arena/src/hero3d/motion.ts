@@ -9,8 +9,10 @@ import {
   KNEEL,
   RAISE,
   run,
+  runArms,
   SKID,
   STAGGER,
+  STRIDE,
   TILT,
   turn,
   unwind,
@@ -53,6 +55,28 @@ export interface MotionInput {
   hurt?: number;
   /** Savuruş menzilindeki en yakın düşmanın açısı */
   foe?: number | null;
+}
+
+/**
+ * Pelerini iten rüzgâr. Koşarken arkaya uçar; ekrana doğru koşarken başın üstüne kalkmasın diye alçalır ve
+ * iki yana dalgalanır. Dururken yana savrulur. `go` koşma oranı 0..1.
+ */
+export function breeze(
+  out: { set(x: number, y: number, z: number): unknown },
+  go: number,
+  vx: number,
+  vy: number,
+  t: number,
+): void {
+  const g = Math.min(1, go);
+  const u = Math.sin(t * 0.9);
+  const spd = Math.hypot(vx, vy) || 1;
+  const down = g * Math.max(0, vy / spd) ** 2;
+  out.set(
+    (1 - g) * (8.5 + 3.5 * u) - (g * vx * 9) / spd + down * 5.5 * Math.sin(t * 2.3),
+    1.2 + 3.4 * g + 0.8 * u - 5.4 * down,
+    -1.5 * (1 - g) - (g * vy * (9 - 8 * down)) / spd,
+  );
 }
 
 type Key = keyof Pose;
@@ -384,9 +408,15 @@ export class Motion {
         const at = foe !== null ? yawOf(foe) : yawOf(q.aim);
         // Turdan inerken ayaklar bir an yere basar
         const land = spin && rest < 0.13;
-        return this.mix(dt, s, c, `coil${q.n}`, at + twist, spd, moving && !land, {
+        // Koşarken kollar iki vuruş arasında donmaz: kılıç vardığı yanda koşuya katılır, sonra yeniden gerilir.
+        // Vuruşlar çok sıklaşınca araya koşu sığmaz, kılıç doğrudan ötekine geçer
+        const soon = foe !== null ? Math.max(0, q.soon) : 1;
+        const calm =
+          E.io((rest - 0.03) / 0.13) * E.io((soon - 0.06) / 0.2) * E.io((rest + soon - 0.26) / 0.16);
+        return this.mix(dt, s, c, `coil${q.n}`, at + twist * (1 - calm), spd, moving && !land, {
           stiff: spin ? 0.8 : 1,
           turnW: spin ? 12 : 16,
+          hold: [spin ? 1 : mvs, calm],
         });
       }
       if (!moving && this.strikes > 1 && this.last < 1.15) {
@@ -420,7 +450,8 @@ export class Motion {
     yaw: number,
     spd: number,
     moving: boolean,
-    o: { stiff?: number; turnW?: number },
+    /** `hold`: iki vuruş arasında kılıcın olduğu yan (+1 sol) ve kolların koşuya katılma oranı */
+    o: { stiff?: number; turnW?: number; hold?: [side: number, k: number] },
   ): Aim {
     if (!moving) {
       const pose = c ?? idle(this.time);
@@ -441,16 +472,30 @@ export class Motion {
       const f = this.pose.RF[2] - this.pose.LF[2];
       this.phase = f > 0 ? 0.92 : 0.42;
     }
-    this.phase += ((this.back ? -1 : 1) * dt * spd) / UPM / 1.62;
-    const pose = turn(run(this.phase, this.back ? 0.05 : 0.5), d);
+    // Çubuk az itilince yürür, tam itilince koşar
+    const g = E.io((spd - 78) / 62);
+    this.phase += ((this.back ? -1 : 1) * dt * spd) / UPM / (STRIDE.walk + (STRIDE.run - STRIDE.walk) * g);
+    const pose = turn(run(this.phase, this.back ? 0.05 : 0.5, g), d);
     if (c) {
       const hips = c.hipR[1] + c.chest[1];
+      const [chest, head] = [pose.chest, pose.head];
       for (const f of UPPER) pose[f] = [...c[f]];
       pose.chest[1] = clamp(hips - pose.hipR[1], -1.3, 1.3);
       pose.chest[0] += 0.06;
+      const [side, k] = o.hold ?? [0, 0];
+      const near = (x: number[], y: number[]): number[] => x.map((v, i) => v + (y[i] - v) * k);
+      pose.chest = near(pose.chest, [chest[0], chest[1] + 0.34 * side, chest[2]]);
+      pose.head = near(pose.head, head);
       const [a, b] = [torso(c), torso(pose)];
       pose.RH = carry(c.RH, a, b);
       pose.LH = carry(c.LH, a, b);
+      if (k > 0) {
+        const go = runArms(this.phase, b, side, g);
+        for (const f of ['RH', 'LH', 'elR', 'elL', 'grip'] as const) pose[f] = near(pose[f], go[f]);
+        const [p0, p1] = [polar(c.blade, c.edge), polar(go.blade, go.edge)];
+        p1[2] = p0[2] + wrap(p1[2] - p0[2]);
+        Object.assign(pose, unpolar(near(p0, p1)));
+      }
     } else if (s.foe != null) pose.head[1] += clamp(wrap(yawOf(s.foe) - this.yaw), -0.9, 0.9);
     return { pose, key: `run${c ? key : ''}`, yaw, ...o };
   }

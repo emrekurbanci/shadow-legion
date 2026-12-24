@@ -1,4 +1,4 @@
-import { blend, E, pose, type Pose } from './rig';
+import { blend, E, limb, pose, torso, type Pose } from './rig';
 
 const TAU = Math.PI * 2;
 const sin = Math.sin;
@@ -27,50 +27,130 @@ export function idle(t: number): Pose {
   });
 }
 
-/** Kosu: f evre 0..1 (iki adim). Kilic arkada sag altta savrulur. */
-export function run(f: number, lean = 0.42): Pose {
+type Arms = Pick<Pose, 'RH' | 'blade' | 'edge' | 'elR' | 'LH' | 'elL' | 'grip'>;
+/**
+ * Yuruyen ve kosan kollar: bacaklarin tersine sallanir, sag ayak ondeyken sol kol onde. Kosarken sol kol
+ * dirsekten kirik, yururken gevsek; kilic tutan kol geride, namlu arkadan suruklenir. `side` +1 ise kilic
+ * govdenin onunden sol kalcaya gecmistir: cekilecekmis gibi orada tasinir. `g` 0 yuruyus, 1 kosu.
+ */
+export function runArms(f: number, t: ReturnType<typeof torso>, side = -1, g = 1): Arms {
   const w = f * TAU;
-  const foot = (p: number): { z: number; y: number; r: number; toe: number } => {
-    p = ((p % 1) + 1) % 1;
-    const S = 0.4;
-    if (p < S) {
-      // Yerde: onden arkaya
-      const k = p / S;
-      return {
-        z: 0.3 - 0.66 * k,
-        y: 0.141 + 0.05 * Math.pow(k, 4),
-        r: -0.18 * (1 - k * 3) * (k < 0.33 ? 1 : 0) + 0.75 * Math.pow(k, 3),
-        toe: 0.5 * Math.pow(k, 3),
-      };
-    }
-    const k = (p - S) / (1 - S);
-    const s = k * k * (3 - 2 * k);
+  const m = (walk: number, run: number): number => walk + (run - walk) * g;
+  // Kol bacagin biraz gerisinden gelir
+  const c = cos(w - 0.3);
+  if (side > 0) {
+    const l = limb(t, 1, m(-0.4, -0.62) + m(0.16, 0.3) * c, 1.5 + 0.12 * c, 0.34, 0.02);
+    const r = limb(t, -1, 0.42 - m(0.07, 0.13) * c, 0.75, -0.18, 0.95);
     return {
-      z: -0.36 + 0.66 * s + 0.1 * sin(k * Math.PI),
-      y: 0.191 + 0.36 * sin(Math.PI * Math.pow(k, 0.72)) * (1 - 0.32 * k) - 0.05 * k,
-      r: 0.75 + 0.55 * sin(k * 2.4) - 1.05 * k,
-      toe: 0,
+      RH: r.hand,
+      blade: [0.62 + 0.05 * c, -0.26 + 0.07 * sin(w - 0.6), -0.76],
+      edge: [0.55, 0.8, 0.2],
+      elR: [-0.8, -0.35, -0.1],
+      LH: l.hand,
+      elL: l.pole,
+      grip: [0, 0.02, 0.75],
     };
+  }
+  const l = limb(
+    t,
+    1,
+    m(0.03, 0.12) + m(0.36, 0.62) * c,
+    m(0.4, 1.45) + m(0.16, 0.28) * c,
+    0.16,
+    0.1 + m(0.05, 0.22) * Math.max(0, c),
+  );
+  const r = limb(t, -1, m(-0.16, -0.48) - m(0.2, 0.32) * c, m(0.36, 0.5) - m(0.08, 0.14) * c, 0.28, -0.08);
+  return {
+    RH: r.hand,
+    blade: [-0.3 - 0.06 * c, m(-0.62, -0.2) + m(0.05, 0.09) * sin(w - 0.6), m(-0.72, -0.93)],
+    edge: [-0.35, m(-0.7, -0.9), m(0.45, 0.1)],
+    elR: r.pole,
+    LH: l.hand,
+    elL: l.pole,
+    grip: [0, 0, 0.75],
+  };
+}
+
+interface Step {
+  z: number;
+  y: number;
+  r: number;
+  toe: number;
+}
+/** Kosan ayak: evre 0'da one basar, 0.4'e kadar yerdedir. */
+function runFoot(p: number): Step {
+  const S = 0.4;
+  if (p < S) {
+    // Yerde: onden arkaya
+    const k = p / S;
+    return {
+      z: 0.3 - 0.66 * k,
+      y: 0.141 + 0.05 * Math.pow(k, 4),
+      r: -0.18 * (1 - k * 3) * (k < 0.33 ? 1 : 0) + 0.75 * Math.pow(k, 3),
+      toe: 0.5 * Math.pow(k, 3),
+    };
+  }
+  const k = (p - S) / (1 - S);
+  const s = k * k * (3 - 2 * k);
+  return {
+    z: -0.36 + 0.66 * s + 0.1 * sin(k * Math.PI),
+    y: 0.191 + 0.36 * sin(Math.PI * Math.pow(k, 0.72)) * (1 - 0.32 * k) - 0.05 * k,
+    r: 0.75 + 0.55 * sin(k * 2.4) - 1.05 * k,
+    toe: 0,
+  };
+}
+/** Yuruyen ayak: topuk basar, taban yuvarlanir, parmak ucuyla iter; hep bir ayak yerdedir. */
+function walkFoot(p: number): Step {
+  const S = 0.6;
+  if (p < S) {
+    const k = p / S;
+    const push = Math.pow(k, 5);
+    return {
+      z: 0.3 - 0.63 * k,
+      y: 0.141 + 0.06 * push + 0.02 * Math.max(0, 1 - k * 6),
+      r: -0.3 * Math.max(0, 1 - k * 5) + 0.62 * push,
+      toe: 0.55 * push,
+    };
+  }
+  const k = (p - S) / (1 - S);
+  const s = k * k * (3 - 2 * k);
+  return {
+    z: -0.33 + 0.63 * s,
+    y: 0.201 - 0.04 * k + 0.09 * sin(Math.PI * Math.pow(k, 0.75)),
+    r: 0.62 + 0.25 * sin(k * 3) - 0.92 * k,
+    toe: 0,
+  };
+}
+/** Bir devirde alinan yol (metre) */
+export const STRIDE = { walk: 1.05, run: 1.62 } as const;
+
+/** Yuruyus ve kosu: f evre 0..1 (iki adim), `g` 0 yuruyus 1 kosu; arasi ikisinin karisimidir. */
+export function run(f: number, lean = 0.42, g = 1): Pose {
+  const w = f * TAU;
+  const m = (walk: number, run: number): number => walk + (run - walk) * g;
+  const foot = (p: number): Step => {
+    p = ((p % 1) + 1) % 1;
+    const [a, b] = [walkFoot(p), runFoot(p)];
+    return { z: m(a.z, b.z), y: m(a.y, b.y), r: m(a.r, b.r), toe: m(a.toe, b.toe) };
   };
   const R = foot(f);
   const L = foot(f + 0.5);
-  const bob = cos(w * 2 + 0.5);
+  // Kosarken en alcak yer basisin ortasi, yururken iki ayagin da yerde oldugu an
+  const bob = m(0.35 * cos(w * 2 - 0.6), cos(w * 2 + 0.5));
+  const tilt = lean * m(0.3, 1);
+  const body = {
+    hip: [m(0.022, 0) * -sin(w), m(0.915, 0.875) - 0.032 * bob, m(0, 0.02)],
+    hipR: [tilt * 0.42, m(0.13, 0.2) * cos(w), m(0.035, 0.05) * sin(w)],
+    chest: [tilt * 0.62, -m(0.24, 0.42) * cos(w), -0.04 * sin(w)],
+  };
   return pose({
-    hip: [0, 0.875 - 0.032 * bob, 0.02],
-    hipR: [lean * 0.42, 0.2 * cos(w), 0.05 * sin(w)],
-    chest: [lean * 0.62, -0.42 * cos(w), -0.04 * sin(w)],
-    head: [0.12 + 0.03 * bob, 0.02, 0],
-    RH: [-0.36 + 0.02 * sin(w), 1.0 + 0.03 * bob, -0.24 + 0.05 * cos(w)],
-    blade: [-0.3, -0.16 + 0.05 * sin(w * 2), -0.94],
-    edge: [-0.35, -0.9, 0.1],
-    elR: [-0.75, 0.35, -0.6],
-    LH: [0.31 - 0.07 * Math.max(0, -cos(w)), 1.08 - 0.1 * cos(w), 0.08 - 0.36 * cos(w)],
-    elL: [0.95, -0.2, -0.6],
+    ...body,
+    ...runArms(f, torso(body), -1, g),
+    head: [m(0.05, 0.12) + 0.03 * bob, 0.02, 0],
     RF: [-0.075, R.y, R.z],
-    RFr: [R.r, -0.06, 0],
+    RFr: [R.r, m(-0.14, -0.06), 0],
     LF: [0.075, L.y, L.z],
-    LFr: [L.r, 0.06, 0],
-    grip: [0, 0, 0.75],
+    LFr: [L.r, m(0.14, 0.06), 0],
     toe: [R.toe, L.toe],
   });
 }

@@ -85,7 +85,8 @@ export class Joystick {
       const dy = this.py - this.oy;
       const m = Math.hypot(dx, dy);
       if (m > DEAD) {
-        const k = Math.min(1, m / (RADIUS * 0.8));
+        // Yarım itişte tam hız: yavaş yürüyüş yalnız çubuğun ucunda kalır
+        const k = Math.min(1, m / (RADIUS * 0.5));
         x = (dx / m) * k;
         y = (dy / m) * k;
       }

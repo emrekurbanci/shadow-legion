@@ -166,8 +166,67 @@ describe('Şövalyenin hareketi', () => {
       }
     }
     expect(low).toBeGreaterThan(0.9);
-    // Karede en çok ~30 cm (turdan çıkarken dirsek); ışınlanma yok
-    expect(jump).toBeLessThan(0.34);
+    // Karede en çok ~34 cm (atılırken dönen gövdenin dış kolu); ışınlanma yok
+    expect(jump).toBeLessThan(0.36);
+  });
+
+  it('kollar bacakların tersine sallanır: sağ ayak öndeyken sol el önde', () => {
+    // Hızlı koşu, orta tempo ve yürüyüş
+    for (const spd of [172, 110, 60]) {
+      const m = new Motion();
+      m.face(0);
+      let sum = 0;
+      let [far, near] = [-9, 9];
+      for (let t = 0; t < 4; t += DT) {
+        m.update(DT, { vx: 0, vy: spd, slash: null, dash: null, act: 'free', t: 0 });
+        if (t < 1) continue;
+        const p = m.pose;
+        sum += (p.RF[2] - p.LF[2]) * (p.LH[2] - p.RH[2]);
+        far = Math.max(far, p.LH[2]);
+        near = Math.min(near, p.LH[2]);
+      }
+      expect(sum, `hız ${spd}`).toBeGreaterThan(0);
+      // Sol el gövdenin önüne ve arkasına geçer
+      expect(far - near, `hız ${spd}`).toBeGreaterThan(0.2);
+    }
+  });
+
+  it('koşarken iki vuruş arasında kollar donmaz', () => {
+    const m = new Motion();
+    m.face(0);
+    let still = 0;
+    let worst = 0;
+    let was: number[] | null = null;
+    const cd = 0.66;
+    for (let t = 0; t < 5; t += DT) {
+      const st = t % cd;
+      const n = Math.floor(t / cd);
+      const dur = n % 4 === 3 ? 0.24 : 0.15;
+      const k = Math.min(1, st / dur);
+      m.update(DT, {
+        vx: 0,
+        vy: 172,
+        slash: {
+          t: st,
+          dur,
+          dir: n % 2 ? 1 : -1,
+          aim: Math.PI / 2,
+          sweep: k * (2 - k),
+          n: n % 4,
+          soon: cd - st,
+        },
+        dash: null,
+        act: 'free',
+        t: 0,
+        foe: Math.PI / 2,
+      });
+      const p = [...m.pose.RH, ...m.pose.LH];
+      const d = was ? Math.hypot(...p.map((x, i) => x - was![i])) / DT : 9;
+      was = p;
+      still = d < 0.12 ? still + DT : 0;
+      if (t > 1) worst = Math.max(worst, still);
+    }
+    expect(worst).toBeLessThan(0.08);
   });
 
   it('kombonun son turu tam döner ve hedefe bakarak durur', () => {

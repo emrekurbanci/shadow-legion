@@ -1,4 +1,4 @@
-import { idle, run, SALUTE } from './moves';
+import { idle, run, runArms, SALUTE, STRIDE } from './moves';
 import { blend, E, pose, type Pose } from './rig';
 
 /**
@@ -329,4 +329,4 @@ export function turn(p: Pose, d: number): Pose {
     chest: [p.chest[0], p.chest[1] - d * 0.55, p.chest[2]],
   };
 }
-export { blend, E, idle, run, SALUTE };
+export { blend, E, idle, run, runArms, SALUTE, STRIDE };

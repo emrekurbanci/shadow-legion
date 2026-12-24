@@ -177,6 +177,34 @@ export function carry(h: number[], a: ReturnType<typeof torso>, b: ReturnType<ty
   return [-v.x, v.y, -v.z];
 }
 
+/** Ust kol ve on kol boyu (metre) */
+const [ARM, FORE] = [0.2195, 0.2148];
+/**
+ * Omuzdan sallanan kol: `swing` ust kolun, `swing + bend` on kolun gogse gore one acisi (radyan); `out` dirsegin,
+ * `inn` elin yana payi. Kol gogusle birlikte egilip doner. Elin yerini ve dirsegin yonunu verir (+1 sol kol).
+ */
+export function limb(
+  t: ReturnType<typeof torso>,
+  side: 1 | -1,
+  swing: number,
+  bend: number,
+  out = 0.16,
+  inn = 0.12,
+): { hand: number[]; pole: number[] } {
+  const seg = (a: number, x: number, l: number): V =>
+    v3(-side * x, -Math.cos(a), -Math.sin(a))
+      .normalize()
+      .multiplyScalar(l);
+  const s = v3(-side * 0.122, 0.07, 0.01);
+  const u = seg(swing, out, ARM);
+  const f = seg(swing + bend, -inn, FORE);
+  const h = s.clone().add(u).add(f);
+  // Dirsek omuz-el cizgisinin neresinde
+  const pole = u.clone().addScaledVector(f, -1).applyQuaternion(t.q);
+  h.applyQuaternion(t.q).add(t.p);
+  return { hand: [-h.x, h.y, -h.z], pole: [-pole.x, pole.y, -pole.z] };
+}
+
 /** Pozu iskelete uygular; el/ayak hedefleri iki kemikli IK ile cozulur. `set` kemigin yerel donusunu yazar. */
 export class Rig {
   constructor(
@@ -233,7 +261,7 @@ export class Rig {
       this.set(`${side}Shoulder`, qs0);
       const qs = qu.clone().multiply(qs0);
       const pa = at(ps, qs, off(`${side}UpperArm`, `${side}Shoulder`));
-      const [L1, L2] = [0.2195, 0.2148];
+      const [L1, L2] = [ARM, FORE];
       const dir = v3();
       const pp = pole.clone();
       const el = v3();
