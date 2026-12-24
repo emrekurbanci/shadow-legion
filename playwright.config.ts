@@ -6,6 +6,8 @@ export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 150_000,
   retries: 0,
+  // Yazılımla çizim işlemciyi doldurur: testler yan yana koşarsa birbirini yavaşlatır
+  workers: 1,
   reporter: [['list']],
   use: {
     baseURL: `http://localhost:${PORT}/shadow-legion/`,
