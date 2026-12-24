@@ -3,9 +3,8 @@ import { setMood } from '../audio';
 import { CSS, FORGE, forgeCost, VIEW } from '../config';
 import { t } from '../i18n';
 import { save } from '../save';
-import { KeyView } from '../ui/KeyView';
 import { button, icon, plate, text } from '../ui/kit';
-import { Motes, Vista } from '../ui/Vista';
+import { Motes, Night, Stand } from '../ui/Night';
 import { fmt, isTouch, safeTop, uiCamera, view } from '../ui/view';
 
 const cx = VIEW.w / 2;
@@ -25,15 +24,13 @@ export function purse(scene: Phaser.Scene): Phaser.GameObjects.Text {
   return tx;
 }
 
-/** Koşuya başla; hikâye hiç izlenmediyse önce o oynar. */
 export function startRun(scene: Phaser.Scene): void {
-  if (save.seen) scene.scene.start('Run');
-  else scene.scene.start('Story', { kind: 'intro', next: 'Run' });
+  scene.scene.start('Run');
 }
 
 export class MenuScene extends Phaser.Scene {
-  private vista!: Vista;
-  private hero!: KeyView;
+  private night!: Night;
+  private hero!: Stand;
   private fire!: Motes;
 
   constructor() {
@@ -49,8 +46,8 @@ export class MenuScene extends Phaser.Scene {
       if (w !== w0) this.scene.restart();
       w0 = w;
     });
-    this.vista = new Vista(this, 'night', -20);
-    this.hero = new KeyView(this, cx - 2, 432, 0.98);
+    this.night = new Night(this, -20);
+    this.hero = new Stand(this, cx, 958, 452, -10);
     this.fire = new Motes(this, 26, 0xff9a4a, 0, 42);
 
     const shade = this.add.graphics();
@@ -100,9 +97,8 @@ export class MenuScene extends Phaser.Scene {
   update(time: number, ms: number): void {
     const s = time / 1000;
     const dt = Math.min(ms, 60) / 1000;
-    this.vista.update(s, dt, 0, 1, 40);
-    this.vista.orbAt(cx + 34, 300, 1.2);
-    this.hero.update(s, 1);
+    this.night.update(s, 10 * Math.sin(s * 0.23));
+    this.hero.update(dt);
     this.fire.update(s, dt);
   }
 }

@@ -50,6 +50,12 @@ const MAX_BONES = 72;
 const CX = 9;
 const CY = 11;
 const CAPE_LEN = 1.08;
+const SIDES = [
+  [0.8, 0.8],
+  [-0.8, 0.8],
+  [0.8, -0.8],
+  [-0.8, -0.8],
+];
 
 const VS = `#version 300 es
 precision highp float;
@@ -74,7 +80,8 @@ uniform mat4 uVP; uniform vec2 uInk; uniform vec3 uEye;
 out vec3 vN; out vec2 vU; out vec3 vC; flat out int vT; out vec3 vV;
 void main(){
   gl_Position = uVP * vec4(aP, 1.);
-  if (uInk.x > 0.) { vec2 d = normalize((uVP * vec4(aN, 0.)).xy + 1e-5); gl_Position.xy += d * uInk; gl_Position.z += .002; }
+  // Tek katli kumas: kenar cizgisi kaydirilmis kopyalardan cikar
+  if (uInk.x != 0. || uInk.y != 0.) { gl_Position.xy += uInk; gl_Position.z += .012; }
   vN = aN; vU = aU; vC = vec3(1.); vT = 8; vV = uEye;
 }`;
 const FS = `#version 300 es
@@ -89,8 +96,8 @@ vec3 metal(vec3 N, vec3 V, float nl, vec3 a, vec3 b, vec3 c, vec3 d){
 void main(){
   vec4 t = texture(uT, vU);
   if (t.a < .5 && (vT < 3 || vT > 5)) discard;
-  if (uInk.x > 0.) {
-    vec3 k = vT == 1 ? vec3(.42,.18,.2) : vT == 2 ? vec3(.2,.22,.42) : vT == 4 ? vec3(.2,.09,.05) : vec3(.08,.07,.17);
+  if (uInk.x != 0. || uInk.y != 0.) {
+    vec3 k = vT == 1 ? vec3(.42,.18,.2) : vT == 2 ? vec3(.2,.22,.42) : vT == 4 ? vec3(.42,.21,.07) : vec3(.08,.07,.17);
     if (vT == 6 || vT == 5) discard;
     o = vec4(k, 1.); return;
   }
@@ -98,13 +105,13 @@ void main(){
   vec3 V = vV;
   float nl = dot(N, uL)*.5+.5;
   vec3 c; float rim = .55;
-  if (vT == 3) { c = metal(N, V, nl, vec3(.27,.32,.54), vec3(.5,.57,.81), vec3(.8,.86,.98), vec3(1.02,1.04,1.08)) * vC * mix(vec3(.62,.65,.84), vec3(1.), smoothstep(.36,.44,nl)); }
-  else if (vT == 4) { c = metal(N, V, nl, vec3(.36,.17,.08), vec3(.74,.45,.14), vec3(1.,.78,.36), vec3(1.1,1.02,.72)); rim = .1; }
+  if (vT == 3) { c = metal(N, V, nl, vec3(.22,.27,.48), vec3(.42,.49,.74), vec3(.72,.79,.95), vec3(.98,1.01,1.06)) * vC * mix(vec3(.62,.65,.84), vec3(1.), smoothstep(.36,.44,nl)); }
+  else if (vT == 4) { c = metal(N, V, nl, vec3(.56,.31,.1), vec3(.84,.54,.17), vec3(1.,.8,.38), vec3(1.1,1.02,.72)); rim = .1; }
   else if (vT == 5) { c = vC * (.8 + .5 * smoothstep(.4,.6,nl)) + .25 * uGlow; rim = 0.; }
   else if (vT == 6) { c = t.rgb * vC; rim = 0.; }
   else if (vT == 7) { c = mix(metal(N, V, nl, vec3(.3,.36,.6), vec3(.55,.66,.9), vec3(.85,.93,1.), vec3(1.1)), vec3(.1,.2,.42), step(.3, abs(vU.x - .28125) < .012 ? 1. : 0.)); c += t.rgb * (.4 + 1.2 * uGlow) + vec3(.02,.2,.34) * uGlow; }
   else if (vT == 1) { vec3 b = t.rgb * vC; c = mix(b * vec3(.94,.72,.73), b, smoothstep(.47,.52,nl)); rim = .3; }
-  else if (vT == 2) { vec3 b = mix(vec3(.42,.56,.95), vec3(1.), smoothstep(.22,.97,t.r)); c = mix(b * vec3(.45,.49,.8), b * vec3(.7,.76,.96), smoothstep(.3,.38,nl)); c = mix(c, b, smoothstep(.55,.61,nl)); c += texture(uT, vU + vec2(.125,0.)).r * .2 * smoothstep(.5,.6,nl); }
+  else if (vT == 2) { vec3 b = mix(vec3(.38,.5,.92), vec3(.95,.965,1.), smoothstep(.3,1.,t.r)); c = mix(b * vec3(.4,.45,.76), b * vec3(.64,.71,.93), smoothstep(.3,.38,nl)); c = mix(c, b, smoothstep(.57,.63,nl)); c += texture(uT, vU + vec2(.125,0.)).r * .2 * smoothstep(.5,.6,nl); }
   else { vec3 b = t.rgb * vC; c = mix(b * vec3(.42,.38,.64), b * vec3(.68,.64,.86), smoothstep(.24,.34,nl)); c = mix(c, b, smoothstep(.47,.53,nl)); if (vT == 0) c += step(.62, t.g) * step(.55, t.b) * t.rgb * .35 * uGlow; }
   float e = smoothstep(.52,.68, 1. - max(dot(N,V),0.)) * rim;
   c += (uR1C * smoothstep(.02,.35,dot(N,uR1)) + uR2C * smoothstep(.02,.35,dot(N,uR2))) * e;
@@ -601,8 +608,10 @@ export class HeroModel {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.cbuf);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.cdata);
     const cn = (CX - 1) * (CY - 1) * 6;
-    gl.uniform2f(this.u(this.cloth, 'uInk'), ink[0], ink[1]);
-    gl.drawElements(gl.TRIANGLES, cn, gl.UNSIGNED_SHORT, 0);
+    for (const [x, y] of SIDES) {
+      gl.uniform2f(this.u(this.cloth, 'uInk'), ink[0] * x, ink[1] * y);
+      gl.drawElements(gl.TRIANGLES, cn, gl.UNSIGNED_SHORT, 0);
+    }
     gl.uniform2f(this.u(this.cloth, 'uInk'), 0, 0);
     gl.drawElements(gl.TRIANGLES, cn, gl.UNSIGNED_SHORT, 0);
   }

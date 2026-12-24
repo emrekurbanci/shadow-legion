@@ -1,22 +1,16 @@
 import type Phaser from 'phaser';
 import { CARDS } from '../config';
-import { chainbreaker, king, terror } from './bosses';
-import { bat, brute, claw, horned, imp } from './fiends';
-import { bolt, chest, coin, crystal, fireball, healOrb, ICONS, shard, softDot, star } from './items';
+import { bolt, chest, coin, crystal, healOrb, ICONS, shard, softDot, star } from './items';
 import { FRAMES, foreArm, heroine, poseOf, upperArm, type Mode } from './heroine';
-import { ula } from './knight';
+import { ula } from './ula';
 import { line, oval, TAU, type Ctx } from './pen';
-import { brazier, decal, DECALS, torchFlame } from './stage';
 
 /** Dünyadaki her şey tek dokuda: yüzlerce düşman tek çizim çağrısında birleşir. */
 export const ATLAS = 'sfa';
-/** Boss'lar ayrı dokuda: aynı anda en çok bir tanesi sahnededir */
-const BOSS_ATLAS = 'sfa_boss';
 const SIZE = 2048;
 
-export const MOB_FRAMES = 6;
-export const FLAME_FRAMES = 6;
-export const BALL_FRAMES = 3;
+export const FLAME_FRAMES = 12;
+export const BALL_FRAMES = 8;
 
 type Box = readonly [x0: number, y0: number, x1: number, y1: number];
 interface Job {
@@ -27,18 +21,25 @@ interface Job {
   paint: (ctx: Ctx) => void;
 }
 
-const frames = (id: string, n: number, box: Box, scale: number, f: (ctx: Ctx, t: number) => void): Job[] =>
-  Array.from({ length: n }, (_, i) => ({ name: `${id}_${i}`, box, scale, paint: (c) => f(c, i / n) }));
-
 const square = (r: number): Box => [-r, -r, r, r];
 
-const bossJobs = (): Job[] => [
-  ...frames('terror', MOB_FRAMES, [-130, -190, 130, 14], 1.4, terror),
-  ...frames('king', MOB_FRAMES, [-68, -200, 106, 10], 1.5, king),
-  ...frames('chainbreaker', MOB_FRAMES, [-80, -170, 80, 12], 1.5, chainbreaker),
-];
+/** Önceden boyanmış parça: resmin (x,y,w,h) bölgesi, (ax,ay) tutunma noktası, `k` piksel/birim. */
+const cut = (
+  name: string,
+  im: CanvasImageSource,
+  [x, y, w, h]: readonly number[],
+  ax: number,
+  ay: number,
+  k: number,
+): Job => ({
+  name,
+  box: [-ax / k, -ay / k, (w - ax) / k, (h - ay) / k],
+  scale: Math.min(2, k),
+  paint: (c) => c.drawImage(im, x, y, w, h, -ax / k, -ay / k, w / k, h / k),
+});
 
-function jobs(): Job[] {
+/** `props`: alevler, ateş topları ve üç boyutlu meşale (kod: forge3d/arena). `flat`: iki boyutlu yedek şövalye. */
+function jobs(props: CanvasImageSource, flat: boolean): Job[] {
   const one = (name: string, box: Box, paint: (c: Ctx) => void, scale = 2): Job => ({
     name,
     box,
@@ -46,7 +47,7 @@ function jobs(): Job[] {
     paint,
   });
   return [
-    ...(Object.keys(FRAMES) as Mode[]).flatMap((m) =>
+    ...(flat ? (Object.keys(FRAMES) as Mode[]) : []).flatMap((m) =>
       Array.from({ length: FRAMES[m] }, (_, i) =>
         one(`${m}_${i}`, m === 'dash' ? [-38, -78, 50, 7] : [-32, -103, 36, 7], (c) =>
           heroine(c, poseOf(m, i)),
@@ -55,21 +56,17 @@ function jobs(): Job[] {
     ),
     one('arm_u', [-9, -10, 18, 9], upperArm),
     one('arm_f', [-6, -8, 18, 7], foreArm),
-    ...frames('brute', MOB_FRAMES, [-46, -98, 48, 9], 2, brute),
-    ...frames('horned', MOB_FRAMES, [-32, -70, 38, 7], 2, horned),
-    ...frames('claw', MOB_FRAMES, [-30, -60, 42, 7], 2, claw),
-    ...frames('imp', MOB_FRAMES, [-29, -62, 29, 7], 2, imp),
-    ...frames('bat', MOB_FRAMES, [-34, -48, 34, 8], 2, bat),
-    ...frames('flame', FLAME_FRAMES, [-20, -48, 20, 18], 2, torchFlame),
-    ...frames('ball', BALL_FRAMES, [-24, -15, 17, 15], 2, fireball),
+    ...Array.from({ length: FLAME_FRAMES }, (_, i) =>
+      cut(`flame_${i}`, props, [i * 112, 0, 112, 176], 56, 150, 2.7),
+    ),
+    ...Array.from({ length: BALL_FRAMES }, (_, i) =>
+      cut(`ball_${i}`, props, [i * 144, 176, 144, 96], 104, 48, 2.9),
+    ),
+    cut('brazier', props, [0, 274, 91, 137], 48.5, 116.5, 2),
+    cut('brazier_x', props, [95, 274, 91, 137], 48.5, 116.5, 2),
     one('ula', [-28, -22, 76, 22], ula),
     one('bolt_0', [-34, -336, 34, 10], (c) => bolt(c, 0), 1.5),
     one('bolt_1', [-34, -336, 34, 10], (c) => bolt(c, 1), 1.5),
-    one('brazier', [-20, -44, 20, 5], (c) => brazier(c, false)),
-    one('brazier_x', [-20, -20, 20, 5], (c) => brazier(c, true)),
-    ...Array.from({ length: DECALS }, (_, i) =>
-      one(`decal_${i}`, [-44, -42, 44, 42], (c) => decal(c, i), 1.6),
-    ),
     ...CARDS.map((k) => one(`ic_${k.id}`, square(33), (c) => ICONS[k.id](c))),
     one('ic_heal', square(33), (c) => ICONS.heal(c)),
     one('ic_chest', square(33), (c) => ICONS.chest(c)),
@@ -264,9 +261,13 @@ async function pack(
 }
 
 /** `onProgress` 0..1. */
-export async function buildAtlas(scene: Phaser.Scene, onProgress: (k: number) => void): Promise<void> {
-  await pack(scene, ATLAS, SIZE, jobs(), (k) => onProgress(k * 0.6));
-  await pack(scene, BOSS_ATLAS, SIZE / 2, bossJobs(), (k) => onProgress(0.6 + k * 0.4));
+export async function buildAtlas(
+  scene: Phaser.Scene,
+  flat: boolean,
+  onProgress: (k: number) => void,
+): Promise<void> {
+  const props = scene.textures.get('props').getSourceImage() as HTMLImageElement;
+  await pack(scene, ATLAS, flat ? SIZE : SIZE / 2, jobs(props, flat), onProgress);
 }
 
 /** Karenin 1 dünya birimi = 1 piksel olması için gereken ölçek */

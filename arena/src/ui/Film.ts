@@ -62,6 +62,8 @@ export class Film {
   private readonly lines: Img[];
   private readonly ghosts: Img[];
   private readonly focus: Img;
+  /** Üç boyutlu şövalyenin hazır duruşları: doku adları, tutunma noktası, ölçek */
+  figure: { keys: string[]; ox: number; oy: number; k: number } | null = null;
   private used = 0;
   private focusT = 0;
   private focusLen = 1;
@@ -73,7 +75,7 @@ export class Film {
     const mk = (n: number, key: string, frame: string | undefined, d: number): Img[] =>
       Array.from({ length: n }, () => scene.add.image(0, 0, key, frame).setVisible(false).setDepth(d));
     this.impact = new Impact(scene);
-    this.halves = mk(BODIES * 2, ATLAS, 'imp_0', depth.body);
+    this.halves = mk(BODIES * 2, ATLAS, 'puff', depth.body);
     this.night = scene.add.rectangle(0, 0, 3200, 3200, 0x01030c).setAlpha(0).setDepth(depth.night);
     this.wind = scene.add
       .tileSprite(0, 0, 2400, 2400, FILM.streaks)
@@ -83,7 +85,7 @@ export class Film {
       .setBlendMode(Phaser.BlendModes.ADD)
       .setVisible(false)
       .setDepth(depth.night + 0.01);
-    this.ghosts = mk(3, ATLAS, 'dash_0', depth.night + 0.15);
+    this.ghosts = mk(3, ATLAS, 'puff', depth.night + 0.15);
     this.lines = mk(ULT.cuts, FILM.slash, undefined, depth.top);
     for (const l of this.lines) l.setBlendMode(Phaser.BlendModes.ADD);
     this.focus = mk(1, FILM.focus, undefined, depth.top + 0.1)[0];
@@ -215,9 +217,11 @@ export class Film {
       if (!show) continue;
       const q = this.slashOf(i, seed, hh);
       const r = 70 + (i % 3) * 46;
-      const s = SCALE.dash_0 * 1.15;
-      g.setFrame(i % 2 ? 'dash_1' : 'dash_0')
-        .setPosition(x + q.ox + Math.cos(q.a) * r, y + q.oy + Math.sin(q.a) * r + 24)
+      const fg = this.figure;
+      const s = fg ? fg.k : (SCALE.dash_0 ?? 1) * 1.15;
+      if (fg) g.setTexture(fg.keys[i % fg.keys.length]).setOrigin(fg.ox, fg.oy);
+      else g.setTexture(ATLAS, i % 2 ? 'dash_1' : 'dash_0');
+      g.setPosition(x + q.ox + Math.cos(q.a) * r, y + q.oy + Math.sin(q.a) * r + 24)
         .setScale(Math.cos(q.a) < 0 ? -s : s, s)
         .setTint(0xb8f6ff)
         .setTintMode(Phaser.TintModes.FILL)

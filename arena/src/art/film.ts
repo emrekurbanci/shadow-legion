@@ -1,8 +1,7 @@
 import type Phaser from 'phaser';
 import { poly, type Ctx } from './pen';
-import { eyesBand } from './portrait';
-import { seeded } from './stage';
-import { villain } from './villains';
+import { picture } from './pictures';
+import { seeded } from './runes';
 
 /** Film dili: odak çizgileri, akan çizgiler, mercek parlaması, kesme bantları. */
 export const FILM = {
@@ -10,10 +9,16 @@ export const FILM = {
   streaks: 'streaks',
   flare: 'flare',
   slash: 'slash_line',
-  eyes: 'eyes',
-  boss: 'boss_band',
+  bands: 'bands',
 } as const;
 export const BAND = { w: 760, h: 250 } as const;
+/** Bant resmi 1140x375'lik beş kare: gözler (kısık, açık) ve üç boss */
+const CELLS = ['e0', 'e1', 'b0', 'b1', 'b2'];
+export async function loadBands(scene: Phaser.Scene): Promise<void> {
+  await picture(scene, FILM.bands);
+  const t = scene.textures.get(FILM.bands);
+  CELLS.forEach((n, i) => t.add(n, 0, 0, 375 * i, 1140, 375));
+}
 
 function make(
   scene: Phaser.Scene,
@@ -30,23 +35,6 @@ function make(
   paint(c);
   tex.refresh();
   return tex;
-}
-
-/** Yanlara doğru sönen kenar: bant geniş ekranda sert kesilmesin. */
-function fadeSides(c: Ctx, x: number, y: number, w: number, h: number, edge: number): void {
-  c.save();
-  c.globalCompositeOperation = 'destination-out';
-  for (const [a, b] of [
-    [x, x + edge],
-    [x + w, x + w - edge],
-  ]) {
-    const g = c.createLinearGradient(a, 0, b, 0);
-    g.addColorStop(0, 'rgba(0,0,0,1)');
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    c.fillStyle = g;
-    c.fillRect(Math.min(a, b), y, edge, h);
-  }
-  c.restore();
 }
 
 export function buildFilm(scene: Phaser.Scene): (() => void)[] {
@@ -138,49 +126,5 @@ export function buildFilm(scene: Phaser.Scene): (() => void)[] {
         lens(11, side('170,248,255', 0.9));
         lens(5, side('255,255,255', 1));
       }),
-    () => {
-      const tex = make(scene, FILM.eyes, BAND.w, BAND.h * 2, 1.4, (c) => {
-        for (const i of [0, 1]) {
-          c.save();
-          c.beginPath();
-          c.rect(0, BAND.h * i, BAND.w, BAND.h);
-          c.clip();
-          c.translate(BAND.w / 2, BAND.h * (i + 0.5) + 6);
-          c.scale(1, 1);
-          eyesBand(c, i ? 0.94 : 0.66, i, 1);
-          c.restore();
-          fadeSides(c, 0, BAND.h * i, BAND.w, BAND.h, 90);
-        }
-      });
-      for (const i of [0, 1])
-        tex?.add(
-          `e${i}`,
-          0,
-          0,
-          Math.round(BAND.h * i * 1.4),
-          Math.round(BAND.w * 1.4),
-          Math.round(BAND.h * 1.4),
-        );
-    },
-    () => {
-      const tex = make(scene, FILM.boss, BAND.w, BAND.h * 3, 1.2, (c) => {
-        for (const i of [0, 1, 2]) {
-          c.save();
-          c.translate(BAND.w / 2, BAND.h * (i + 0.5));
-          villain(c, i);
-          c.restore();
-          fadeSides(c, 0, BAND.h * i, BAND.w, BAND.h, 110);
-        }
-      });
-      for (const i of [0, 1, 2])
-        tex?.add(
-          `b${i}`,
-          0,
-          0,
-          Math.round(BAND.h * i * 1.2),
-          Math.round(BAND.w * 1.2),
-          Math.round(BAND.h * 1.2),
-        );
-    },
   ];
 }

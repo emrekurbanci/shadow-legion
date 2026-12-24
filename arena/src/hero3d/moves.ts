@@ -4,16 +4,26 @@ const TAU = Math.PI * 2;
 const sin = Math.sin;
 const cos = Math.cos;
 
-/** Nefesli bekleyis. */
+/** Tetikte bekleyis: dizler kirik, sol ayak onde, Ula'nin ucu ileride. */
 export function idle(t: number): Pose {
-  const b = sin(t * 2.1);
-  const c = sin(t * 2.1 - 0.7);
+  const b = sin(t * 2.4);
+  const c = sin(t * 2.4 - 0.8);
   return pose({
-    hip: [0.012 * sin(t * 1.05), 0.955 + 0.006 * b, 0],
-    chest: [0.02 - 0.02 * b, 0.12, 0],
-    head: [0.03 + 0.012 * c, 0.02, 0],
-    RH: [-0.33, 0.915 + 0.01 * c, 0.05],
-    LH: [0.3, 0.93 + 0.008 * c, 0.03],
+    hip: [0.014 * sin(t * 1.2), 0.85 + 0.012 * b, -0.01],
+    hipR: [0.06, -0.4, 0],
+    chest: [0.1 - 0.03 * b, 0.26, 0],
+    head: [0.04 + 0.015 * c, 0.05, 0],
+    RH: [-0.29, 0.9 + 0.014 * c, 0.16],
+    blade: [-0.12 + 0.03 * sin(t * 1.3), -0.36 + 0.03 * c, 0.92],
+    edge: [-0.1, -0.95, -0.3],
+    elR: [-0.9, 0, -0.5],
+    LH: [0.31, 0.9 + 0.012 * c, -0.1],
+    elL: [0.7, 0.1, -0.9],
+    RF: [-0.17, 0.141, -0.27],
+    RFr: [0, -0.75, 0],
+    LF: [0.1, 0.141, 0.2],
+    LFr: [0, 0.1, 0],
+    grip: [0, 0.05, 0.5],
   });
 }
 

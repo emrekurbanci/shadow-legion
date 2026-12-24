@@ -8,6 +8,7 @@ import type { Pose } from '../hero3d/rig';
 let file: HeroFile | null = null;
 /** Model hazır mı; değilse (eski tarayıcı) iki boyutlu şövalyeye dönülür. */
 export const hero3dReady = (): boolean => file !== null;
+export const heroFile = (): HeroFile | null => file;
 export async function preloadHero(): Promise<void> {
   try {
     if (!document.createElement('canvas').getContext('webgl2')) return;
@@ -17,8 +18,8 @@ export async function preloadHero(): Promise<void> {
   }
 }
 
-/** Metre başına oyun birimi: şövalye ~115 birim boyunda */
-const UPM = 70;
+/** Metre başına oyun birimi: şövalye ~130 birim boyunda */
+const UPM = 80;
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 const KEY = 'hero3d';
 const GHOSTS = 4;
@@ -102,6 +103,30 @@ export class Hero3D {
     s.tex.refresh();
     return s.key;
   }
+  /** Ultide kesik uçlarında bir görünüp kaybolan iki hazır duruş (sağa bakar). */
+  poses(): string[] {
+    const m = this.model;
+    const list: [Pose, number][] = [
+      [DASH, 1.45],
+      [cut(-60, -1, 0.75), 1.2],
+    ];
+    const keys = list.map(([p, yaw], i) => {
+      const key = `${this.key}p${i}`;
+      m.reset();
+      m.wind.set(-14, 2, 0);
+      for (let k = 0; k < 24; k++) m.step(1 / 60, p, yaw, 0, 0);
+      m.draw(this.px * 0.52);
+      const c = m.canvas;
+      const t = this.scene.textures.createCanvas(key, c.width >> 1, c.height >> 1)!;
+      t.getContext().drawImage(c, 0, 0, c.width >> 1, c.height >> 1);
+      t.refresh();
+      return key;
+    });
+    m.reset();
+    this.extra.push(...keys);
+    return keys;
+  }
+  private readonly extra: string[] = [];
   get ghostScale(): number {
     return 2 / this.px;
   }
@@ -213,7 +238,14 @@ export class Hero3D {
     this.hot += ((live ? 1.1 : 0) - this.hot) * Math.min(1, dt * (live ? 40 : 7));
     const m = this.model;
     m.glow = s.glow + this.hot;
-    m.wind.set(1.5 + Math.sin(this.time * 0.7) * 1.4, 0.3, 0.5);
+    // Koşarken pelerin arkaya uçar, durunca yana savrulur
+    const g = Math.min(1, this.go);
+    const u = Math.sin(this.time * 0.9);
+    m.wind.set(
+      (1 - g) * (8.5 + 3.5 * u) - g * Math.sin(mv) * 9,
+      1.2 + 3.4 * g + 0.8 * u,
+      -1.5 * (1 - g) - g * Math.cos(mv) * 9,
+    );
     if (s.act === 'raise') m.wind.set(0, 15 * E.io(s.t), 0);
     m.step(dt, this.cur, this.yaw, s.x / UPM, s.y / UPM);
     m.draw(Math.max(0.8, this.px * this.k * 0.52));
@@ -223,6 +255,7 @@ export class Hero3D {
   destroy(): void {
     this.im.destroy();
     for (const g of this.shots) if (g) this.scene.textures.remove(g.key);
+    for (const k of this.extra) this.scene.textures.remove(k);
     this.scene.textures.remove(this.key);
     this.model.destroy();
   }

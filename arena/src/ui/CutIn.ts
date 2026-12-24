@@ -27,7 +27,7 @@ export class CutIn {
     const rect = (h: number, c: number): Phaser.GameObjects.Rectangle =>
       scene.add.rectangle(0, 0, WIDE, h, c);
     this.bg = rect(H, 0x050a1c);
-    this.pic = scene.add.image(0, 0, FILM.eyes, 'e0');
+    this.pic = scene.add.image(0, 0, FILM.bands, 'e0');
     this.wind = scene.add
       .tileSprite(0, 0, WIDE, H, FILM.streaks)
       .setBlendMode(Phaser.BlendModes.ADD)
@@ -59,7 +59,7 @@ export class CutIn {
     const ult = kind === 'ult';
     const tint = ult ? 0x39cdf0 : 0xff3a2a;
     this.bg.setFillStyle(ult ? 0x050f26 : 0x16040a);
-    this.pic.setTexture(ult ? FILM.eyes : FILM.boss, ult ? 'e0' : `b${frame}`);
+    this.pic.setTexture(FILM.bands, ult ? 'e0' : `b${frame}`);
     this.wind.setTint(ult ? 0x5fdcff : 0xff7a3a);
     this.edges.forEach((e, i) => e.setFillStyle(i < 2 ? tint : 0xffffff));
     this.name

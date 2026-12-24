@@ -1,5 +1,4 @@
 import type { CardId } from '../config';
-import { flame } from './fiends';
 import { blob, draw, glow, limb, line, oval, poly, TAU, type Ctx, type Pt } from './pen';
 
 /** Ganimet, büyü parçaları ve kart simgeleri. (0,0) ortası. */
@@ -184,46 +183,6 @@ export function chest(ctx: Ctx): void {
     '#2be0ff',
     9,
   );
-}
-
-export function fireball(ctx: Ctx, t: number): void {
-  const w = Math.sin(t * TAU) * 1.2;
-  ctx.save();
-  ctx.shadowColor = '#ff5a12';
-  ctx.shadowBlur = 14;
-  ctx.fillStyle = '#ff4a16';
-  ctx.fill(
-    blob(
-      [
-        [10, 0],
-        [5, -8],
-        [-4, -7.5],
-        [-11, -4 + w],
-        [-17, -1 - w],
-        [-12, 4 + w],
-        [-4, 7.5],
-        [5, 8],
-      ],
-      0.9,
-    ),
-  );
-  ctx.restore();
-  ctx.fillStyle = '#ff9a2e';
-  ctx.fill(
-    blob(
-      [
-        [8.4, 0],
-        [3, -6],
-        [-5, -5],
-        [-11, -w],
-        [-5, 5],
-        [3, 6],
-      ],
-      0.9,
-    ),
-  );
-  ctx.fillStyle = '#fff2b0';
-  ctx.fill(oval(1.6, 0, 4.6, 3.8));
 }
 
 /** Rün kalkanının dönen parçası. */
@@ -775,4 +734,3 @@ function crystal2(ctx: Ctx, x: number, y: number, s: number, big: boolean): void
 }
 
 /** Demirhane simgeleri kartlarınkini paylaşır. */
-export { flame };

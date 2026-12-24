@@ -2,9 +2,9 @@ import Phaser from 'phaser';
 import { ATLAS, BALL_FRAMES, FLAME_FRAMES, HOME, SCALE } from '../art/atlas';
 import { cel, mobScale, viewOf, type Cel } from '../art/mobs';
 import { FONT } from '../art/font';
-import { HD, LIGHT_HALF, TEX } from '../art/scenery';
-import { slashFrame, SLASH_KEY, SLASH_LEN, SLASH_R, WAVE_FRAME } from '../art/slash';
-import { seeded, WALL } from '../art/stage';
+import { FLAT, FRONT, STAGE } from '../art/pictures';
+import { TEX } from '../art/scenery';
+import { slashFrame, SLASH_KEY, SLASH_LEN, SLASH_R, WAVE_FRAME, WAVE_SCALE } from '../art/slash';
 import { playEvents, setMood } from '../audio';
 import { AI, ARENA, BOSS, DASH, E, ENEMIES, FORGE, GATES, LIMITS, ORBIT, SLASH, ULT } from '../config';
 import { params } from '../params';
@@ -107,6 +107,8 @@ export class RunScene extends Phaser.Scene {
   private hpBack!: Img;
   private hpFill!: Img;
   private gateGlow: Img[] = [];
+  private sconces: Img[] = [];
+  private dark: Img[] = [];
   private film!: Film;
   /** Boss giriş kesmesi: dünya bekler. `t` geçen süre (yoksa -1) */
   readonly intro = { t: -1, type: 0 };
@@ -143,6 +145,8 @@ export class RunScene extends Phaser.Scene {
       'ghosts',
       'texts',
       'gateGlow',
+      'sconces',
+      'dark',
     ] as const)
       (this[k] as unknown[]) = [];
     const forge: ForgeLevels =
@@ -179,82 +183,27 @@ export class RunScene extends Phaser.Scene {
     this.render(0);
   }
 
-  /** Zemin, duvarlar, kapılar, ışık. */
+  /** Zemin ve duvarlar tek boyalı resim; ışıklar üstünde kıpırdar. */
   private stage(): void {
-    const { hw, hh } = ARENA;
-    const add = this.add;
-    add
-      .tileSprite(0, 0, hw * 2, hh * 2, TEX.floor)
-      .setTileScale(1 / HD)
-      .setDepth(D.floor);
-    // Rastgele süsler; çemberin ve meşalelerin üstüne gelmesin
-    const rnd = seeded(5);
-    for (let i = 0; i < 26; i++) {
-      const x = (rnd() * 2 - 1) * (hw - 50);
-      const y = (rnd() * 2 - 1) * (hh - 60);
-      if (Math.hypot(x, y) < 220) continue;
-      const n = Math.floor(rnd() * 5);
-      add
-        .image(x, y, ATLAS, `decal_${n}`)
-        .setScale(SCALE[`decal_${n}`] * (0.8 + rnd() * 0.4))
-        .setRotation(n === 4 ? 0 : (rnd() - 0.5) * 1.6)
-        .setFlipX(rnd() < 0.5)
-        .setAlpha(0.9)
-        .setDepth(D.decal);
-    }
-    add
-      .image(0, 0, TEX.sigil)
-      .setScale(1 / 1.75)
-      .setAlpha(0.8)
-      .setDepth(D.decal);
-    add
-      .image(0, 0, TEX.light)
-      .setDisplaySize(LIGHT_HALF * 2, LIGHT_HALF * 2)
-      .setDepth(D.light);
-    this.sigil = add
+    const put = (p: typeof STAGE | typeof FRONT, depth: number): Img =>
+      this.add.image(p.x, p.y, p.key).setOrigin(0).setDisplaySize(p.w, p.h).setDepth(depth);
+    put(STAGE, D.floor);
+    put(FRONT, D.front);
+    this.sigil = this.add
       .image(0, 0, TEX.sigilLit)
-      .setScale(1 / 1.75)
+      .setScale(1 / 1.75, FLAT / 1.75)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setDepth(D.glow);
-
-    const tile = (
-      x: number,
-      y: number,
-      w: number,
-      h: number,
-      key: string,
-      depth: number,
-    ): Phaser.GameObjects.TileSprite =>
-      add
-        .tileSprite(x, y, w, h, key)
-        .setTileScale(1 / HD)
-        .setDepth(depth);
-    tile(0, -hh - WALL.h / 2, hw * 2 + WALL.side * 2, WALL.h, TEX.top, D.wall).tilePositionX = -WALL.side;
-    tile(-hw - WALL.side / 2, 0, WALL.side, hh * 2, TEX.side, D.wall);
-    tile(hw + WALL.side / 2, 0, WALL.side, hh * 2, TEX.side, D.wall).setFlipX(true);
-    tile(0, hh + WALL.bottom / 2 - 12, hw * 2 + WALL.side * 2, WALL.bottom, TEX.bottom, D.front);
-    for (const g of GATES) {
-      const glow = this.light(g.x + g.dx * 20, g.y + g.dy * 24, 1.35, 0xff4a22, 0.5);
-      this.gateGlow.push(glow);
-      if (g.dy > 0)
-        add
-          .image(g.x, g.y, TEX.gate)
-          .setOrigin(0.5, 1)
-          .setScale(1 / HD)
-          .setDepth(D.wall + 0.1);
-      else if (g.dx !== 0)
-        add
-          .image(g.x - g.dx * 62, g.y, TEX.hole)
-          .setScale(1 / HD)
-          .setFlipX(g.dx < 0)
-          .setDepth(D.wall + 0.1);
-      else
-        add
-          .image(g.x, g.y + 52, TEX.hole)
-          .setScale(1 / HD)
-          .setRotation(-Math.PI / 2)
-          .setDepth(D.front + 0.1);
-    }
+    for (const g of GATES)
+      this.gateGlow.push(this.light(g.x + g.dx * 14, g.y + g.dy * 16, 1.1, 0xff4a22, 0.3));
+    // Duvar meşaleleri
+    for (let i = -5; i <= 5; i += 2)
+      this.sconces.push(
+        this.add
+          .image(i * 100, -ARENA.hh - 96, ATLAS, 'flame_0')
+          .setScale(SCALE.flame_0 * 0.8)
+          .setDepth(D.wall + 0.2),
+      );
   }
 
   /** Zemine düşen toplamalı ışık. */
@@ -274,25 +223,40 @@ export class RunScene extends Phaser.Scene {
     const many = (n: number, frame: string, depth: number): Img[] =>
       Array.from({ length: n }, () => mk(frame, depth));
     this.halo = this.light(0, 0, 1.9, 0x39cdf0, 0.34);
-    for (const t of this.world.torches) this.lamps.push(this.light(t.x, t.y - 14, 1.9, 0xff8a2e, 0.55));
+    for (const t of this.world.torches) {
+      this.lamps.push(this.light(t.x, t.y - 14, 1.9, 0xff7a22, 0.2));
+      // Resimde meşale yanık boyalı: sönünce üstüne gölge iner
+      this.dark.push(
+        this.add
+          .image(t.x, t.y - 4, ATLAS, 'light')
+          .setScale(SCALE.light * 2.6, SCALE.light * 2.2)
+          .setTint(0x0b0a24)
+          .setDepth(D.light)
+          .setVisible(false),
+      );
+    }
     this.zones = many(LIMITS.zones, 'warn', D.zone);
     this.strip = mk('strip', D.zone);
     this.shades = many(ACTORS, 'shade', D.shade);
     this.gems = many(LIMITS.gems, 'gem_0', D.gem);
     this.heroShade = mk('shade', D.shade);
-    this.back = many(ACTORS, 'imp_0', D.back);
+    this.back = many(ACTORS, 'puff', D.back);
     this.hero = hero3dReady()
       ? new Hero3D(this, D.hero, Math.min(2.4, view.k * (view.w > 1200 ? 1.28 : view.w > 800 ? 1.14 : 1)))
       : new HeroView(this, D.hero);
-    this.fore = many(ACTORS, 'imp_0', D.fore);
+    this.fore = many(ACTORS, 'puff', D.fore);
     this.flames = many(this.world.torches.length, 'flame_0', D.blade);
     for (let i = 0; i < 4; i++)
       this.arcs.push(this.add.image(0, 0, SLASH_KEY, slashFrame(0)).setVisible(false).setDepth(D.blade));
     this.shards = many(6, 'shard', D.blade);
     this.shots = many(LIMITS.shots, 'ball_0', D.shot);
-    for (let i = 0; i < 4; i++) this.ghosts.push({ im: mk('run_0', D.back - 0.1), t: 0 });
+    for (let i = 0; i < 4; i++) this.ghosts.push({ im: mk('puff', D.back - 0.1), t: 0 });
     this.fx = many(LIMITS.fx, 'puff', D.fx);
     this.film = new Film(this, { body: D.blade - 0.1, night: D.front + 0.5, top: D.text + 0.5 });
+    if (this.hero instanceof Hero3D) {
+      const m = this.hero.model;
+      this.film.figure = { keys: this.hero.poses(), ox: m.ox, oy: m.oy, k: this.hero.ghostScale };
+    }
     this.hpBack = mk('px', D.front - 0.2)
       .setOrigin(0, 0.5)
       .setTint(0x05060c);
@@ -472,24 +436,9 @@ export class RunScene extends Phaser.Scene {
     this.render(real);
   }
 
-  /** Final sahnesi dövüşün üstünde oynar; bitince sonsuz sürü kaldığı yerden sürer. */
+  /** Kral düştü: sürü sonsuza dek sürer. */
   private ending(): void {
-    this.state = 'film';
-    this.joy.enable(false);
-    this.scene.sleep('Hud');
-    this.scene.launch('Story', {
-      kind: 'end',
-      done: () => {
-        this.scene.wake();
-        this.scene.wake('Hud');
-        this.state = 'play';
-        this.joy.enable(true);
-        this.world.p.safe = 2;
-        setMood('run');
-        this.events.emit('say', 'endless');
-      },
-    });
-    this.scene.sleep();
+    this.events.emit('say', 'endless');
   }
 
   private die(): void {
@@ -642,7 +591,9 @@ export class RunScene extends Phaser.Scene {
     this.drawLoot(t);
     this.drawFx();
     for (let i = 0; i < this.gateGlow.length; i++)
-      this.gateGlow[i].setAlpha(0.42 + 0.12 * Math.sin(t * 3 + i * 1.9));
+      this.gateGlow[i].setAlpha(0.22 + 0.1 * Math.sin(t * 3 + i * 1.9));
+    for (let i = 0; i < this.sconces.length; i++)
+      this.sconces[i].setFrame(FLAME[Math.floor(t * 15 + i * 1.7) % FLAME_FRAMES]);
   }
 
   private drawTorches(t: number): void {
@@ -652,11 +603,12 @@ export class RunScene extends Phaser.Scene {
       const l = this.lamps[i];
       f.setVisible(ts[i].lit);
       l.setVisible(ts[i].lit);
+      this.dark[i].setVisible(!ts[i].lit);
       if (!ts[i].lit) continue;
-      f.setPosition(ts[i].x, ts[i].y - 42);
-      f.setFrame(FLAME[Math.floor(t * 11 + i * 2.3) % FLAME_FRAMES]).setScale(SCALE.flame_0);
+      f.setPosition(ts[i].x, ts[i].y - 38);
+      f.setFrame(FLAME[Math.floor(t * 15 + i * 2.3) % FLAME_FRAMES]).setScale(SCALE.flame_0);
       const k = Math.sin(t * 9 + i * 2.1) * Math.sin(t * 5.3 + i);
-      l.setAlpha(0.5 + 0.08 * k).setScale(SCALE.light * (1.9 + 0.08 * k));
+      l.setAlpha(0.2 + 0.07 * k).setScale(SCALE.light * (1.9 + 0.1 * k), SCALE.light * (1.6 + 0.08 * k));
     }
   }
 
@@ -1056,7 +1008,7 @@ export class RunScene extends Phaser.Scene {
       if (b.kind === 0) {
         s.setTexture(SLASH_KEY, WAVE_FRAME)
           .setOrigin(0.5)
-          .setScale(b.r / 40);
+          .setScale((b.r / 40) * WAVE_SCALE);
         s.setAlpha(Math.min(1, b.t * 5));
       } else {
         s.setTexture(ATLAS, BALL[Math.floor(t * 12 + i) % BALL_FRAMES])

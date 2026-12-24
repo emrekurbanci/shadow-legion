@@ -1,15 +1,15 @@
 import Phaser from 'phaser';
 import { buildAtlas } from '../art/atlas';
-import { buildFilm } from '../art/film';
+import { buildFilm, loadBands } from '../art/film';
 import { buildFont } from '../art/font';
-import { keyArt, vistaArt } from '../art/gallery';
 import { loadBosses, loadMobs } from '../art/mobs';
+import { FRONT, picture, STAGE } from '../art/pictures';
 import { buildScenery } from '../art/scenery';
-import { generateSlash } from '../art/slash';
+import { loadSlash } from '../art/slash';
 import { CSS, VIEW } from '../config';
 import { params } from '../params';
 import { text } from '../ui/kit';
-import { preloadHero } from '../ui/Hero3D';
+import { hero3dReady, preloadHero } from '../ui/Hero3D';
 import { uiCamera } from '../ui/view';
 
 /** Efektler, simgeler ve fonlar açılışta kodla çizilir; üç boyutlu şövalye ve iblis kareleri iner. */
@@ -36,26 +36,29 @@ export class LoadScene extends Phaser.Scene {
   private async work(bar: (k: number) => void): Promise<void> {
     const pause = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
     // Model çizimlerle aynı anda iner
-    const model = Promise.all([preloadHero(), loadMobs(this)]);
+    const model = Promise.all([
+      preloadHero(),
+      loadMobs(this),
+      picture(this, STAGE.key),
+      picture(this, FRONT.key),
+      loadSlash(this),
+      loadBands(this),
+      picture(this, 'props'),
+      ...['sky', 'city', 'cloud'].map((k) => picture(this, k)),
+    ]);
     // Başlık yazı tipi hazır olmadan metin ölçülmesin
     await Promise.race([
       Promise.all(['600 24px Cinzel', '800 24px Cinzel'].map((f) => document.fonts.load(f, 'AĞŞİ'))),
       new Promise((r) => setTimeout(r, 1500)),
     ]).catch(() => undefined);
-    await buildAtlas(this, (k) => bar(k * 0.7));
-    const rest = [
-      ...buildScenery(this),
-      ...buildFilm(this),
-      () => generateSlash(this),
-      () => buildFont(this),
-      ...(params.bot ? [] : [...vistaArt(this, 'night'), ...keyArt(this)]),
-    ];
+    await model;
+    await buildAtlas(this, !hero3dReady(), (k) => bar(0.6 + k * 0.3));
+    const rest = [...buildScenery(this, !hero3dReady()), ...buildFilm(this), () => buildFont(this)];
     for (let i = 0; i < rest.length; i++) {
       rest[i]();
-      bar(0.7 + (0.3 * (i + 1)) / rest.length);
+      bar(0.9 + (0.1 * (i + 1)) / rest.length);
       await pause();
     }
-    await model;
     void loadBosses(this);
   }
 }

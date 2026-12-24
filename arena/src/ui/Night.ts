@@ -1,0 +1,192 @@
+import Phaser from 'phaser';
+import { SCALE } from '../art/atlas';
+import { VIEW } from '../config';
+import { HeroModel, type HeroFile } from '../hero3d/Model';
+import { heroFile } from './Hero3D';
+import { pose, type Pose } from '../hero3d/rig';
+import { icon } from './kit';
+import { view } from './view';
+
+type Img = Phaser.GameObjects.Image;
+const cx = VIEW.w / 2;
+
+/** Kızıl aylı gök, gotik şehir ve kayan bulutlar (boyalı resimler: forge3d/arena/sky.c). */
+export class Night {
+  private readonly sky: Img;
+  private readonly city: Img;
+  private readonly far: Phaser.GameObjects.TileSprite;
+  private readonly near: Phaser.GameObjects.TileSprite;
+
+  constructor(scene: Phaser.Scene, depth: number) {
+    // Resim 1600 birim enindedir; daha geniş ekranda büyütülür
+    const k = Math.max(1, (view.w + 40) / 1600);
+    this.sky = scene.add
+      .image(cx, 0, 'sky')
+      .setOrigin(0.5, 0.33)
+      .setScale(k / 1.2)
+      .setPosition(cx, 330)
+      .setDepth(depth);
+    const strip = (y: number, a: number, d: number, s: number): Phaser.GameObjects.TileSprite =>
+      scene.add
+        .tileSprite(cx, y, view.w + 40, 300, 'cloud')
+        .setAlpha(a)
+        .setTileScale(s, 1)
+        .setDepth(depth + d);
+    this.far = strip(610, 0.75, 0.1, 1);
+    this.city = scene.add
+      .image(cx, 1010, 'city')
+      .setOrigin(0.5, 1)
+      .setScale(k / 1.2)
+      .setDepth(depth + 0.2);
+    this.near = strip(800, 0.8, 0.3, 1.25);
+  }
+
+  /** `drift`: ağır kamera salınımı (birim). */
+  update(t: number, drift = 0): void {
+    this.sky.x = cx + drift * 0.15;
+    this.city.x = cx + drift * 0.5;
+    this.far.tilePositionX = t * 7 - drift * 0.3;
+    this.near.tilePositionX = t * 19 - drift;
+  }
+}
+
+/** Kılıcı önüne dikmiş bekler. */
+const VIGIL = (t: number): Pose => {
+  const b = Math.sin(t * 1.7);
+  const c = Math.sin(t * 1.7 - 0.8);
+  return pose({
+    hip: [0.006 * Math.sin(t * 0.8), 0.95 + 0.004 * b, 0],
+    hipR: [0, -0.2, 0],
+    chest: [-0.018 * b, 0.1, 0],
+    head: [0.05 + 0.014 * c, 0.05 + 0.05 * Math.sin(t * 0.43), 0.02 * Math.sin(t * 0.31)],
+    RH: [-0.04, 1.06 + 0.005 * c, 0.3],
+    blade: [0, -1, 0.03],
+    edge: [1, 0, 0],
+    elR: [-1, -0.1, -0.2],
+    LH: [0.05, 1.12 + 0.005 * c, 0.3],
+    elL: [1, -0.1, -0.2],
+    RF: [-0.15, 0.141, -0.02],
+    RFr: [0, -0.3, 0],
+    LF: [0.15, 0.141, 0.02],
+    LFr: [0, 0.3, 0],
+    grip: [0, 0.03, 0.9],
+  });
+};
+
+/** Menüde duran üç boyutlu şövalye: saçı ve pelerini rüzgârda. Kendi tuvaline çizilir. */
+export class Stand {
+  readonly im: Img | null = null;
+  private readonly model: HeroModel | null = null;
+  private readonly src: Phaser.Textures.TextureSource | null = null;
+  private readonly line: number = 1;
+  private t = 0;
+  private skip = 0;
+
+  constructor(
+    private readonly scene: Phaser.Scene,
+    x: number,
+    y: number,
+    /** Metre başına birim */
+    upm: number,
+    depth: number,
+    private readonly yaw = 0.2,
+  ) {
+    const f: HeroFile | null = heroFile();
+    if (!f) return;
+    const px = Math.min(1.5, view.k * 0.75);
+    this.line = px;
+    const m = new HeroModel(f, px, upm, 0.07, { w: 2.5, up: 1.95, down: 0.32 });
+    this.model = m;
+    // Ay arkada: gövdenin yarısı gölgede, kenarları kızıl parlar
+    m.light.set(-0.72, 0.5, 0.42).normalize();
+    m.rim1.set(0.8, 0.35, -0.5).normalize();
+    m.rim1C[0] = 1.15;
+    m.rim1C[1] = 0.42;
+    m.rim1C[2] = 0.2;
+    m.rim2.set(-0.8, 0.3, -0.5).normalize();
+    m.rim2C[0] = 0.35;
+    m.rim2C[1] = 0.12;
+    m.rim2C[2] = 0.3;
+    const c = m.canvas;
+    const key = 'stand3d';
+    if (scene.textures.exists(key)) scene.textures.remove(key);
+    const tex = scene.textures.create(key, c as unknown as HTMLImageElement, c.width, c.height)!;
+    tex.add('__BASE', 0, 0, 0, c.width, c.height);
+    this.src = tex.source[0];
+    this.im = scene.add
+      .image(x, y, key)
+      .setOrigin(m.ox, m.oy)
+      .setScale(1 / px)
+      .setDepth(depth);
+    // Pelerin ve saç yerleşmiş başlasın
+    for (let i = 0; i < 90; i++) this.step(1 / 60);
+    this.draw();
+    scene.events.once('shutdown', () => this.destroy());
+  }
+
+  private step(dt: number): void {
+    this.t += dt;
+    const { t } = this;
+    const m = this.model!;
+    m.wind.set(8.5 + 3 * Math.sin(t * 0.8) + 2 * Math.sin(t * 2.3), 1.4 + Math.sin(t * 1.3), -1.2);
+    m.glow = 0.45 + 0.3 * Math.sin(t * 1.7);
+    m.step(dt, VIGIL(t), this.yaw, 0, 0);
+  }
+  private draw(): void {
+    this.model!.draw(this.line);
+    this.src!.update();
+  }
+  update(dt: number): void {
+    if (!this.model) return;
+    this.step(Math.min(dt, 1 / 30));
+    // Büyük tuval: zayıf cihazda iki karede bir
+    if (view.k < 1.6 && this.skip++ % 2) return;
+    this.draw();
+  }
+  destroy(): void {
+    this.model?.destroy();
+    if (this.scene.textures.exists('stand3d')) this.scene.textures.remove('stand3d');
+  }
+}
+
+/** Havada süzülen közler ya da ışık tozları. */
+export class Motes {
+  private readonly list: { im: Img; x: number; y: number; s: number; ph: number }[];
+
+  constructor(
+    scene: Phaser.Scene,
+    n: number,
+    tint: number,
+    depth: number,
+    private readonly up: number,
+    size = 1,
+  ) {
+    this.list = Array.from({ length: Math.round(n * Math.min(2, view.w / VIEW.w)) }, () => ({
+      im: icon(scene, 0, 0, 'light', 0.03).setTint(tint).setBlendMode(Phaser.BlendModes.ADD).setDepth(depth),
+      x: (Math.random() - 0.5) * (view.w + 80),
+      y: Math.random() * VIEW.h,
+      s: (0.35 + Math.random()) * size,
+      ph: Math.random() * 7,
+    }));
+  }
+
+  update(t: number, dt: number): void {
+    const { up } = this;
+    for (const p of this.list) {
+      p.y -= up * (0.4 + p.s) * dt;
+      p.x += Math.sin(t * 0.9 + p.ph) * 16 * dt + up * 0.12 * dt;
+      if (p.y < -10) {
+        p.y = VIEW.h + 10;
+        p.x = (Math.random() - 0.5) * (view.w + 80);
+      }
+      p.im
+        .setPosition(cx + p.x, p.y)
+        .setScale(SCALE.light * 0.075 * p.s)
+        .setAlpha(0.55 + 0.45 * Math.sin(t * 5 + p.ph * 3));
+    }
+  }
+
+  destroy(): void {
+    for (const p of this.list) p.im.destroy();
+  }
+}
