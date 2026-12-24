@@ -1,7 +1,11 @@
 import Phaser from 'phaser';
+import { loadLand } from '../art/lands';
+import { loadArena } from '../art/pictures';
+import { arenaNow } from '../arenas';
 import { setMood } from '../audio';
 import { CSS, FORGE, forgeCost, VIEW } from '../config';
 import { t } from '../i18n';
+import { biomeOf } from '../lands';
 import { save } from '../save';
 import { button, fade, icon, plate, text, tile } from '../ui/kit';
 import { Motes, Night, Stand } from '../ui/Night';
@@ -25,6 +29,13 @@ export function purse(scene: Phaser.Scene): Phaser.GameObjects.Text {
   icon(scene, VIEW.w - w + 6, y, 'gem_3', 1.25);
   return tx;
 }
+
+/** Seçilen modun yeri: açık dünyada kalınan diyar, ötekilerde arena. İnerken kopan bağlantı beklenmez. */
+export const prepare = (scene: Phaser.Scene, day = false): Promise<unknown> =>
+  (!day && save.mode === 'hunt'
+    ? loadLand(scene, biomeOf(save.hunt.at))
+    : loadArena(scene, arenaNow(save))
+  ).catch(() => undefined);
 
 /** Koşuya başla. Hikâye ilk koşudan sonra, bir kez oynar: oyuncu önce dövüşü tadar. */
 export function startRun(scene: Phaser.Scene, day = false): void {

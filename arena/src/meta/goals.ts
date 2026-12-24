@@ -24,7 +24,10 @@ export type Metric =
   | 'dash'
   | 'ult'
   | 'torches'
-  | 'days';
+  | 'days'
+  /** Açık Dünya: açılan diyar, zincirle yutulan canavar */
+  | 'land'
+  | 'eaten';
 
 export interface Reward {
   card?: CardId;
@@ -85,6 +88,13 @@ export const GOALS: readonly Goal[] = [
   g('moon', 3, { gold: 800 }),
   g('moon', 6, { gold: 1500 }),
   g('moon', 10, { gold: 3000 }),
+  g('eaten', 50, { gold: 120 }),
+  g('land', 2, { gold: 200 }),
+  g('eaten', 500, { gold: 300 }),
+  g('land', 4, { gold: 400 }),
+  g('land', 7, { gold: 700 }),
+  g('land', 10, { gold: 1200 }),
+  g('land', 15, { gold: 2500 }),
 ];
 
 /** Süren ya da biten koşunun sayıları */
@@ -106,6 +116,8 @@ export interface Tally {
   dash: number;
   ult: number;
   torches: number;
+  land: number;
+  eaten: number;
 }
 export function tallyOf(w: World): Tally {
   const q = w.tally;
@@ -113,7 +125,8 @@ export function tallyOf(w: World): Tally {
   return {
     mode: w.mode,
     t: w.t,
-    lv: w.p.lv,
+    // Avda seviye bir koşunun değil, bütün avın birikimidir
+    lv: w.hunt ? 0 : w.p.lv,
     combo: w.comboBest,
     kills: w.kills,
     bosses: w.bossKills,
@@ -127,7 +140,34 @@ export function tallyOf(w: World): Tally {
     dash: q.dash,
     ult: q.ult,
     torches: q.torches,
+    land: w.hunt?.top ?? 0,
+    eaten: q.eaten,
   };
+}
+/** `was`tan bu yana olanlar: uzun süren avda arada bir kayda işlenir. */
+export function since(r: Tally, was: Tally | null): Tally {
+  if (!was) return r;
+  const out = { ...r };
+  for (const k of [
+    'kills',
+    'bosses',
+    'elites',
+    'chests',
+    'gold',
+    'evos',
+    'dash',
+    'ult',
+    'torches',
+    'eaten',
+  ] as const)
+    out[k] -= was[k];
+  const old = [...was.fell];
+  out.fell = r.fell.filter((id) => {
+    const i = old.indexOf(id);
+    if (i >= 0) old.splice(i, 1);
+    return i < 0;
+  });
+  return out;
 }
 
 /** Hedefin şu anki değeri; `r` süren koşu (kayda henüz işlenmemiş). */
@@ -152,6 +192,8 @@ export function valueOf(m: Metric, s: Save, r?: Tally): number {
       return s.champ + (r?.king ? 1 : 0);
     case 'days':
       return s.days;
+    case 'land':
+      return Math.max(s.hunt.top, r?.land ?? 0);
     case 'runs':
       return s.runs;
     default:

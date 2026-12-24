@@ -1,4 +1,4 @@
-import { ARENA, BOSS, DASH, E, ENEMIES, MOON, PLAYER, SOUL, type Attack } from '../config';
+import { BOSS, DASH, E, ENEMIES, MOON, PLAYER, SOUL, type Attack } from '../config';
 import { fireball, hurt, MAX_R, orb, slashWave, strike } from './combat';
 import type { Enemy, Zone } from './entities';
 import { EV } from './events';
@@ -582,7 +582,7 @@ export function bossAi(w: World, e: Enemy, dx: number, dy: number, d: number, dt
     const s = e.ph > 0.5 ? 1 : -1;
     e.x += (dx * back - dy * s * 0.6) * e.spd * dt;
     e.y += (dy * back + dx * s * 0.6) * e.spd * dt;
-    if (Math.abs(e.x) > ARENA.hw - 70 || Math.abs(e.y) > ARENA.hh - 70) e.ph = (e.ph + 0.5) % 1;
+    if (!w.inside(e.x, e.y, -70)) e.ph = (e.ph + 0.5) % 1;
   }
   e.cd -= dt;
   if (e.cd <= 0) beginAttack(w, e, rage);

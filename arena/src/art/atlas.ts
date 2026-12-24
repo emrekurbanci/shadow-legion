@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { CARDS } from '../config';
-import { beam, cold, MENU_ICONS, orb, rock, slit, web } from './hazards';
+import { beam, cold, hook, link, MENU_ICONS, orb, rock, slit, web } from './hazards';
 import { bolt, chest, coin, crystal, healOrb, ICONS, shard, softDot, star } from './items';
 import { FRAMES, foreArm, heroine, poseOf, upperArm, type Mode } from './heroine';
 import { ula } from './ula';
@@ -103,6 +103,24 @@ function jobs(props: CanvasImageSource, lamps: CanvasImageSource, flat: boolean)
     one('shard', [-16, -24, 16, 22], shard),
     one('orb', square(22), orb),
     one('rock', square(38), rock, 1.6),
+    one('link', [-3, -8, 27, 8], link),
+    one('hook', [-13, -27, 32, 27], hook),
+    // Canavar özü: beyaz; hangi güce gidiyorsa o renge boyanır
+    one('ess', square(15), (c) => {
+      softDot(c, 15, [
+        [0, 0.95],
+        [0.34, 0.5],
+        [1, 0],
+      ]);
+      c.fillStyle = '#fff';
+      c.beginPath();
+      c.moveTo(0, -9);
+      c.quadraticCurveTo(1.4, -1.4, 7.5, 0);
+      c.quadraticCurveTo(1.4, 1.4, 0, 9);
+      c.quadraticCurveTo(-1.4, 1.4, -7.5, 0);
+      c.quadraticCurveTo(-1.4, -1.4, 0, -9);
+      c.fill();
+    }),
     one('web', square(102), web, 1),
     one('beam', [0, -26, 128, 26], beam, 0.75),
     one('slit', [-128, -19, 128, 19], slit, 1),

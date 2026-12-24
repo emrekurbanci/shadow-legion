@@ -46,6 +46,39 @@ export function web(c: Ctx): void {
   }
 }
 
+/** Zincirin iki halkası: sola dayalı 24 birim, uç uca dizilir. */
+export function link(c: Ctx): void {
+  const steel = { base: '#b79bff', shade: '#5a3ab0', light: '#ece2ff' };
+  const face = new Path2D();
+  face.ellipse(7, 0, 8.6, 5.6, 0, 0, TAU);
+  face.ellipse(7, 0, 4.6, 2.2, 0, 0, TAU, true);
+  draw(c, [{ path: limb(14, 0, 23, 0, 2.2, 2.2), ...steel }], 1.3, '#1c0f3a');
+  draw(c, [{ path: face, ...steel }], 1.3, '#1c0f3a');
+}
+/** Zincirin ucu: sağa bakan çift tırnaklı kanca. */
+export function hook(c: Ctx): void {
+  const steel = { base: '#d3bfff', shade: '#6a4ac8', light: '#ffffff' };
+  const parts = [1, -1].map((s) => ({
+    path: blob(
+      [
+        [-8, 0],
+        [2, s * 3],
+        [6, s * 12],
+        [17, s * 14],
+        [27, s * 5],
+        [21, s * 19],
+        [8, s * 22],
+        [-3, s * 13],
+      ],
+      0.7,
+    ),
+    ...steel,
+  }));
+  for (const p of parts) glow(c, p.path, '#8a5aff', '#a06aff', 9);
+  draw(c, [...parts, { path: oval(-4, 0, 6.5), ...steel }], 1.8, '#1c0f3a');
+  glow(c, oval(-4, 0, 2.6), '#ffffff', '#c79bff', 6);
+}
+
 /** Kan ışını: sola dayalı 128 birimlik parça; çekirdeği ak, kenarı kızıl. */
 export function beam(c: Ctx): void {
   const g = c.createLinearGradient(0, -26, 0, 26);
@@ -306,6 +339,116 @@ export const MENU_ICONS = {
     c.fill(oval(0, 25, 9, 22));
     c.restore();
     draw(c, [{ path: limb(-25, 26, 25, 26, 3.2, 3.2), ...GOLD }], 1.6);
+  },
+  /** Gölge zinciri: halkalar ve ucundaki kanca */
+  chain(c: Ctx): void {
+    const steel = { base: '#c9b4ff', shade: '#6a4ac0', light: '#f2eaff' };
+    for (const [x, y, a] of [
+      [-21, 20, -0.75],
+      [-9, 8, -0.75],
+    ]) {
+      const ringPath = new Path2D();
+      ringPath.ellipse(x, y, 11, 7, a, 0, TAU);
+      ringPath.ellipse(x, y, 6, 2.8, a, 0, TAU, true);
+      draw(c, [{ path: ringPath, ...steel }], 1.8);
+    }
+    const claw = blob(
+      [
+        [-3, 3],
+        [4, -4],
+        [14, -9],
+        [15, -19],
+        [5, -23],
+        [-7, -16],
+        [-4, -28],
+        [10, -33],
+        [25, -26],
+        [27, -10],
+        [17, 1],
+        [8, 4],
+        [2, 10],
+      ],
+      0.75,
+    );
+    glow(c, claw, '#7a4ae0', '#a06aff', 10);
+    draw(c, [{ path: claw, ...steel }], 2.2);
+  },
+  /** Açık Dünya: katlanmış harita, üstünde yol ve hedef */
+  hunt(c: Ctx): void {
+    const w = 18;
+    for (const [i, base, shade] of [
+      [-1, '#ffe8b0', '#d8a860'],
+      [0, '#e8c888', '#b98a48'],
+      [1, '#ffe8b0', '#d8a860'],
+    ] as const) {
+      const [a, b] = [i % 2 ? 4 : -3, i % 2 ? -3 : 4];
+      const [l, r] = [i <= 0 ? a : b, i < 0 ? b : i === 0 ? b : a];
+      const p = poly([
+        [i * w - w / 2, -19 + l],
+        [i * w + w / 2, -19 + r],
+        [i * w + w / 2, 23 + r],
+        [i * w - w / 2, 23 + l],
+      ]);
+      draw(c, [{ path: p, base, shade }], 2);
+    }
+    c.setLineDash([5, 4]);
+    line(
+      c,
+      [
+        [-21, 17],
+        [-12, 6],
+        [0, 10],
+        [8, -2],
+      ],
+      3,
+      '#a8362a',
+    );
+    c.setLineDash([]);
+    // Hedef: kızıl iğne
+    const pin = blob(
+      [
+        [13, 4],
+        [4, -14],
+        [6, -25],
+        [13, -29],
+        [20, -25],
+        [22, -14],
+      ],
+      0.8,
+    );
+    draw(c, [{ path: pin, base: '#ff4a52', shade: '#a81432', light: '#ff9a90' }], 2.2);
+    draw(c, [{ path: oval(13, -19, 4.4), base: '#ffffff' }], 1.2);
+  },
+  /** Kamp ateşi */
+  home(c: Ctx): void {
+    for (const s of [-1, 1])
+      draw(c, [{ path: limb(s * -20, 25, s * 16, 15, 4.4, 4), base: '#a8683c', shade: '#6a3a26' }], 2);
+    const fire: Pt[] = [
+      [0, 17],
+      [-15, 10],
+      [-16, -4],
+      [-7, -12],
+      [-6, -28],
+      [5, -18],
+      [9, -8],
+      [16, -6],
+      [15, 9],
+    ];
+    glow(c, blob(fire, 0.8), '#ff8a2a', '#ff6a1a', 12);
+    draw(c, [{ path: blob(fire, 0.8), base: '#ff9a3a', shade: '#e0481c' }], 2);
+    c.fillStyle = '#ffe9a0';
+    c.fill(
+      blob(
+        [
+          [0, 15],
+          [-8, 8],
+          [-3, -6],
+          [3, -1],
+          [8, 8],
+        ],
+        0.8,
+      ),
+    );
   },
   /** Güneş: her gün değişen savaş */
   sun(c: Ctx): void {

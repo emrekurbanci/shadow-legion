@@ -65,7 +65,8 @@ test('Shadowfall Arena: ilk koşudan sonra film oynar, sonuçta hedefler görün
   await page.keyboard.press('Enter');
   await active(page, 'Modes');
   await page.waitForTimeout(600);
-  await page.keyboard.press('Enter');
+  // Yeni mod (Açık Dünya) seçili gelir; altındaki Hayatta Kal
+  for (const k of ['ArrowDown', 'Enter']) await page.keyboard.press(k);
   await active(page, 'Story');
   await page.waitForTimeout(1500);
   await page.keyboard.press('Enter');
@@ -104,7 +105,7 @@ test('Shadowfall Arena: savaş seçimi, bahçede 3 Dakika başlar', async ({ pag
   await active(page, 'Modes');
   await page.waitForTimeout(500);
   // Bahçeyle açılır; bir sağdaki kilitli yer (Gök Tapınağı) başlatmaz
-  for (const k of ['ArrowRight', 'Enter']) await page.keyboard.press(k);
+  for (const k of ['ArrowDown', 'ArrowRight', 'Enter']) await page.keyboard.press(k);
   await page.waitForTimeout(600);
   expect(await page.evaluate('window.__GAME.scene.isActive("Modes")')).toBe(true);
   for (const k of ['ArrowLeft', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'Enter']) await page.keyboard.press(k);
@@ -126,11 +127,51 @@ test('Shadowfall Arena: Günün Savaşı kendi yeri ve kurallarıyla başlar', a
   await page.keyboard.press('Enter');
   await active(page, 'Modes');
   await page.waitForTimeout(500);
-  for (const k of ['ArrowDown', 'Enter']) await page.keyboard.press(k);
+  for (const k of ['ArrowDown', 'ArrowDown', 'Enter']) await page.keyboard.press(k);
   await active(page, 'Run');
   const got = await page.evaluate(
     '({ day: __SFA.run.day.arena === __SFA.run.place.id, cards: __SFA.world.picks.reduce((a, b) => a + b, 0) })',
   );
   expect(got).toEqual({ day: true, cards: 2 });
+  expect(errors).toEqual([]);
+});
+
+test('Shadowfall Arena: Açık Dünya kampta başlar, avlanan güç kayda geçer, diyar değişir', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const errors = watch(page);
+  await keep(page, { film: true, runs: 4, best: { t: 40 } });
+  await page.goto('./arena/?debug=1&lang=tr');
+  await active(page, 'Menu');
+  await page.waitForTimeout(800);
+  await page.keyboard.press('Enter');
+  await active(page, 'Modes');
+  await page.waitForTimeout(500);
+  await page.keyboard.press('Enter');
+  await active(page, 'Run');
+  await later(page, 0.5);
+  const at = await page.evaluate(
+    '({ mode: __SFA.world.mode, biome: __SFA.world.land.biome.id, haven: __SFA.world.land.haven, n: __SFA.world.enemies.count > 5 })',
+  );
+  expect(at).toEqual({ mode: 'hunt', biome: 'garden', haven: true, n: true });
+  // Güç alır, ikinci diyarı açar, kapıdan geçer
+  await page.evaluate('__SFA.world.feed(0, 500); __SFA.world.hunt.top = 2; __SFA.run.travel(2);');
+  await page.waitForFunction('__SFA.run.state === "play" && __SFA.world.land.tier === 2', undefined, {
+    timeout: 60_000,
+  });
+  await page.waitForTimeout(1500);
+  await page.keyboard.press('q');
+  await page.keyboard.press('p');
+  await page.waitForTimeout(600);
+  const kept = await page.evaluate(
+    () =>
+      (JSON.parse(localStorage.getItem('sfa_save') ?? '{}') as { hunt: { at: number; sl: number[] } }).hunt,
+  );
+  expect(kept.at).toBe(2);
+  expect(kept.sl[0]).toBeGreaterThan(3);
+  await page.evaluate('__SFA.run.quit()');
+  await active(page, 'Results');
+  await page.waitForTimeout(1200);
   expect(errors).toEqual([]);
 });

@@ -62,4 +62,25 @@ export const EV = {
   SHADE: 48,
   /** Şövalye düştü ama kalkacak */
   FALL: 49,
+  // Açık Dünya
+  /** Zincir fırladı (v = açı), bir ava saplandı, av yutuldu (v = tür) */
+  CHAIN: 50,
+  HOOK: 51,
+  EAT: 52,
+  /** Güç arttı (v = hangi güç) */
+  GROW: 53,
+  /** Mühür kırıldı (v = kaçıncı) */
+  SEAL: 54,
+  /** Sürü şövalyeyi gördü */
+  ALERT: 55,
+  /** Kapıya basıldı (v: 0 kampın kapısı, 1 sonraki diyarın kapısı, 2 çadır) */
+  GATE: 56,
+  /** Gizli sandık açıldı */
+  LOOT: 57,
+  /** Bekçi devrildi, kapı açıldı (v = diyar) */
+  LAND: 58,
+  /** Kampa dönüldü */
+  HOME: 59,
+  /** Öz toplandı (v = güç) */
+  ESS: 60,
 } as const;

@@ -77,5 +77,13 @@ export function safeTop(): number {
   return view.top + Math.max(0, (px - (innerHeight - view.h * s) / 2) / s);
 }
 
+/** Büyük sayılar kısalır: 12.4K, 3.1M */
+export function short(v: number): string {
+  if (v < 10_000) return String(Math.round(v));
+  let i = -1;
+  for (; v >= 1000 && i < 3; i++) v /= 1000;
+  return `${v < 100 ? v.toFixed(1) : Math.round(v)}${'KMBT'[i]}`;
+}
+
 export const fmt = (sec: number): string =>
   `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;

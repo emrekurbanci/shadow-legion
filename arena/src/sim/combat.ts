@@ -20,7 +20,7 @@ import { dropAt, dropGem } from './drops';
 import { spawnAt } from './enemies';
 import type { Enemy } from './entities';
 import { EV } from './events';
-import { body, cut, embers, flash, lightning, number, ring, smoke, sparks } from './fx';
+import { body, cut, embers, swallowed, flash, lightning, number, ring, smoke, sparks } from './fx';
 import type { World } from './World';
 
 const TAU = Math.PI * 2;
@@ -29,7 +29,7 @@ export const MAX_R = 62;
 /** Oyuncuya hasar. Atılırken ve darbeden hemen sonra dokunulmaz. */
 export function hurt(w: World, dmg: number, src: number): boolean {
   const p = w.p;
-  if (p.inv > 0 || p.safe > 0 || w.over) return false;
+  if (p.inv > 0 || p.safe > 0 || w.over || w.land?.haven) return false;
   p.hp -= dmg * w.dmgMul * (1 - w.st.armor);
   p.inv = PLAYER.invSec;
   w.killer = src;
@@ -57,7 +57,8 @@ export function strike(
   // Havadaki boss'a yalnız ulti yetişir
   if (!e.active || (e.z > 40 && w.ultT < 0)) return;
   const crit = canCrit && w.rng.next() < w.st.crit;
-  let d = dmg * (crit ? SLASH.critMul : 1);
+  if (!e.awake) w.land?.wake(w, e);
+  let d = dmg * (crit ? w.st.critMul : 1);
   const def = ENEMIES[e.type];
   // Muhafızın önünden gelen darbe kalkanda kalır; tam tur, atılma ve ulti kalkanı aşar
   if (e.type === E.guard && canCrit && e.act !== 2 && !w.p.slashFin && w.p.dashT <= 0) {
@@ -99,7 +100,8 @@ export function kill(w: World, e: Enemy, kx = 0, ky = 0): void {
   w.byType[e.type]++;
   if (w.p.dashT > 0) w.tally.dash++;
   if (w.ultT >= 0) w.tally.ult++;
-  body(w, e, kx, ky);
+  if (e.eaten) swallowed(w, e);
+  else body(w, e, kx, ky);
   sparks(w, e.x, e.y - def.tall * 0.4, def.color, boss ? 40 : big ? 14 : 7, big ? 260 : 190, big ? 1.5 : 1);
   smoke(w, e.x, e.y - def.tall * 0.25, 0x2a1030, big ? 6 : 1, big ? 1.8 : 1);
   embers(w, e.x, e.y - def.tall * 0.45, boss ? 40 : big ? 12 : 4, def.tall * e.scale * 0.6);
@@ -110,11 +112,14 @@ export function kill(w: World, e: Enemy, kx = 0, ky = 0): void {
     w.bossKills++;
     w.bossDown = w.t;
     w.absorb(e.type);
-    for (let i = 0; i < 14; i++) dropAt(w, 1, e.x, e.y, Math.ceil(def.xp / 14), 190);
-    for (let i = 0; i < 8; i++) dropAt(w, 3, e.x, e.y, Math.round((def.gold ?? 40) / 8), 170);
+    if (w.land) w.land.spoils(w, e);
+    else {
+      for (let i = 0; i < 14; i++) dropAt(w, 1, e.x, e.y, Math.ceil(def.xp / 14), 190);
+      for (let i = 0; i < 8; i++) dropAt(w, 3, e.x, e.y, Math.round((def.gold ?? 40) / 8), 170);
+      // Boss Yarışı'nda her boss'tan zaten bir sandık daha düşer
+      dropAt(w, 4, e.x + 10, e.y, w.chest(w.mode === 'boss' ? 1 : 3), 40);
+    }
     dropAt(w, 2, e.x - 20, e.y, 0, 60);
-    // Boss Yarışı'nda her boss'tan zaten bir sandık daha düşer
-    dropAt(w, 4, e.x + 10, e.y, w.chest(w.mode === 'boss' ? 1 : 3), 40);
     ring(w, e.x, e.y - 30, 330, def.color, 0.6);
     flash(w, e.x, e.y - 50, 5, 0xffffff, 0.3);
     w.ev.push(EV.BOSS_DEAD, e.x, e.y, e.type);
@@ -123,12 +128,17 @@ export function kill(w: World, e: Enemy, kx = 0, ky = 0): void {
       w.ev.push(EV.CHAMPION, e.x, e.y);
     }
     w.sweep(e);
+    if (w.land) w.advance();
     if (w.mode === 'boss') {
       w.round++;
       w.restT = DUEL.rest;
       dropAt(w, 4, e.x - 14, e.y + 8, 1, 60);
       w.ev.push(EV.REST, e.x, e.y, w.round);
     }
+  } else if (w.land) {
+    w.hunt!.kills++;
+    w.land.lost(w, e);
+    w.land.spoils(w, e);
   } else if (e.type === E.gold) {
     // Hazine iblisi: çuvalı patlar
     for (let i = 0; i < 10; i++) dropAt(w, 3, e.x, e.y, Math.ceil((def.gold ?? 40) / 10), 150);
@@ -147,11 +157,13 @@ export function kill(w: World, e: Enemy, kx = 0, ky = 0): void {
     if (r < DROP.heal) dropAt(w, 2, e.x, e.y, 0, 40);
     else if (r < DROP.heal + DROP.coin) dropAt(w, 3, e.x, e.y, 1 + Math.floor(w.age / 150), 40);
   }
-  const { x, y, type, elite, scale } = e;
+  const { x, y, type, elite, scale, eaten } = e;
   w.enemies.release(e);
   combo(w);
   w.feast();
   if (w.sweeping) return;
+  // Yutulan geride bir şey bırakmaz
+  if (eaten) return;
   if (type === E.split) burst(w, x, y, elite, scale);
   // Kor Kafa kesilince de patlar: bu kez yalnız iblisleri yakar
   else if (type === E.wisp) w.fuses.push(x, y, 0.14);
@@ -232,7 +244,7 @@ export function updateCombo(w: World, dt: number): void {
   ring(w, p.x, p.y, COMBO.r, 0x5ff0ff, 0.45);
   ring(w, p.x, p.y, COMBO.r * 0.7, 0xffffff, 0.3);
   flash(w, p.x, p.y - 20, 3, 0x9ff6ff, 0.22);
-  area(w, p.x, p.y, COMBO.r, (COMBO.dmg + COMBO.perLv * p.lv) * w.st.dmg, SLASH.knock * 1.5);
+  area(w, p.x, p.y, COMBO.r, (COMBO.dmg + COMBO.perLv * w.lvl) * w.st.dmg, SLASH.knock * 1.5);
 }
 
 /** Dairesel alan hasarı. */

@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 
 /** Sayılar için bitmap yazı: harfler açılışta bir kez çizilir, her karede değişmesi bedavadır. */
 export const FONT = 'sfa_font';
-const CHARS = ' 0123456789:/+-x%.,';
+const CHARS = ' 0123456789:/+-x%.,!KMBT';
 const SIZE = 48;
 
 export function buildFont(scene: Phaser.Scene): void {

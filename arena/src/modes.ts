@@ -1,6 +1,6 @@
-/** Oyun modları: dalgalara dayan, boss yarışı, üç dakika. */
-export type ModeId = 'war' | 'boss' | 'fury';
-export const MODE_IDS: readonly ModeId[] = ['war', 'boss', 'fury'];
+/** Oyun modları: açık dünya, dalgalara dayan, boss yarışı, üç dakika. */
+export type ModeId = 'hunt' | 'war' | 'boss' | 'fury';
+export const MODE_IDS: readonly ModeId[] = ['hunt', 'war', 'boss', 'fury'];
 
 /** 3 Dakika: süre dolana kadar en çok iblis. Zorluk saati oyununkinden hızlı akar. */
 export const FURY = {

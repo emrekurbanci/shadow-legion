@@ -1,6 +1,7 @@
 import { ARENA_IDS, type ArenaId } from './arenas';
-import { BOSS_IDS, ENEMIES, FORGE, MOON, type BossId, type ForgeId } from './config';
+import { BOSS_IDS, CARDS, ENEMIES, FORGE, MOON, type BossId, type ForgeId } from './config';
 import { addDay, claimQuests, DAY_WAR, turnDay, type Quest } from './meta/daily';
+import { ESS, newHunt, type HuntSave } from './lands';
 import { claim, GOALS, pending, soulSlots, type Goal, type Metric, type Tally } from './meta/goals';
 import { MODE_IDS, type ModeId } from './modes';
 import { NO_FORGE, type ForgeLevels } from './sim/stats';
@@ -16,6 +17,7 @@ const STATS = [
   'dash',
   'ult',
   'torches',
+  'eaten',
   'combo',
   'lv',
 ] as const;
@@ -41,6 +43,8 @@ export interface Save {
   /** Son seçilen yer ('' = henüz seçmedi) ve mod */
   arena: ArenaId | '';
   mode: ModeId;
+  /** Açık Dünya: bütün oturumlarda süren av */
+  hunt: HuntSave;
   /** Öteki modların rekorları: devrilen boss (ve sonuncusunun devrildiği an), 3 dakikada leş */
   rec: { boss: { n: number; t: number }; fury: number };
   stat: Stat;
@@ -84,6 +88,7 @@ export const newSave = (): Save => ({
   film: false,
   arena: '',
   mode: 'war',
+  hunt: newHunt(),
   rec: { boss: { n: 0, t: 0 }, fury: 0 },
   stat: zero(),
   souls: {},
@@ -142,6 +147,25 @@ export function parseSave(txt: string | null): Save {
   s.worn = [...new Set(list(raw.worn))]
     .filter((id): id is BossId => (s.souls[id as BossId] ?? 0) > 0)
     .slice(0, soulSlots(s));
+  const hu = obj(raw.hunt);
+  const h = s.hunt;
+  const int = (v: unknown, d: number): number => Math.floor(num(v, d));
+  const six = (v: unknown, f: (x: unknown) => number): number[] => ESS.map((_, i) => f(list(v)[i]));
+  h.lv = Math.max(1, int(hu.lv, 1));
+  h.xp = num(hu.xp, 0);
+  h.wait = Math.min(20, int(hu.wait, 0));
+  for (const c of CARDS) {
+    const n = Math.min(c.max, int(obj(hu.cards)[c.id], 0));
+    if (n > 0) h.cards[c.id] = n;
+  }
+  h.sl = six(hu.sl, (v) => int(v, 0));
+  h.ess = six(hu.ess, (v) => num(v, 0));
+  h.top = Math.max(1, int(hu.top, 1));
+  h.at = Math.max(1, Math.min(h.top, int(hu.at, 1)));
+  h.seals = [0, 1, 2].map((i) => list(hu.seals)[i] === true);
+  h.kills = int(hu.kills, 0);
+  h.eaten = int(hu.eaten, 0);
+  h.t = num(hu.t, 0);
   const m = obj(raw.moon);
   s.moon.won = Math.min(MOON.max, Math.floor(num(m.won, 0)));
   s.moon.on = Math.min(moonMax(s), Math.floor(num(m.on, 0)));
@@ -216,6 +240,9 @@ export interface RunResult {
   seen?: readonly string[];
   /** Günün Savaşı mıydı */
   day?: boolean;
+  /** Açık Dünya: açılan en uzak diyar, bu oturumda yutulan */
+  land?: number;
+  eaten?: number;
 }
 
 /** Koşu sonunda açılanlar */
@@ -231,15 +258,30 @@ export interface Spoils {
   moon: number;
 }
 
-/** Koşuyu bütün yönleriyle kayda işler: rekor, ruhlar, hedefler, günün görevleri. */
-export function reckon(s: Save, r: RunResult): Spoils {
+/**
+ * Koşuyu bütün yönleriyle kayda işler: rekor, ruhlar, hedefler, günün görevleri. `more`: aynı av sürüyor,
+ * yeni bir koşu sayılmaz.
+ */
+export function reckon(s: Save, r: RunResult, more = false): Spoils {
   const top = moonMax(s);
   const record = settle(s, r);
+  if (more) s.runs--;
   const out: Spoils = { record, goals: [], quests: [], bonus: 0, souls: [], moon: 0 };
   const q = r.tally;
   if (!q) return out;
   const { stat } = s;
-  for (const k of ['kills', 'bosses', 'elites', 'chests', 'gold', 'evos', 'dash', 'ult', 'torches'] as const)
+  for (const k of [
+    'kills',
+    'bosses',
+    'elites',
+    'chests',
+    'gold',
+    'evos',
+    'dash',
+    'ult',
+    'torches',
+    'eaten',
+  ] as const)
     stat[k] += q[k];
   stat.lv = Math.max(stat.lv, q.lv);
   stat.combo = Math.max(stat.combo, q.combo);
@@ -256,7 +298,7 @@ export function reckon(s: Save, r: RunResult): Spoils {
   out.goals = pending(s);
   out.bonus += claim(s, out.goals);
   turnDay(s);
-  addDay(s, q);
+  addDay(s, q, more);
   const d = claimQuests(s);
   out.quests = d.list;
   out.bonus += d.gold;
@@ -276,6 +318,8 @@ export function settle(s: Save, r: RunResult): boolean {
   if (r.mode !== 'war') {
     s.runs++;
     s.gold += r.gold;
+    // Avın rekoru, açılan diyardır: ilerlemesiyle birlikte zaten kayıtta
+    if (r.mode === 'hunt') return false;
     if (r.mode === 'fury') {
       const old = s.rec.fury;
       s.rec.fury = Math.max(old, r.kills);

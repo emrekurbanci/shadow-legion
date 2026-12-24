@@ -2,12 +2,14 @@ import Phaser from 'phaser';
 import { buildAtlas } from '../art/atlas';
 import { buildFilm, loadBands } from '../art/film';
 import { buildFont } from '../art/font';
+import { loadLand } from '../art/lands';
 import { loadMobs } from '../art/mobs';
 import { loadArena, picture } from '../art/pictures';
 import { arenaNow } from '../arenas';
 import { buildScenery } from '../art/scenery';
 import { loadSlash } from '../art/slash';
 import { CSS, VIEW } from '../config';
+import { biomeOf } from '../lands';
 import { params } from '../params';
 import { save } from '../save';
 import { text } from '../ui/kit';
@@ -48,6 +50,7 @@ export class LoadScene extends Phaser.Scene {
       loadSlash(this),
       loadBands(this),
       picture(this, 'props'),
+      ...(params.mode === 'hunt' ? [loadLand(this, biomeOf(save.hunt.at))] : []),
       ...['sky', 'city', 'cloud'].map((k) => picture(this, k)),
     ]);
     // Başlık yazı tipi hazır olmadan metin ölçülmesin

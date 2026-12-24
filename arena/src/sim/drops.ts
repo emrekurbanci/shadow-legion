@@ -6,29 +6,31 @@ import type { World } from './World';
 
 const TAU = Math.PI * 2;
 
-/** Yerden sıçrayarak düşen ganimet. kind: 0/1 kristal, 2 can, 3 altın, 4 rün sandığı */
-export function dropAt(w: World, kind: number, x: number, y: number, v: number, spread: number): void {
+/** Yerden sıçrayarak düşen ganimet. kind: 0/1 kristal, 2 can, 3 altın, 4 rün sandığı, 5 öz (`s` gücü) */
+export function dropAt(w: World, kind: number, x: number, y: number, v: number, spread: number, s = 0): void {
   const g = w.gems.acquire();
   if (!g) {
     // Havuz dolu: değeri doğrudan ver
     if (kind < 2) w.p.xp += v * w.xpMul;
     else if (kind === 3) w.gold += v * w.st.gold;
+    else if (kind === 5) w.feed(s, v);
     return;
   }
   const a = w.rng.next() * TAU;
-  const s = spread * (0.5 + w.rng.next() * 0.8);
+  const far = spread * (0.5 + w.rng.next() * 0.8);
   g.kind = kind;
+  g.s = s;
   g.x = x;
   g.y = y;
-  g.vx = Math.cos(a) * s * 2.4;
-  g.vy = Math.sin(a) * s * 2.4;
+  g.vx = Math.cos(a) * far * 2.4;
+  g.vy = Math.sin(a) * far * 2.4;
   g.v = v;
   g.pull = false;
   g.ph = w.rng.next() * TAU;
 }
 
-export function dropGem(w: World, x: number, y: number, v: number): void {
-  dropAt(w, v >= XP.big ? 1 : 0, x, y, v, 16);
+export function dropGem(w: World, x: number, y: number, v: number, big = v >= XP.big, spread = 16): void {
+  dropAt(w, big ? 1 : 0, x, y, v, spread);
 }
 
 export function updateDrops(w: World, dt: number): void {
@@ -41,9 +43,11 @@ export function updateDrops(w: World, dt: number): void {
     const dx = p.x - g.x;
     const dy = p.y - 12 - g.y;
     const d = Math.sqrt(dx * dx + dy * dy) || 0.001;
-    if (d < mag * (g.kind === 4 ? 0.7 : 1)) g.pull = true;
+    // Öz, sıçraması bitince nerede olursa olsun şövalyeye akar
+    if (d < mag * (g.kind === 4 ? 0.7 : 1) || (g.kind === 5 && Math.abs(g.vx) + Math.abs(g.vy) < 30))
+      g.pull = true;
     if (g.pull) {
-      const s = XP.fly + (g.kind === 4 ? -120 : 0);
+      const s = XP.fly + (g.kind === 4 ? -120 : g.kind === 5 ? 160 : 0);
       g.x += (dx / d) * s * dt;
       g.y += (dy / d) * s * dt;
     } else if (g.vx !== 0 || g.vy !== 0) {
@@ -61,12 +65,15 @@ export function updateDrops(w: World, dt: number): void {
       p.xp += g.v * w.xpMul;
       w.ev.push(EV.GEM, g.x, g.y, g.kind);
     } else if (g.kind === 2) {
-      p.hp = Math.min(p.maxHp, p.hp + PLAYER.healOrb * w.healMul);
+      p.hp = Math.min(p.maxHp, p.hp + PLAYER.healOrb * w.healMul * (w.land ? p.maxHp / 110 : 1));
       sparks(w, p.x, p.y - 20, 0x7dffb0, 8, 120);
       w.ev.push(EV.HEAL, g.x, g.y);
     } else if (g.kind === 3) {
       w.gold += g.v * w.st.gold;
       w.ev.push(EV.COIN, g.x, g.y, g.v);
+    } else if (g.kind === 5) {
+      w.feed(g.s, g.v);
+      w.ev.push(EV.ESS, g.x, g.y, g.s);
     } else {
       // Rün sandığı: tek seçim ya da ikramiye (üç, beş yükseltme birden)
       w.tally.chests++;
@@ -104,10 +111,12 @@ export function updateTorches(w: World, dt: number): void {
     sparks(w, t.x, t.y - 34, 0xffa23a, 14, 230, 1.2);
     smoke(w, t.x, t.y - 26, 0x3a3040, 4);
     const r = w.rng.next();
+    // Açık Dünya'da kristal ve altın yerin seviyesine göre
+    const k = w.land ? w.land.gain(w.land.level) : 1 + Math.floor(w.age / 60);
+    const c = w.land ? Math.ceil(w.land.goldK(w.land.level)) : 1 + Math.floor(w.age / 120);
     if (r < DROP.torchHeal) dropAt(w, 2, t.x, t.y, 0, 30);
-    else if (r < DROP.torchHeal + DROP.torchCoin)
-      for (let k = 0; k < 3; k++) dropAt(w, 3, t.x, t.y, 1 + Math.floor(w.age / 120), 50);
-    else for (let k = 0; k < 4; k++) dropAt(w, 0, t.x, t.y, 1 + Math.floor(w.age / 60), 50);
+    else if (r < DROP.torchHeal + DROP.torchCoin) for (let i = 0; i < 3; i++) dropAt(w, 3, t.x, t.y, c, 50);
+    else for (let i = 0; i < 4; i++) dropAt(w, 0, t.x, t.y, k, 50);
     w.ev.push(EV.TORCH, t.x, t.y);
   }
 }

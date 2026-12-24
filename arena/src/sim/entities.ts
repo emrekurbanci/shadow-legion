@@ -1,4 +1,5 @@
 import type { Poolable } from '../../../src/systems/Pools';
+import type { Pack } from './land';
 
 export class Enemy implements Poolable {
   slot = 0;
@@ -53,6 +54,17 @@ export class Enemy implements Poolable {
   fade = 1;
   /** Doğalı geçen süre (koza, hazine iblisi) */
   age = 0;
+  // Açık Dünya
+  lv = 1;
+  /** Bağlı olduğu sürü; yuvası; şövalyeyi gördü mü */
+  pack: Pack | null = null;
+  hx = 0;
+  hy = 0;
+  awake = true;
+  /** Zincire takılı */
+  hook = false;
+  /** Zincirle yutuluyor: bedeni şövalyeye akar */
+  eaten = false;
 }
 
 /**
@@ -97,7 +109,7 @@ export class Shot implements Poolable {
   src = 0;
 }
 
-/** kind: 0 küçük kristal, 1 büyük kristal, 2 can, 3 altın, 4 rün sandığı (v > 1: ikramiyeli) */
+/** kind: 0 küçük kristal, 1 büyük kristal, 2 can, 3 altın, 4 rün sandığı (v > 1: ikramiyeli), 5 canavar özü (s: güç) */
 export class Gem implements Poolable {
   slot = 0;
   _i = 0;
@@ -110,9 +122,10 @@ export class Gem implements Poolable {
   v = 1;
   pull = false;
   ph = 0;
+  s = 0;
 }
 
-/** kind: 0 kıvılcım, 1 duman, 2 halka, 3 yıldırım, 4 ikiye ayrılan beden, 5 parlama, 6 yarık izi, 7 köz */
+/** kind: 0 kıvılcım, 1 duman, 2 halka, 3 yıldırım, 4 ikiye ayrılan beden, 5 parlama, 6 yarık izi, 7 köz, 8 yutulan beden */
 export class Fx implements Poolable {
   slot = 0;
   _i = 0;

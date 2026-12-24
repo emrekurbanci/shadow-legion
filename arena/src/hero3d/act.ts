@@ -249,6 +249,28 @@ export function flick(k: number): Pose {
   return down;
 }
 
+/**
+ * Zincir: sol el ileri fırlar (`k` 0..1), sonra göğse çeker (`pull` 0..1). Kılıç sağ elde, geride bekler.
+ */
+export function tether(k: number, pull: number): Pose {
+  const a = E.out(k);
+  const b = E.io(pull);
+  const out = pose({
+    ...stance(-1 + 0.4 * b, 0.84, 0.06 * a - 0.1 * b),
+    hipR: [0.1 * a - 0.06 * b, -0.3 * a + 0.45 * b, 0],
+    chest: [0.14 * a - 0.16 * b, -0.42 * a + 0.72 * b, 0.05 * b],
+    head: [0.04, 0.3 * a - 0.4 * b, 0],
+    RH: [-0.5 + 0.06 * b, 0.96 + 0.06 * b, -0.02 - 0.06 * b],
+    blade: [-0.7, -0.42, -0.42],
+    edge: [-0.4, -0.7, 0.4],
+    elR: [-0.8, 0.1, -0.7],
+    LH: [0.1 + 0.16 * b, 1.18 + 0.12 * a - 0.2 * b, 0.22 + 0.4 * a - 0.42 * b],
+    elL: [0.9, -0.35, -0.1 - 0.5 * b],
+    grip: [0, 0.05, 1],
+  });
+  return out;
+}
+
 /** Menü: kılıcı önüne dikmiş bekler. */
 export function VIGIL(t: number): Pose {
   const b = Math.sin(t * 1.7);

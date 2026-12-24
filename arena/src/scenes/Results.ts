@@ -13,7 +13,7 @@ import { goalN } from '../ui/Toast';
 import { fmt } from '../ui/view';
 import { giftReady } from './Goals';
 import { KIND } from './Hud';
-import { canForge, startRun } from './Menu';
+import { canForge, prepare, startRun } from './Menu';
 
 const cx = VIEW.w / 2;
 export interface ResultData {
@@ -37,8 +37,9 @@ export class ResultsScene extends Phaser.Scene {
     this.bg = backdrop(this, 0.66);
     this.cameras.main.fadeIn(300, 4, 5, 11);
     if (r.champion) this.time.delayedCall(250, () => play('champion'));
-    const gold$ = r.champion || r.done;
-    const title = r.done ? 'hud.timeup' : r.champion ? 'res.champ' : 'res.dead';
+    const gold$ = r.champion || r.done || r.mode === 'hunt';
+    const title =
+      r.mode === 'hunt' ? 'res.hunt' : r.done ? 'hud.timeup' : r.champion ? 'res.champ' : 'res.dead';
     const moon = r.tally?.moon ?? 0;
     const mode = d.day ? t('mode.day') : t(`mode.${r.mode}`);
     text(this, cx, 36, moon ? `${mode}  ·  ${t('moon.name', { n: moon })}` : mode, 16, CSS.dim, {
@@ -59,8 +60,11 @@ export class ResultsScene extends Phaser.Scene {
       level: ['res.level', String(r.lv)],
       combo: ['res.combo', String(r.combo)],
       boss: ['res.bosses', String(r.bosses)],
+      land: ['res.land', String(r.land ?? 1)],
+      eaten: ['res.eaten', String(r.eaten ?? 0)],
     } as const;
     const [big, ...boxes] = {
+      hunt: [all.land, all.time, all.kills, all.eaten],
       war: [all.time, all.kills, all.level, all.combo],
       boss: [all.boss, all.time, all.kills, all.level],
       fury: [all.kills, all.time, all.level, all.combo],
@@ -88,11 +92,17 @@ export class ResultsScene extends Phaser.Scene {
     const y = this.opened(d);
     this.next(y);
 
+    let busy = false;
     const again = (): void => {
+      if (busy) return;
+      busy = true;
       if (d.day) this.scene.start('Run', { day: true });
-      else startRun(this);
+      else void prepare(this).then(() => this.scene.isActive() && startRun(this));
     };
-    button(this, cx, 786, 400, 78, t('res.again'), again, { size: 29, wait: 0.6 });
+    button(this, cx, 786, 400, 78, t(r.mode === 'hunt' ? 'res.back' : 'res.again'), again, {
+      size: 29,
+      wait: 0.6,
+    });
     const row = [
       ['ic_edge', 'menu.forge', 'Forge', 'gold', canForge()],
       ['ic_soul', 'menu.souls', 'Souls', 'cyan', (spoils?.souls.length ?? 0) > 0],

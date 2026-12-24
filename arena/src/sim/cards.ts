@@ -79,6 +79,10 @@ export function take(w: World, i: number): void {
   }
 }
 
+/** Seçilecek kart kalmadı mı */
+export const full = (w: World): boolean =>
+  CARDS.every((c, i) => !w.open[i] || (c.from ? w.picks[i] > 0 || !evoReady(w, i) : w.picks[i] >= c.max));
+
 /** İkramiyeli sandık: `n` yükseltme kendiliğinden gelir; hazır evrim varsa önce o, sonra eldeki kartlar. */
 export function jackpot(w: World, n: number): number[] {
   const got: number[] = [];

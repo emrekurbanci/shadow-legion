@@ -13,6 +13,7 @@ import {
   skid,
   STAGGER,
   STRIDE,
+  tether,
   TILT,
   turn,
   unwind,
@@ -49,6 +50,8 @@ export interface MotionInput {
   slash: Slash | null;
   /** Atılma ilerlemesi 0..1 ve açısı */
   dash: { k: number; a: number } | null;
+  /** Gölge zinciri: açısı, atılışı ve çekişi (0..1) */
+  hook?: { a: number; k: number; pull: number } | null;
   act: 'free' | 'dead' | 'raise' | 'iai';
   /** Özel hareketin ilerlemesi 0..1 */
   t: number;
@@ -387,6 +390,12 @@ export class Motion {
 
     const q = s.slash;
     const foe = s.foe ?? null;
+    // Zincir savuruşların arasına girer: süren savuruş yarım kalmaz
+    if (s.hook && !(q && q.t < q.dur)) {
+      const { a, k, pull } = s.hook;
+      this.last = 0.3;
+      return this.mix(dt, s, tether(k, pull), 'hook', yawOf(a), spd, moving, { stiff: 1.9, turnW: 34 });
+    }
     if (q) {
       // Kılıcın hareket yönü: +1 sağdan sola
       const mvs = -q.dir;

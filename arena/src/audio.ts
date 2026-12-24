@@ -380,6 +380,69 @@ const FX = {
       tone('sine', 130, 34, 0.7, 0.44, 0.36);
     },
   ],
+  // ---- Açık Dünya ----
+  chain: [
+    0.2,
+    () => {
+      noise(0.24, 0.28, 900, 5200, 'bandpass', 0, undefined, 1.2);
+      for (let i = 0; i < 6; i++) tone('square', vary(2100, 0.2), 1500, 0.035, 0.035, i * 0.032);
+      tone('sawtooth', 260, 620, 0.16, 0.05);
+    },
+  ],
+  hook: [
+    0.05,
+    () => {
+      tone('triangle', vary(1700), 900, 0.09, 0.09);
+      noise(0.07, 0.24, 3400, 900);
+      tone('sine', 150, 60, 0.12, 0.2);
+    },
+  ],
+  eat: [
+    0.05,
+    () => {
+      tone('sine', vary(320), 70, 0.17, 0.3);
+      tone('triangle', vary(520), 120, 0.12, 0.08, 0.03);
+      noise(0.14, 0.18, 1400, 160, 'lowpass', 0.02);
+    },
+  ],
+  ess: [
+    0.07,
+    () => {
+      const f = vary(980, 0.16);
+      tone('sine', f, f * 1.5, 0.08, 0.035);
+    },
+  ],
+  grow: [
+    0.12,
+    () => {
+      [392, 587, 784, 1175].forEach((f, i) => tone('triangle', f, f * 1.01, 0.26, 0.1, i * 0.04));
+      tone('sine', 98, 60, 0.3, 0.2);
+    },
+  ],
+  seal: [
+    0.6,
+    () => {
+      noise(0.9, 0.42, 3200, 60);
+      tone('sine', 120, 28, 0.9, 0.5);
+      for (const f of [277, 415, 554, 831]) tone('triangle', f, f * 0.98, 1.1, 0.08, 0.12);
+      for (let i = 0; i < 6; i++) tone('sine', vary(2400, 0.3), 1700, 0.12, 0.04, 0.05 + i * 0.05);
+    },
+  ],
+  portal: [
+    0.6,
+    () => {
+      noise(1.2, 0.24, 300, 5200, 'bandpass', 0, undefined, 1.6);
+      for (const [f, at] of [
+        [220, 0],
+        [330, 0.12],
+        [494, 0.24],
+        [740, 0.36],
+      ])
+        tone('sine', f, f * 2, 0.9, 0.1, at);
+      tone('sine', 60, 140, 0.9, 0.26);
+    },
+  ],
+  alert: [0.5, () => tone('square', 660, 990, 0.09, 0.035)],
   goal: [0.4, () => [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, 0.34, 0.13, i * 0.075))],
   // ---- ara sahneler ----
   click: [0.03, () => tone('triangle', 440, 660, 0.05, 0.12)],
@@ -418,6 +481,15 @@ const MAP: Partial<Record<number, Sfx>> = {
   [EV.SHOOT]: 'shoot',
   [EV.WIND]: 'wind',
   [EV.LEAP]: 'leap',
+  [EV.CHAIN]: 'chain',
+  [EV.HOOK]: 'hook',
+  [EV.EAT]: 'eat',
+  [EV.ESS]: 'ess',
+  [EV.GROW]: 'grow',
+  [EV.SEAL]: 'seal',
+  [EV.LAND]: 'evo',
+  [EV.LOOT]: 'chest',
+  [EV.ALERT]: 'alert',
   [EV.BOOM]: 'boom',
   [EV.SLAM]: 'slam',
   [EV.RUSH]: 'rush',

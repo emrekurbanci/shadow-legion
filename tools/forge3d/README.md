@@ -62,3 +62,16 @@ python3 dress2.py garden && python3 dress2.py sky && python3 dress2.py dawn   # 
 ```
 
 Fener, ateş çanağı ve yosunlu taşlar `tools/props.mjs` ile (`OUT=$OUT/lamps`) çizilir, `tools/lamps.py` tek sayfada toplar.
+
+## Açık Dünya
+
+Dört diyarın zemini kenarları birleşen karodur (1040,865 birim), eşyalar oyunun kamerasıyla (0,56 radyan) çizilir. Eşyalar `src/wild.ts` içinde, yerleşimleri `arena/src/lands.ts` içindedir.
+
+```sh
+cd arena && gcc -O3 -march=native -ffast-math -fopenmp ground.c -o ground -lm
+for i in 0 1 2 3; do ./ground $i 1536 $OUT/ground$i.ppm 3; done   # bahçe, kale, gök, kül
+cd .. && node tools/wild.mjs   # $OUT/lands altına tek tek
+python3 tools/wild.py          # arena/src/assets/lands
+```
+
+Seçim ekranındaki `hunt_*.webp` resimleri oyundan alınmış karelerdir (720x265).

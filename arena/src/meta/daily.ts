@@ -107,12 +107,12 @@ export function turnDay(s: Save, id = dayId()): void {
 
 const BEST: readonly Metric[] = ['time', 'level', 'combo'];
 /** Koşunun sayılarını güne işler. */
-export function addDay(s: Save, r: Tally): void {
+export function addDay(s: Save, r: Tally, more = false): void {
   const q = s.day.stat;
   const add = (m: Metric, v: number): void => {
     q[m] = BEST.includes(m) ? Math.max(q[m] ?? 0, v) : (q[m] ?? 0) + v;
   };
-  add('runs', 1);
+  if (!more) add('runs', 1);
   if (r.mode === 'war') add('time', r.t);
   add('level', r.lv);
   for (const m of [

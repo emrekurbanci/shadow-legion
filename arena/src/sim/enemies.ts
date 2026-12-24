@@ -16,6 +16,7 @@ import {
   type BossId,
   type Role,
 } from '../config';
+import { foeHp } from '../lands';
 import { DUEL, FURY } from '../modes';
 import { bossAi, warnCircle } from './bosses';
 import { boom, fireball, hurt, MAX_R } from './combat';
@@ -34,7 +35,16 @@ function phase(t: number): (typeof PHASES)[number] {
 
 export const hpMul = (t: number): number => 1 + t * SPAWN.hpPerSec + t * t * SPAWN.hpLate;
 
-export function spawnAt(w: World, type: number, x: number, y: number, elite = false, mul = 1): Enemy | null {
+export function spawnAt(
+  w: World,
+  type: number,
+  x: number,
+  y: number,
+  elite = false,
+  mul = 1,
+  /** Açık Dünya: canavarın seviyesi (verilmezse bulunulan yerinki) */
+  lv = w.land?.level ?? 1,
+): Enemy | null {
   const e = w.enemies.acquire();
   if (!e) return null;
   const def = ENEMIES[type];
@@ -44,7 +54,8 @@ export function spawnAt(w: World, type: number, x: number, y: number, elite = fa
   e.y = y;
   e.scale = elite ? SPAWN.eliteScale : 1;
   e.r = def.r * e.scale;
-  e.maxHp = e.hp = def.hp * (boss ? 1 : hpMul(w.age)) * (elite ? SPAWN.eliteHp : 1) * mul * w.mods.foeHp;
+  const tough = boss ? 1 : w.land ? foeHp(lv) : hpMul(w.age);
+  e.maxHp = e.hp = def.hp * tough * (elite ? SPAWN.eliteHp : 1) * mul * w.mods.foeHp;
   e.spd = def.spd * (boss ? 1 : 0.92 + w.rng.next() * 0.16);
   e.dmg = def.dmg * (elite ? 1.3 : 1);
   e.elite = elite;
@@ -57,6 +68,12 @@ export function spawnAt(w: World, type: number, x: number, y: number, elite = fa
   e.cd = boss ? 2.2 : 0.6 + w.rng.next() * 1.4;
   e.atk = e.chain = e.acc = e.ang = e.z = e.fury = e.age = 0;
   e.fade = 1;
+  e.lv = lv;
+  e.pack = null;
+  e.awake = true;
+  e.hook = e.eaten = false;
+  e.hx = x;
+  e.hy = y;
   return e;
 }
 
@@ -180,7 +197,7 @@ function crowd(w: World, ph: (typeof PHASES)[number]): void {
 }
 
 /** Hazine iblisi: ara sıra belirir, kaçar; yakalanırsa sandık bırakır. */
-function updateGold(w: World): void {
+export function treasure(w: World): void {
   if (w.t < w.nextGold || w.boss) return;
   w.nextGold = w.t + AI.goldEvery * w.mods.goblin * (0.8 + w.rng.next() * 0.5);
   if (!w.ready(E.gold)) return;
@@ -196,7 +213,7 @@ export function updateSpawner(w: World, dt: number): void {
   const fury = w.mode === 'fury';
   const age = w.age;
   if (!fury) updateBossTimer(w);
-  updateGold(w);
+  treasure(w);
   const ph = phase(age);
   let rate = ph.rate * (1 + age * SPAWN.ratePerSec) * w.mods.rate;
   if (fury) rate *= FURY.rate * (w.t > FURY.sec - FURY.last ? FURY.lastRate : 1);
@@ -526,8 +543,8 @@ function goldAi(w: World, e: Enemy, dx: number, dy: number, d: number, dt: numbe
   }
   let ux = -dx;
   let uy = -dy;
-  const m = 130;
-  // Duvardan içeri iten kuvvet
+  const m = w.land ? -1e9 : 130;
+  // Duvardan içeri iten kuvvet (açık dünyada duvar yok)
   if (e.x < -ARENA.hw + m) ux += (1 - (e.x + ARENA.hw) / m) * 2.4;
   if (e.x > ARENA.hw - m) ux -= (1 - (ARENA.hw - e.x) / m) * 2.4;
   if (e.y < -ARENA.hh + m) uy += (1 - (e.y + ARENA.hh) / m) * 2.4;
@@ -563,6 +580,8 @@ export function updateEnemies(w: World, dt: number): void {
     if (e.burnCd > 0) e.burnCd -= dt;
     if (e.fury > 0) e.fury -= dt;
     e.age += dt;
+    // Zincire takılı: yerini zincir belirler
+    if (e.hook) continue;
     if (e.act !== 2 && Math.abs(dx) > 0.12) e.face = dx > 0 ? 1 : -1;
     // Coşan hızlanır, ağ ruhunun yanındaki ağırlaşır: ikisi de hareketin saatini değiştirir
     let k = e.fury > 0 ? AI.totemHaste : 1;
@@ -579,7 +598,8 @@ export function updateEnemies(w: World, dt: number): void {
       e.kb -= dt;
       e.x += e.kx * SPAWN.knockSpd * dt;
       e.y += e.ky * SPAWN.knockSpd * dt;
-    } else if (def.ai === 'chase') {
+    } else if (!e.awake) w.land!.idle(w, e, d, mt);
+    else if (def.ai === 'chase') {
       e.x += dx * e.spd * mt;
       e.y += dy * e.spd * mt;
     } else if (def.ai === 'bat') {
@@ -618,6 +638,12 @@ export function updateEnemies(w: World, dt: number): void {
           used++;
         }
       }
+    }
+    if (w.land) {
+      if (e.awake) w.land.tether(w, e, d);
+      // Uçan ve sıçrayan eşyaların üstünden geçer
+      if (def.ai !== 'boss' && def.ai !== 'bat' && def.ai !== 'wraith' && e.act !== 2)
+        w.land.push(e, e.r * 0.6);
     }
     if (e.enter <= 0) {
       const c = w.clamp(e.x, e.y, e.r * 0.8);

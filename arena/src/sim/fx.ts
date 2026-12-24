@@ -118,6 +118,22 @@ export function body(w: World, e: Enemy, kx: number, ky: number): void {
   f.color = 0xffffff;
 }
 
+/** Zincirle yutulan beden: küçülerek şövalyeye akar. */
+export function swallowed(w: World, e: Enemy): void {
+  const f = w.fx.acquire();
+  if (!f) return;
+  f.kind = 8;
+  f.x = e.x;
+  f.y = e.y;
+  f.vx = f.vy = f.vr = 0;
+  f.t = f.max = 0.24;
+  f.size = e.scale;
+  f.rot = 0;
+  f.ref = e.type;
+  f.face = e.face;
+  f.color = 0xffffff;
+}
+
 /** Yükselen köz taneleri. */
 export function embers(w: World, x: number, y: number, n: number, spread: number, color = 0xff8a3a): void {
   for (let i = scaled(w, n); i > 0; i--) {
@@ -147,6 +163,11 @@ export function number(w: World, x: number, y: number, v: number, crit: boolean)
   d.t = crit ? 0.75 : 0.55;
   d.crit = crit;
   d.dirty = true;
+}
+
+/** Şövalyeyi gören sürünün başında beliren ünlem. */
+export function shout(w: World, x: number, y: number): void {
+  number(w, x, y, -1, true);
 }
 
 export function updateFx(w: World, dt: number): void {

@@ -1,4 +1,5 @@
 import { AI, ARENA, CARDS, E, ENEMIES, PLAYER } from '../config';
+import { foeHp, HUNT } from '../lands';
 import { evoHint, roll, take } from './cards';
 import type { World } from './World';
 
@@ -8,6 +9,9 @@ export class Bot {
   iy = 0;
   dash = false;
   ult = false;
+  chain = false;
+  /** Açık Dünya: kampa çekiliyor */
+  private rest = false;
   private a = 0;
   private hold = 0;
   private tx = 0;
@@ -19,6 +23,7 @@ export class Bot {
     this.hold -= dt;
     this.dash = false;
     this.ult = false;
+    this.chain = false;
     if (this.hold > 0) return;
     this.hold = 0.14;
     const p = w.p;
@@ -110,7 +115,7 @@ export class Bot {
       fy += (off < 1 ? ux : oy / off) * k;
     }
     // Duvardan uzak dur
-    const m = 130;
+    const m = w.land ? -1e9 : 130;
     if (p.x < -ARENA.hw + m) fx += (1 - (p.x + ARENA.hw) / m) * 2.2;
     if (p.x > ARENA.hw - m) fx -= (1 - (ARENA.hw - p.x) / m) * 2.2;
     if (p.y < -ARENA.hh + m) fy += (1 - (p.y + ARENA.hh) / m) * 2.2;
@@ -135,10 +140,24 @@ export class Bot {
       const d = Math.hypot(gx, gy) || 1;
       fx += (gx / d) * 0.8;
       fy += (gy / d) * 0.8;
+    } else if (w.land && (bd > 340 || this.rest)) {
+      // Yakında av yok: sıradaki mühre, bekçiye ya da gücü yetmiyorsa çevrede ava
+      const g = this.route(w);
+      const d = Math.hypot(g.x - p.x, g.y - p.y) || 1;
+      fx += ((g.x - p.x) / d) * (this.rest ? 1.6 : 0.9);
+      fy += ((g.y - p.y) / d) * (this.rest ? 1.6 : 0.9);
     } else if (bd > w.st.reach * 0.9 && bd < 1e8) {
       const d = Math.hypot(this.tx - p.x, this.ty - p.y) || 1;
       fx += ((this.tx - p.x) / d) * 0.7;
       fy += ((this.ty - p.y) / d) * 0.7;
+    }
+    // Avda dövüşürken de yoluna devam eder; mührün başında ve bekçiyle dövüşürken durur
+    if (w.land && bd <= 340 && !this.rest && !w.boss) {
+      const g = this.route(w);
+      const d = Math.hypot(g.x - p.x, g.y - p.y) || 1;
+      const k = d < 260 ? 0 : 0.6;
+      fx += ((g.x - p.x) / d) * k;
+      fy += ((g.y - p.y) / d) * k;
     }
     this.a += 0.12;
     fx += Math.cos(this.a) * 0.18;
@@ -151,7 +170,27 @@ export class Bot {
     this.ix = fx;
     this.iy = fy;
     if (near >= 3 && p.dashN > 0) this.dash = true;
+    this.chain = w.land !== null && w.chain.cd <= 0 && w.chain.act === 0 && bd > 60 && bd < 330;
     this.ult = w.ult >= 1 && (w.enemies.count > 24 || w.boss !== null || p.hp < p.maxHp * 0.4);
+  }
+
+  /** Açık Dünya'da yol: gücü yetiyorsa hedefe, yetmiyorsa yetecek yere; canı azsa kampa. */
+  private route(w: World): { x: number; y: number } {
+    const l = w.land!;
+    const p = w.p;
+    if (p.hp < p.maxHp * 0.3) this.rest = true;
+    if (p.hp > p.maxHp * 0.9) this.rest = false;
+    if (this.rest) return { x: 0, y: 60 };
+    // Pençeliyi bir saniyede biçebildiği ve sekiz darbeye dayanabildiği seviye
+    let ok = 1;
+    const tough = p.maxHp / (1 - w.st.armor) / (12 * HUNT.bite * 8);
+    while (ok < 999 && (44 * foeHp(ok + 1)) / w.st.dps < 1 && Math.pow(HUNT.dmg, ok) < tough) ok++;
+    const g = l.goal;
+    const need = g.kind === 'seal' ? l.levelAt(g.x, g.y) + 1 : l.base + HUNT.perTier - 1;
+    if (ok >= need) return g;
+    const R = Math.max(520, Math.min(3600, (ok - l.base + 0.5) * HUNT.perLevel));
+    this.a += 0.004;
+    return { x: Math.cos(this.a * 3) * R, y: Math.sin(this.a * 3) * R };
   }
 
   /** Bekleyen yükseltmeleri rastgele seçer; `chase` ise evrim yollarını kovalar. */
