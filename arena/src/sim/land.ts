@@ -306,7 +306,14 @@ export class Land {
       const q = free(26);
       if (q) {
         c.chest = { x: q[0], y: q[1], t: used };
-        c.things.push({ id: used ? 'chest1_x' : 'chest1', x: q[0], y: q[1], r: PROPS.chest1[0], flip: r.next() < 0.5, s: 1 });
+        c.things.push({
+          id: used ? 'chest1_x' : 'chest1',
+          x: q[0],
+          y: q[1],
+          r: PROPS.chest1[0],
+          flip: r.next() < 0.5,
+          s: 1,
+        });
       }
     }
     this.herd(c, r);

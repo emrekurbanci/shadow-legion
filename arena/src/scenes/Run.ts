@@ -1490,7 +1490,10 @@ export class RunScene extends Phaser.Scene {
       g.fillStyle(0x05060c, 0.85).fillRect(x - 1.5, y - 1.5, w + 3, h + 3);
       g.fillStyle(e.elite ? 0xffb02e : 0xff4a4e, 1).fillRect(x, y, w * Math.max(0, e.hp / e.maxHp), h);
       if (e.elite && k < this.ranks.length)
-        this.ranks[k++].setVisible(true).setText(String(e.lv)).setPosition(x + 1, y + 3);
+        this.ranks[k++]
+          .setVisible(true)
+          .setText(String(e.lv))
+          .setPosition(x + 1, y + 3);
     }
     for (; k < this.ranks.length; k++) this.ranks[k].setVisible(false);
   }
