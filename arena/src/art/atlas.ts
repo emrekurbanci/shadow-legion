@@ -3,7 +3,8 @@ import { CARDS } from '../config';
 import { chainbreaker, king, terror } from './bosses';
 import { bat, brute, claw, horned, imp } from './fiends';
 import { bolt, chest, coin, crystal, fireball, healOrb, ICONS, shard, softDot, star } from './items';
-import { knight, ula } from './knight';
+import { FRAMES, foreArm, heroine, poseOf, upperArm, type Mode } from './heroine';
+import { ula } from './knight';
 import { line, oval, TAU, type Ctx } from './pen';
 import { brazier, decal, DECALS, torchFlame } from './stage';
 
@@ -13,8 +14,6 @@ export const ATLAS = 'sfa';
 const BOSS_ATLAS = 'sfa_boss';
 const SIZE = 2048;
 
-export const RUN_FRAMES = 8;
-export const IDLE_FRAMES = 5;
 export const MOB_FRAMES = 6;
 export const FLAME_FRAMES = 6;
 export const BALL_FRAMES = 3;
@@ -47,8 +46,13 @@ function jobs(): Job[] {
     paint,
   });
   return [
-    ...frames('run', RUN_FRAMES, [-52, -90, 30, 8], 2, (c, t) => knight(c, t, true)),
-    ...frames('idle', IDLE_FRAMES, [-38, -90, 30, 8], 2, (c, t) => knight(c, t, false)),
+    ...(Object.keys(FRAMES) as Mode[]).flatMap((m) =>
+      Array.from({ length: FRAMES[m] }, (_, i) =>
+        one(`${m}_${i}`, m === 'dash' ? [-38, -78, 50, 7] : [-32, -103, 36, 7], (c) => heroine(c, poseOf(m, i))),
+      ),
+    ),
+    one('arm_u', [-9, -10, 18, 9], upperArm),
+    one('arm_f', [-6, -8, 18, 7], foreArm),
     ...frames('brute', MOB_FRAMES, [-46, -98, 48, 9], 2, brute),
     ...frames('horned', MOB_FRAMES, [-32, -70, 38, 7], 2, horned),
     ...frames('claw', MOB_FRAMES, [-30, -60, 42, 7], 2, claw),

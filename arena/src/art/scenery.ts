@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { ARENA, TORCHES } from '../config';
+import { CAPE, cape, mane, MANE } from './heroine';
 import { oval, type Ctx } from './pen';
 import { floor, FLOOR, gate, GATE, hole, sigil, SIGIL_R, WALL, wallBottom, wallSide, wallTop } from './stage';
 
@@ -16,6 +17,8 @@ export const TEX = {
   light: 'lightmap',
   edge: 'edge',
   vignette: 'vignette',
+  cape: 'cape',
+  mane: 'mane',
 } as const;
 
 /** Zemin ve duvar dokuları iki kat çözünürlükte */
@@ -106,6 +109,8 @@ export function buildScenery(scene: Phaser.Scene): (() => void)[] {
           sigil(c, lit);
         });
     },
+    () => make(scene, TEX.cape, CAPE.w, CAPE.h, HD, cape),
+    () => make(scene, TEX.mane, MANE.w, MANE.h, HD, mane),
     () => make(scene, TEX.light, LIGHT_HALF * 2, LIGHT_HALF * 2, 1 / LIGHT_DIV, lightmap),
     () => {
       const radial = (key: string, stops: [number, string][]): void =>

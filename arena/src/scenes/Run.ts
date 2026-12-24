@@ -4,9 +4,7 @@ import {
   BALL_FRAMES,
   FLAME_FRAMES,
   HOME,
-  IDLE_FRAMES,
   MOB_FRAMES,
-  RUN_FRAMES,
   SCALE,
 } from '../art/atlas';
 import { FONT } from '../art/font';
@@ -25,6 +23,7 @@ import type { Enemy, Torch } from '../sim/entities';
 import { EV } from '../sim/events';
 import type { ForgeLevels } from '../sim/stats';
 import { World } from '../sim/World';
+import { HeroView } from '../ui/HeroView';
 import { Joystick } from '../ui/Joystick';
 import { applySize, view } from '../ui/view';
 
@@ -40,7 +39,10 @@ const D = {
   zone: 5,
   shade: 6,
   gem: 7,
-  actor: 8,
+  /** Şövalyenin arkasındaki ve önündeki karakterler */
+  back: 8,
+  hero: 8.3,
+  fore: 8.6,
   blade: 9,
   shot: 10,
   front: 11,
@@ -50,8 +52,6 @@ const D = {
 
 const seq = (id: string, n: number): string[] => Array.from({ length: n }, (_, i) => `${id}_${i}`);
 const MOB = ENEMIES.map((e) => seq(e.id, MOB_FRAMES));
-const RUN = seq('run', RUN_FRAMES);
-const IDLE = seq('idle', IDLE_FRAMES);
 const FLAME = seq('flame', FLAME_FRAMES);
 const BALL = seq('ball', BALL_FRAMES);
 const GEMS = seq('gem', 5);
@@ -81,9 +81,14 @@ export class RunScene extends Phaser.Scene {
   private winN = 0;
   private winMax = 0;
   private chests = 0;
+  private deadT = 0;
 
-  private actors: Img[] = [];
+  private back: Img[] = [];
+  private fore: Img[] = [];
   private shades: Img[] = [];
+  private heroShade!: Img;
+  private hero!: HeroView;
+  private stride = 0;
   private order: Enemy[] = [];
   private flames: Img[] = [];
   private lamps: Img[] = [];
@@ -100,7 +105,6 @@ export class RunScene extends Phaser.Scene {
   private strip!: Img;
   private hpBack!: Img;
   private hpFill!: Img;
-  private sword!: Img;
   private gateGlow: Img[] = [];
 
   constructor() {
@@ -111,9 +115,11 @@ export class RunScene extends Phaser.Scene {
     this.settled = false;
     this.state = 'play';
     this.choices = [];
-    this.stop = this.slow = this.winMs = this.winN = this.winMax = this.chests = 0;
+    this.stop = this.slow = this.winMs = this.winN = this.winMax = this.chests = this.deadT = 0;
+    this.stride = 0;
     for (const k of [
-      'actors',
+      'back',
+      'fore',
       'shades',
       'order',
       'flames',
@@ -262,13 +268,16 @@ export class RunScene extends Phaser.Scene {
     this.strip = mk('strip', D.zone);
     this.shades = many(ACTORS, 'shade', D.shade);
     this.gems = many(LIMITS.gems, 'gem_0', D.gem);
-    this.actors = many(ACTORS, 'imp_0', D.actor);
+    this.heroShade = mk('shade', D.shade);
+    this.back = many(ACTORS, 'imp_0', D.back);
+    this.hero = new HeroView(this, D.hero);
+    this.fore = many(ACTORS, 'imp_0', D.fore);
     this.flames = many(this.world.torches.length, 'flame_0', D.blade);
     for (let i = 0; i < 4; i++)
       this.arcs.push(this.add.image(0, 0, SLASH_KEY, slashFrame(0)).setVisible(false).setDepth(D.blade));
     this.shards = many(6, 'shard', D.blade);
     this.shots = many(LIMITS.shots, 'ball_0', D.shot);
-    for (let i = 0; i < 4; i++) this.ghosts.push({ im: mk('run_0', D.shade), t: 0 });
+    for (let i = 0; i < 4; i++) this.ghosts.push({ im: mk('run_0', D.back - 0.1), t: 0 });
     this.fx = many(LIMITS.fx, 'puff', D.fx);
     this.hpBack = mk('px', D.front - 0.2)
       .setOrigin(0, 0.5)
@@ -280,7 +289,6 @@ export class RunScene extends Phaser.Scene {
       this.texts.push(
         this.add.bitmapText(0, 0, FONT, '', 20).setOrigin(0.5).setVisible(false).setDepth(D.text),
       );
-    this.sword = mk('ula', D.actor);
   }
 
   private fit(): void {
@@ -431,6 +439,7 @@ export class RunScene extends Phaser.Scene {
     } else if (this.state === 'dead') {
       // Son vuruş ağır çekimde söner
       w.t += real * 0.3;
+      this.deadT += real;
     }
     this.render(real);
   }
@@ -536,7 +545,8 @@ export class RunScene extends Phaser.Scene {
     this.drawTorches(t);
     this.drawZones(t);
     this.drawActors(t, cx, cy, hw + 110, hh + 130);
-    this.drawBlade(t, real);
+    this.drawHero(t, real);
+    this.drawBlade(real);
     this.drawLoot(t);
     this.drawFx();
     for (let i = 0; i < this.gateGlow.length; i++)
@@ -611,41 +621,36 @@ export class RunScene extends Phaser.Scene {
       }
       o[j + 1] = e;
     }
-    const torches = w.torches;
+    // Ayağı şövalyeden yukarıda olan arkasında, aşağıda olan önünde kalır
+    const lamps = TORCH_ORDER(w.torches);
     let ti = 0;
-    let k = 0;
-    let hero = false;
-    const lamps = TORCH_ORDER(torches);
+    let nb = 0;
+    let nf = 0;
+    let ns = 0;
+    const next = (y: number): Img | undefined => (y <= p.y ? this.back[nb++] : this.fore[nf++]);
     for (let i = 0; i <= o.length; i++) {
       const y = i < o.length ? o[i].y : Infinity;
       while (ti < lamps.length && lamps[ti].y <= y) {
-        if (!hero && p.y <= lamps[ti].y) {
-          k = this.drawHero(k, t);
-          hero = true;
-        }
         const l = lamps[ti++];
-        const s = this.actors[k];
+        const s = next(l.y);
+        if (!s) break;
         this.put(s, l.lit ? 'brazier' : 'brazier_x', l.x, l.y, 1, false);
         s.setTint(0xffffff).setTintMode(Phaser.TintModes.MULTIPLY).setAlpha(1).setRotation(0);
-        this.shades[k].setVisible(true).setPosition(l.x, l.y).setScale(0.62).setAlpha(1);
-        k++;
-      }
-      if (!hero && p.y <= y) {
-        k = this.drawHero(k, t);
-        hero = true;
+        this.shades[ns++].setVisible(true).setPosition(l.x, l.y).setScale(0.62).setAlpha(1);
       }
       if (i === o.length) break;
       const e = o[i];
       if (Math.abs(e.x - cx) > hw || Math.abs(e.y - cy) > hh) continue;
-      if (k >= this.actors.length) break;
-      this.drawEnemy(this.actors[k], this.shades[k], e, t);
-      k++;
+      const s = next(e.y);
+      if (!s || ns >= this.shades.length) break;
+      this.drawEnemy(s, this.shades[ns++], e, t);
     }
-    for (; k < this.actors.length; k++) {
-      if (!this.actors[k].visible && !this.shades[k].visible) break;
-      this.actors[k].setVisible(false);
-      this.shades[k].setVisible(false);
-    }
+    for (const [list, from] of [
+      [this.back, nb],
+      [this.fore, nf],
+      [this.shades, ns],
+    ] as [Img[], number][])
+      for (let i = from; i < list.length && list[i].visible; i++) list[i].setVisible(false);
   }
 
   private put(s: Img, frame: string, x: number, y: number, scale: number, flip: boolean): void {
@@ -682,20 +687,46 @@ export class RunScene extends Phaser.Scene {
     sh.setScale((e.r / 20) * (e.type === E.terror ? 1.5 : 1)).setAlpha(s.alpha);
   }
 
-  private drawHero(k: number, t: number): number {
+  private drawHero(t: number, real: number): void {
     const p = this.world.p;
-    const s = this.actors[k];
-    const run = p.moving || p.dashT > 0;
-    const f = run ? RUN[Math.floor(t * 12) % RUN_FRAMES] : IDLE[Math.floor(t * 3.2) % IDLE_FRAMES];
-    this.put(s, f, p.x, p.y, 1, p.face < 0);
-    s.setRotation(p.dashT > 0 ? 0.24 * p.face : 0);
-    s.setAlpha(p.inv > 0 && p.safe <= 0 && Math.floor(t * 18) % 2 ? 0.45 : 1);
-    if (p.dashT > 0) s.setTint(0x2a7088).setTintMode(Phaser.TintModes.ADD);
-    else s.setTint(0xffffff).setTintMode(Phaser.TintModes.MULTIPLY);
-    this.shades[k].setVisible(true).setPosition(p.x, p.y).setScale(0.74).setAlpha(1);
+    const T = p.slashT;
+    const live = T < p.slashDur + SLASH.trail;
+    const dead = this.state === 'dead';
+    // Adım hızı yürüyüş hızına bağlı: ayaklar yerde kaymaz
+    this.stride += (real * Math.hypot(p.vx, p.vy)) / 69;
+    const blade = live
+      ? this.bladeAt(T)
+      : p.face > 0
+        ? -0.5 + Math.sin(t * 2.4) * 0.04
+        : Math.PI + 0.5 - Math.sin(t * 2.4) * 0.04;
+    const mode = dead ? 'kneel' : p.dashT > 0 ? 'dash' : p.moving ? 'run' : live || T < 0.34 ? 'lunge' : 'idle';
+    this.hero.update(this.state === 'play' || this.state === 'slow' || dead ? real * (this.state === 'slow' ? 0.4 : 1) : 0, {
+      x: p.x,
+      y: p.y,
+      // Tam turda kılıcı izleyerek kendi ekseninde döner
+      face: live && p.slashFin ? (Math.cos(blade) >= 0 ? 1 : -1) : p.face,
+      mode,
+      t: dead
+        ? Math.min(1, this.deadT / 0.45)
+        : mode === 'run'
+          ? this.stride
+          : mode === 'idle'
+            ? t * 0.55
+            : mode === 'lunge'
+              ? T < 0.2
+                ? Math.min(1, T / 0.1)
+                : Math.max(0, 1 - (T - 0.2) / 0.14)
+              : 1 - p.dashT / DASH.sec,
+      blade: mode === 'dash' ? Math.atan2(-p.dashY, -p.dashX) : mode === 'run' && !live ? (p.face > 0 ? 2.75 : 0.39) : blade,
+      live,
+      alpha: p.inv > 0 && p.safe <= 0 && Math.floor(t * 18) % 2 ? 0.45 : 1,
+      tint: p.dashT > 0 ? 0x2a7088 : 0xffffff,
+      add: p.dashT > 0,
+    });
+    this.heroShade.setVisible(true).setPosition(p.x, p.y).setScale(0.78);
     // Canı azaldıysa ayağının altında küçük bar
     const hp = Math.max(0, p.hp / p.maxHp);
-    const show = hp < 0.995 && this.state !== 'dead';
+    const show = hp < 0.995 && !dead;
     this.hpBack.setVisible(show);
     this.hpFill.setVisible(show);
     if (show) {
@@ -703,19 +734,21 @@ export class RunScene extends Phaser.Scene {
       this.hpFill.setPosition(p.x - 23.5, p.y + 12).setDisplaySize(Math.max(0.5, 47 * hp), 4);
       this.hpFill.setTint(hp < 0.3 ? 0xff2a3a : 0xff5a5e);
     }
-    return k + 1;
+  }
+
+  private bladeAt(T: number): number {
+    const p = this.world.p;
+    return p.slashA + p.slashDir * p.slashArc * sweep(T, p.slashDur);
   }
 
   /** Kılıç, neon iz, rün taşları, atılma gölgesi. */
-  private drawBlade(t: number, real: number): void {
+  private drawBlade(real: number): void {
     const w = this.world;
     const p = w.p;
     const T = p.slashT;
     const live = T < p.slashDur + SLASH.trail;
-    const hy = p.y - 30;
-    const at = (x: number): number => p.slashA + p.slashDir * p.slashArc * sweep(x, p.slashDur);
-    const head = at(T);
-    const tail = at(T - SLASH.trail);
+    const head = this.bladeAt(T);
+    const tail = this.bladeAt(T - SLASH.trail);
     const len = Math.abs(head - tail);
     const deg = (len * 180) / Math.PI;
     for (let i = 0; i < this.arcs.length; i++) {
@@ -726,22 +759,11 @@ export class RunScene extends Phaser.Scene {
       let f = 0;
       while (f < SLASH_LEN.length - 1 && SLASH_LEN[f] < deg) f++;
       s.setFrame(slashFrame(f));
-      s.setPosition(p.x, p.y - 14).setRotation(head + (i * TAU) / p.slashN);
+      s.setPosition(p.x, p.y - 30).setRotation(head + (i * TAU) / p.slashN);
       const k = (p.slashReach + 8) / SLASH_R;
       s.setScale(k, k * p.slashDir);
       s.setAlpha(T > p.slashDur ? 1 - (T - p.slashDur) / SLASH.trail : 1);
     }
-    // Kılıç: savururken izi izler, boştayken yanında durur
-    const sw = this.sword;
-    const idle = p.face > 0 ? -0.62 + Math.sin(t * 2.4) * 0.04 : Math.PI + 0.62 - Math.sin(t * 2.4) * 0.04;
-    const a = live ? head : idle;
-    const hand = live ? 15 : 13;
-    sw.setVisible(this.state !== 'dead' || T < 1);
-    sw.setPosition(p.x + (live ? Math.cos(a) * hand : p.face * 14), hy + (live ? Math.sin(a) * hand + 8 : 3));
-    sw.setRotation(a).setScale(SCALE.ula * 0.96, SCALE.ula * 0.96 * (Math.cos(a) < 0 ? -1 : 1));
-    // Kılıç yukarıya bakarken şövalyenin arkasında kalır
-    sw.setDepth(live && Math.sin(a) < -0.35 ? D.shade + 0.5 : D.blade - 0.5);
-
     const n = w.st.orbitN;
     for (let i = 0; i < this.shards.length; i++) {
       const s = this.shards[i];
@@ -750,7 +772,7 @@ export class RunScene extends Phaser.Scene {
       const q = p.orbitA + (i * TAU) / n;
       s.setPosition(p.x + Math.cos(q) * ORBIT.r, p.y - 24 + Math.sin(q) * ORBIT.r * 0.86);
       s.setRotation(q + Math.PI / 2).setScale(SCALE.shard);
-      s.setDepth(Math.sin(q) < 0 ? D.shade + 0.4 : D.blade);
+      s.setDepth(Math.sin(q) < 0 ? D.back + 0.2 : D.blade);
     }
 
     // Atılma: arkada kalan üç görüntü
@@ -759,7 +781,7 @@ export class RunScene extends Phaser.Scene {
       const g = this.ghosts[slot];
       if (g.t <= 0) {
         g.t = 0.26;
-        this.put(g.im, RUN[Math.floor(t * 12) % RUN_FRAMES], p.x, p.y, 1, p.face < 0);
+        this.put(g.im, this.hero.frame, p.x, p.y, 1, p.face < 0);
         g.im.setTint(0x35d6ff).setTintMode(Phaser.TintModes.FILL);
       }
     }
