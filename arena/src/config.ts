@@ -60,6 +60,22 @@ export const ORBIT = { r: 78, spd: 2.7, dmg: 11, perLv: 3, hit: 17, cd: 0.35 } a
 /** Öldürme kombosu: süre dolmadan devam ederse her eşikte rün patlaması */
 export const COMBO = { window: 2.2, first: 30, step: 30, r: 210, dmg: 34, perLv: 3 } as const;
 
+/** Ulti "Uyanış": öldürdükçe dolar. Dünya durur, ekran biçilir, hasar sonda bir anda gelir. */
+export const ULT = {
+  /** İlk dolum için gereken leş; her kullanımda artar */
+  need: 75,
+  more: 25,
+  /** Göz yakın çekimi, kesiklerin sonu (hasar anı), toplam süre (sn) */
+  cutIn: 0.95,
+  hit: 1.95,
+  total: 2.35,
+  cuts: 11,
+  dmg: 240,
+  perLv: 22,
+  /** Boss'un canına oranla ek hasar */
+  boss: 0.06,
+} as const;
+
 export const XP = { base: 5, per: 3.6, quad: 0.42, fly: 430, big: 5 } as const;
 
 export const DROP = {

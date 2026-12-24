@@ -370,7 +370,41 @@ const boot: Pt[] = [
   [-9, 14],
 ];
 
-export const ICONS: Record<CardId | 'heal' | 'chest', (ctx: Ctx) => void> = {
+export const ICONS: Record<CardId | 'heal' | 'chest' | 'ult', (ctx: Ctx) => void> = {
+  // Uyanan göz: ışınların ortasında dikey gözbebeği
+  ult(ctx) {
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4 + Math.PI / 8;
+      const l = i % 2 ? 29 : 24;
+      const s = Math.sin(a);
+      const c = Math.cos(a);
+      glow(
+        ctx,
+        poly([
+          [c * l, s * l],
+          [c * 12 - s * 2.6, s * 12 + c * 2.6],
+          [c * 12 + s * 2.6, s * 12 - c * 2.6],
+        ]),
+        '#7df3ff',
+        CY,
+        7,
+      );
+    }
+    const lens = new Path2D('M-24 0 Q0 -19 24 0 Q0 19 -24 0 Z');
+    draw(ctx, [{ path: lens, base: '#f2fbff', shade: '#a9c6e6', off: [0, 3] }], 2);
+    ctx.save();
+    ctx.clip(lens);
+    ctx.fillStyle = '#06336a';
+    ctx.fill(oval(0, 0, 10.5, 12));
+    ctx.fillStyle = '#1fb4ee';
+    ctx.fill(oval(0, 1, 8.4, 9.6));
+    glow(ctx, oval(0, 4.4, 5, 4), '#a9fbff', CY, 6);
+    ctx.fillStyle = '#020813';
+    ctx.fill(oval(0, 0, 2.3, 8));
+    ctx.fillStyle = '#fff';
+    ctx.fill(oval(-3.6, -4, 2.3, 2.6));
+    ctx.restore();
+  },
   edge(ctx) {
     ctx.rotate(-Math.PI / 4);
     ctx.translate(-13, 0);

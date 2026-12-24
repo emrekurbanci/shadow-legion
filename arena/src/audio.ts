@@ -1,4 +1,5 @@
 import type { EventBuf } from '../../src/systems/Events';
+import { ULT } from './config';
 import { EV } from './sim/events';
 
 /** Tüm sesler ve müzik WebAudio ile kodla üretilir; ses dosyası yok. İlk dokunuşla açılır. */
@@ -271,6 +272,43 @@ const FX = {
       tone('sine', 80, 30, 0.45, 0.4);
     },
   ],
+  ultReady: [
+    1,
+    () => {
+      [587, 880, 1175, 1760].forEach((f, i) => tone('sine', f, f * 1.005, 0.7 - i * 0.08, 0.09, i * 0.06));
+      noise(0.5, 0.08, 2000, 9000, 'bandpass', 0.02, undefined, 2);
+    },
+  ],
+  ult: [
+    1,
+    () => {
+      // Kalp atışı, uğultu, gözün açılışı; sonra art arda kesikler
+      tone('sine', 70, 34, 0.5, 0.55);
+      tone('sine', 66, 32, 0.4, 0.4, 0.2);
+      noise(0.9, 0.16, 200, 5200, 'bandpass', 0, undefined, 0.8);
+      for (const f of [147, 220, 294, 349]) tone('sawtooth', f, f * 1.5, 0.95, 0.03);
+      tone('sine', 1760, 2349, 0.6, 0.12, 0.4);
+      tone('triangle', 3520, 3480, 0.5, 0.05, 0.4);
+      for (let i = 0; i < ULT.cuts; i++) {
+        const at = ULT.cutIn + (i * (ULT.hit - ULT.cutIn - 0.32)) / ULT.cuts;
+        noise(0.09, 0.24, i % 2 ? 2600 : 3800, 9000, 'bandpass', at, undefined, 1.2);
+        tone('triangle', vary(i % 2 ? 1500 : 2100), 700, 0.06, 0.06, at);
+      }
+      // Kılıç kınına girer, bir an sessizlik
+      tone('sine', 2637, 2637, 0.3, 0.07, ULT.hit - 0.26);
+    },
+  ],
+  ultHit: [
+    0.5,
+    () => {
+      noise(1.3, 0.55, 2600, 40);
+      noise(0.5, 0.3, 9000, 2500, 'highpass');
+      tone('sine', 140, 24, 1.2, 0.6);
+      tone('sawtooth', 98, 30, 0.8, 0.16);
+      for (const f of [294, 440, 587, 880]) tone('triangle', f, f, 1.3, 0.07, 0.05);
+      for (let i = 0; i < 7; i++) tone('sine', vary(2600, 0.3), 1800, 0.12, 0.035, 0.08 + i * 0.05);
+    },
+  ],
   click: [0.03, () => tone('triangle', 440, 660, 0.05, 0.12)],
   buy: [0.1, () => [392, 587, 784].forEach((f, i) => tone('triangle', f, f, 0.24, 0.13, i * 0.05))],
 } satisfies Record<string, [number, () => void]>;
@@ -316,6 +354,9 @@ const MAP: Partial<Record<number, Sfx>> = {
   [EV.REVIVE]: 'revive',
   [EV.DEATH]: 'death',
   [EV.WALL]: 'wall',
+  [EV.ULT]: 'ult',
+  [EV.ULT_HIT]: 'ultHit',
+  [EV.ULT_READY]: 'ultReady',
 };
 
 export function playEvents(ev: EventBuf): void {

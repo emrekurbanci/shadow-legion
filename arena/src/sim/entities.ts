@@ -93,7 +93,7 @@ export class Gem implements Poolable {
   ph = 0;
 }
 
-/** kind: 0 kıvılcım, 1 duman, 2 halka, 3 yıldırım, 4 savrulan beden, 5 parlama, 6 yarık izi */
+/** kind: 0 kıvılcım, 1 duman, 2 halka, 3 yıldırım, 4 ikiye ayrılan beden, 5 parlama, 6 yarık izi, 7 köz */
 export class Fx implements Poolable {
   slot = 0;
   _i = 0;

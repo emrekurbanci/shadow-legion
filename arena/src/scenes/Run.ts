@@ -1,18 +1,11 @@
 import Phaser from 'phaser';
-import {
-  ATLAS,
-  BALL_FRAMES,
-  FLAME_FRAMES,
-  HOME,
-  MOB_FRAMES,
-  SCALE,
-} from '../art/atlas';
+import { ATLAS, BALL_FRAMES, FLAME_FRAMES, HOME, MOB_FRAMES, SCALE } from '../art/atlas';
 import { FONT } from '../art/font';
 import { HD, LIGHT_HALF, TEX } from '../art/scenery';
 import { slashFrame, SLASH_KEY, SLASH_LEN, SLASH_R, WAVE_FRAME } from '../art/slash';
 import { seeded, WALL } from '../art/stage';
 import { playEvents, setMood } from '../audio';
-import { ARENA, BOSS, DASH, E, ENEMIES, FORGE, GATES, LIMITS, ORBIT, SLASH } from '../config';
+import { ARENA, BOSS, DASH, E, ENEMIES, FORGE, GATES, LIMITS, ORBIT, SLASH, ULT } from '../config';
 import { params } from '../params';
 import { persist, save, settle, type RunResult } from '../save';
 import { Bot } from '../sim/Bot';
@@ -23,6 +16,7 @@ import type { Enemy, Torch } from '../sim/entities';
 import { EV } from '../sim/events';
 import type { ForgeLevels } from '../sim/stats';
 import { World } from '../sim/World';
+import { Film } from '../ui/Film';
 import { HeroView } from '../ui/HeroView';
 import { Joystick } from '../ui/Joystick';
 import { applySize, view } from '../ui/view';
@@ -55,8 +49,9 @@ const MOB = ENEMIES.map((e) => seq(e.id, MOB_FRAMES));
 const FLAME = seq('flame', FLAME_FRAMES);
 const BALL = seq('ball', BALL_FRAMES);
 const GEMS = seq('gem', 5);
-const FX = ['spark', 'puff', 'ring', 'bolt_0', '', 'star', 'cut'];
 const TAU = Math.PI * 2;
+/** Boss'un giriş kesmesi (sn) */
+export const INTRO_SEC = 1.75;
 /** Aynı anda görünen en çok karakter (düşman + şövalye + meşale) */
 const ACTORS = LIMITS.enemies + 16;
 
@@ -106,6 +101,11 @@ export class RunScene extends Phaser.Scene {
   private hpBack!: Img;
   private hpFill!: Img;
   private gateGlow: Img[] = [];
+  private film!: Film;
+  /** Boss giriş kesmesi: dünya bekler. `t` geçen süre (yoksa -1) */
+  readonly intro = { t: -1, type: 0 };
+  private zoom = 1;
+  private punch = 0;
 
   constructor() {
     super('Run');
@@ -115,7 +115,9 @@ export class RunScene extends Phaser.Scene {
     this.settled = false;
     this.state = 'play';
     this.choices = [];
-    this.stop = this.slow = this.winMs = this.winN = this.winMax = this.chests = this.deadT = 0;
+    this.stop = this.slow = this.winMs = this.winN = this.winMax = 0;
+    this.chests = this.deadT = this.punch = 0;
+    this.intro.t = -1;
     this.stride = 0;
     for (const k of [
       'back',
@@ -279,6 +281,7 @@ export class RunScene extends Phaser.Scene {
     this.shots = many(LIMITS.shots, 'ball_0', D.shot);
     for (let i = 0; i < 4; i++) this.ghosts.push({ im: mk('run_0', D.back - 0.1), t: 0 });
     this.fx = many(LIMITS.fx, 'puff', D.fx);
+    this.film = new Film(this, { body: D.blade - 0.1, night: D.front + 0.5, top: D.text + 0.5 });
     this.hpBack = mk('px', D.front - 0.2)
       .setOrigin(0, 0.5)
       .setTint(0x05060c);
@@ -296,9 +299,10 @@ export class RunScene extends Phaser.Scene {
     const g = this.scale.gameSize;
     cam.setSize(g.width, g.height);
     // Geniş ekranda biraz yakınlaş: karakterler küçülmesin
-    cam.setZoom(view.k * (view.w > 1200 ? 1.28 : view.w > 800 ? 1.14 : 1));
-    this.world.viewHW = g.width / cam.zoom / 2;
-    this.world.viewHH = g.height / cam.zoom / 2;
+    this.zoom = view.k * (view.w > 1200 ? 1.28 : view.w > 800 ? 1.14 : 1);
+    cam.setZoom(this.zoom);
+    this.world.viewHW = g.width / this.zoom / 2;
+    this.world.viewHH = g.height / this.zoom / 2;
   }
 
   // ---------- akış ----------
@@ -313,7 +317,12 @@ export class RunScene extends Phaser.Scene {
       if (i >= 0 && i < this.choices.length) this.pick(i);
     } else if (k === 'p' || k === 'escape') this.pause();
     else if ((k === ' ' || k === 'shift') && !e.repeat) this.dash();
+    else if ((k === 'e' || k === 'q') && !e.repeat) this.ult();
   };
+
+  ult(): void {
+    if (this.state === 'play' && this.intro.t < 0) this.world.castUlt();
+  }
 
   dash(): void {
     if (this.state === 'play' || this.state === 'slow') this.world.dash(this.joy.x, this.joy.y);
@@ -409,7 +418,10 @@ export class RunScene extends Phaser.Scene {
     this.joy.update();
     if (this.state === 'play' || this.state === 'slow') {
       this.measure(this.game.loop.rawDelta);
-      if (this.stop > 0) this.stop -= real;
+      if (this.intro.t >= 0) {
+        this.intro.t += real;
+        if (this.intro.t >= INTRO_SEC) this.intro.t = -1;
+      } else if (this.stop > 0) this.stop -= real;
       else {
         const dt = real * (this.state === 'slow' ? 0.25 : 1);
         const n = Math.max(1, Math.min(4, Math.ceil(dt * 40 - 0.01)));
@@ -421,13 +433,14 @@ export class RunScene extends Phaser.Scene {
             ix = this.bot.ix;
             iy = this.bot.iy;
             if (this.bot.dash) w.dash(ix, iy);
+            if (this.bot.ult) w.castUlt();
           }
           w.step(Math.min(dt / n, 1 / 40), ix, iy);
           if (w.over) break;
         }
         this.drain();
         if (w.over) this.die();
-        else if (this.state === 'play' && w.pending > 0) {
+        else if (this.state === 'play' && w.pending > 0 && w.ultT < 0) {
           this.state = 'slow';
           this.slow = 0.3;
         }
@@ -459,6 +472,11 @@ export class RunScene extends Phaser.Scene {
     if (save.shake) this.cameras.main.shake(ms, k);
   }
 
+  /** Darbe karesi; sarsıntıyı kapatan oyuncuda çakma da olmaz. */
+  private ink(sec: number, gap: number): void {
+    if (save.shake) this.film.impact.fire(sec, gap);
+  }
+
   /** Simülasyon olayları → ses, sarsıntı, duyuru. */
   private drain(): void {
     const ev = this.world.ev;
@@ -470,7 +488,9 @@ export class RunScene extends Phaser.Scene {
           this.shake(90, 0.0022);
           break;
         case EV.KILL_BIG:
-          this.stop = 0.05;
+          this.stop = 0.06;
+          this.ink(0.07, 4);
+          this.film.rush(0.22, 0.5);
           this.shake(130, 0.005);
           break;
         case EV.HURT:
@@ -484,6 +504,8 @@ export class RunScene extends Phaser.Scene {
           this.chests++;
           break;
         case EV.COMBO:
+          this.film.rush(0.34, 0.55, 0xa8f4ff);
+          this.punch = 0.05;
           this.shake(180, 0.006);
           this.events.emit('combo', v);
           break;
@@ -505,12 +527,32 @@ export class RunScene extends Phaser.Scene {
           setMood('boss');
           this.shake(700, 0.006);
           this.events.emit('boss', v);
+          if (!this.bot) {
+            this.intro.t = 0;
+            this.intro.type = v;
+          }
           break;
         case EV.BOSS_DEAD:
           setMood('run');
-          this.stop = 0.14;
+          this.stop = 0.2;
+          this.ink(0.2, 0);
+          this.film.rush(0.6, 0.8);
+          this.punch = 0.14;
           this.shake(700, 0.012);
-          this.cameras.main.flash(350, 255, 230, 190);
+          break;
+        case EV.ULT:
+          this.punch = 0.05;
+          this.events.emit('ult');
+          break;
+        case EV.ULT_HIT:
+          this.stop = 0.12;
+          this.ink(0.12, 0);
+          this.film.rush(0.5, 0.9, 0xc8f8ff);
+          this.punch = -0.07;
+          this.shake(420, 0.014);
+          break;
+        case EV.ULT_READY:
+          this.events.emit('say', 'ultReady');
           break;
         case EV.CHAMPION:
           this.events.emit('say', 'champion');
@@ -539,13 +581,26 @@ export class RunScene extends Phaser.Scene {
     const cx = Math.max(-mx, Math.min(mx, p.x));
     const cy = Math.max(-ARENA.hh - 176 + hh, Math.min(ARENA.hh + 74 - hh, p.y - 14));
     cam.centerOn(cx, cy);
+    // Vuruşta kısa yakınlaşma
+    this.punch *= Math.pow(0.004, real);
+    cam.setZoom(this.zoom * (1 + (Math.abs(this.punch) < 0.001 ? 0 : this.punch)));
 
     this.sigil.setAlpha(0.42 + 0.2 * Math.sin(t * 1.7) + (p.slashFin && p.slashT < 0.3 ? 0.3 : 0));
     this.halo.setPosition(p.x, p.y - 10);
     this.drawTorches(t);
     this.drawZones(t);
     this.drawActors(t, cx, cy, hw + 110, hh + 130);
-    this.drawHero(t, real);
+    const seen = this.film.update(
+      this.state === 'paused' || this.state === 'cards' ? 0 : real,
+      cx,
+      cy,
+      hw,
+      hh,
+      w.ultT,
+      w.ultUses,
+      this.intro.t >= 0 ? Math.min(0.62, this.intro.t * 5, (INTRO_SEC - this.intro.t) * 4) : 0,
+    );
+    this.drawHero(t, real, seen);
     this.drawBlade(real);
     this.drawLoot(t);
     this.drawFx();
@@ -687,8 +742,15 @@ export class RunScene extends Phaser.Scene {
     sh.setScale((e.r / 20) * (e.type === E.terror ? 1.5 : 1)).setAlpha(s.alpha);
   }
 
-  private drawHero(t: number, real: number): void {
+  private drawHero(t: number, real: number, seen: boolean): void {
     const p = this.world.p;
+    const U = this.world.ultT;
+    this.hero.setDepth(U >= 0 ? D.front + 0.7 : D.hero);
+    this.hero.setVisible(seen);
+    if (U >= 0) {
+      this.ultPose(U, real);
+      return;
+    }
     const T = p.slashT;
     const live = T < p.slashDur + SLASH.trail;
     const dead = this.state === 'dead';
@@ -699,30 +761,48 @@ export class RunScene extends Phaser.Scene {
       : p.face > 0
         ? -0.5 + Math.sin(t * 2.4) * 0.04
         : Math.PI + 0.5 - Math.sin(t * 2.4) * 0.04;
-    const mode = dead ? 'kneel' : p.dashT > 0 ? 'dash' : p.moving ? 'run' : live || T < 0.34 ? 'lunge' : 'idle';
-    this.hero.update(this.state === 'play' || this.state === 'slow' || dead ? real * (this.state === 'slow' ? 0.4 : 1) : 0, {
-      x: p.x,
-      y: p.y,
-      // Tam turda kılıcı izleyerek kendi ekseninde döner
-      face: live && p.slashFin ? (Math.cos(blade) >= 0 ? 1 : -1) : p.face,
-      mode,
-      t: dead
-        ? Math.min(1, this.deadT / 0.45)
-        : mode === 'run'
-          ? this.stride
-          : mode === 'idle'
-            ? t * 0.55
-            : mode === 'lunge'
-              ? T < 0.2
-                ? Math.min(1, T / 0.1)
-                : Math.max(0, 1 - (T - 0.2) / 0.14)
-              : 1 - p.dashT / DASH.sec,
-      blade: mode === 'dash' ? Math.atan2(-p.dashY, -p.dashX) : mode === 'run' && !live ? (p.face > 0 ? 2.75 : 0.39) : blade,
-      live,
-      alpha: p.inv > 0 && p.safe <= 0 && Math.floor(t * 18) % 2 ? 0.45 : 1,
-      tint: p.dashT > 0 ? 0x2a7088 : 0xffffff,
-      add: p.dashT > 0,
-    });
+    const mode = dead
+      ? 'kneel'
+      : p.dashT > 0
+        ? 'dash'
+        : p.moving
+          ? 'run'
+          : live || T < 0.34
+            ? 'lunge'
+            : 'idle';
+    this.hero.update(
+      this.state === 'play' || this.state === 'slow' || dead ? real * (this.state === 'slow' ? 0.4 : 1) : 0,
+      {
+        x: p.x,
+        y: p.y,
+        // Tam turda kılıcı izleyerek kendi ekseninde döner
+        face: live && p.slashFin ? (Math.cos(blade) >= 0 ? 1 : -1) : p.face,
+        mode,
+        t: dead
+          ? Math.min(1, this.deadT / 0.45)
+          : mode === 'run'
+            ? this.stride
+            : mode === 'idle'
+              ? t * 0.55
+              : mode === 'lunge'
+                ? T < 0.2
+                  ? Math.min(1, T / 0.1)
+                  : Math.max(0, 1 - (T - 0.2) / 0.14)
+                : 1 - p.dashT / DASH.sec,
+        blade:
+          mode === 'dash'
+            ? Math.atan2(-p.dashY, -p.dashX)
+            : mode === 'run' && !live
+              ? p.face > 0
+                ? 2.75
+                : 0.39
+              : blade,
+        live,
+        alpha: p.inv > 0 && p.safe <= 0 && Math.floor(t * 18) % 2 ? 0.45 : 1,
+        tint: p.dashT > 0 ? 0x2a7088 : 0xffffff,
+        add: p.dashT > 0,
+      },
+    );
     this.heroShade.setVisible(true).setPosition(p.x, p.y).setScale(0.78);
     // Canı azaldıysa ayağının altında küçük bar
     const hp = Math.max(0, p.hp / p.maxHp);
@@ -736,6 +816,30 @@ export class RunScene extends Phaser.Scene {
     }
   }
 
+  /** Ulti: kılıcı göğe kaldırır, kaybolur, kesiklerin sonunda eğilmiş hâlde belirir; sonra her şey yarılır. */
+  private ultPose(U: number, real: number): void {
+    const p = this.world.p;
+    const f = p.face;
+    const up = Math.min(1, U / 0.28);
+    const back = U > ULT.cutIn;
+    const end = Math.max(0, (U - ULT.hit - 0.1) / 0.3);
+    const raise = f > 0 ? 0.5 - up * 2.07 : Math.PI - 0.5 + up * 2.07;
+    const low = f > 0 ? 2.7 : 0.44;
+    this.hero.update(real, {
+      x: p.x,
+      y: p.y,
+      face: f,
+      mode: back ? 'kneel' : 'rise',
+      t: back ? 0.62 * (1 - Math.min(1, end)) : up,
+      blade: back ? low : raise,
+      live: true,
+      wind: back ? 0 : 520 * up,
+    });
+    this.heroShade.setPosition(p.x, p.y);
+    this.hpBack.setVisible(false);
+    this.hpFill.setVisible(false);
+  }
+
   private bladeAt(T: number): number {
     const p = this.world.p;
     return p.slashA + p.slashDir * p.slashArc * sweep(T, p.slashDur);
@@ -746,7 +850,7 @@ export class RunScene extends Phaser.Scene {
     const w = this.world;
     const p = w.p;
     const T = p.slashT;
-    const live = T < p.slashDur + SLASH.trail;
+    const live = T < p.slashDur + SLASH.trail && w.ultT < 0;
     const head = this.bladeAt(T);
     const tail = this.bladeAt(T - SLASH.trail);
     const len = Math.abs(head - tail);
@@ -831,6 +935,7 @@ export class RunScene extends Phaser.Scene {
 
   private drawFx(): void {
     const fa = this.world.fx.all;
+    this.film.begin();
     for (let i = 0; i < fa.length; i++) {
       const f = fa[i];
       const s = this.fx[i];
@@ -865,6 +970,10 @@ export class RunScene extends Phaser.Scene {
           break;
         case 4: {
           const id = MOB[f.ref][1];
+          if (this.film.body(f, id, k)) {
+            s.setVisible(false);
+            break;
+          }
           this.put(s, id, f.x, f.y, f.size * (0.72 + 0.28 * k), f.face < 0);
           s.setTintMode(k > 0.6 ? Phaser.TintModes.FILL : Phaser.TintModes.MULTIPLY).setTint(
             k > 0.6 ? 0xffffff : 0x7a2a3a,
@@ -877,12 +986,21 @@ export class RunScene extends Phaser.Scene {
             .setScale(SCALE.star * f.size * (0.5 + k * 0.6))
             .setAlpha(k);
           break;
+        case 7:
+          // Köz: sarıdan kızıla soğur, titreyerek yükselir
+          s.setFrame('px')
+            .setRotation(Math.PI / 4 + f.vx * 0.02)
+            .setTint(k > 0.7 ? 0xfff0b8 : k > 0.35 ? f.color : 0xb02a18)
+            .setScale(SCALE.px * f.size * (0.35 + k * 0.4))
+            .setAlpha(Math.min(1, k * 2.5) * (0.72 + 0.28 * Math.sin(f.t * 50 + i)));
+          break;
         default:
-          s.setFrame(FX[6])
+          s.setFrame('cut')
             .setScale(SCALE.cut * f.size * (1.5 - k * 0.5), SCALE.cut * f.size * k * 1.6)
             .setAlpha(1);
       }
     }
+    this.film.end();
     const ta = this.world.texts.all;
     for (let i = 0; i < ta.length; i++) {
       const d = ta[i];

@@ -31,4 +31,7 @@ export const EV = {
   DEATH: 29,
   WALL: 30,
   RELIGHT: 31,
+  ULT: 32,
+  ULT_HIT: 33,
+  ULT_READY: 34,
 } as const;

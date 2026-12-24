@@ -48,7 +48,9 @@ function jobs(): Job[] {
   return [
     ...(Object.keys(FRAMES) as Mode[]).flatMap((m) =>
       Array.from({ length: FRAMES[m] }, (_, i) =>
-        one(`${m}_${i}`, m === 'dash' ? [-38, -78, 50, 7] : [-32, -103, 36, 7], (c) => heroine(c, poseOf(m, i))),
+        one(`${m}_${i}`, m === 'dash' ? [-38, -78, 50, 7] : [-32, -103, 36, 7], (c) =>
+          heroine(c, poseOf(m, i)),
+        ),
       ),
     ),
     one('arm_u', [-9, -10, 18, 9], upperArm),
@@ -71,6 +73,7 @@ function jobs(): Job[] {
     ...CARDS.map((k) => one(`ic_${k.id}`, square(33), (c) => ICONS[k.id](c))),
     one('ic_heal', square(33), (c) => ICONS.heal(c)),
     one('ic_chest', square(33), (c) => ICONS.chest(c)),
+    one('ic_ult', square(33), (c) => ICONS.ult(c)),
     one('gem_0', [-14, -16, 14, 16], (c) => crystal(c, false)),
     one('gem_1', [-19, -24, 19, 24], (c) => crystal(c, true)),
     one('gem_2', [-21, -20, 21, 21], healOrb),

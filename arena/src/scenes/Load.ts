@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { buildAtlas } from '../art/atlas';
+import { buildFilm } from '../art/film';
 import { buildFont } from '../art/font';
 import { heroBig } from '../art/hero';
 import { buildScenery } from '../art/scenery';
@@ -40,6 +41,7 @@ export class LoadScene extends Phaser.Scene {
     await buildAtlas(this, (k) => bar(k * 0.7));
     const rest = [
       ...buildScenery(this),
+      ...buildFilm(this),
       () => generateSlash(this),
       () => buildFont(this),
       () => heroBig(this),

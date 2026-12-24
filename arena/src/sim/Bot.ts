@@ -7,6 +7,7 @@ export class Bot {
   ix = 0;
   iy = 0;
   dash = false;
+  ult = false;
   private a = 0;
   private hold = 0;
   private tx = 0;
@@ -17,6 +18,7 @@ export class Bot {
     // Tepki süresi: saniyede ~7 karar
     this.hold -= dt;
     this.dash = false;
+    this.ult = false;
     if (this.hold > 0) return;
     this.hold = 0.14;
     const p = w.p;
@@ -121,6 +123,7 @@ export class Bot {
     this.ix = fx;
     this.iy = fy;
     if (near >= 3 && p.dashCd <= 0) this.dash = true;
+    this.ult = w.ult >= 1 && (w.enemies.count > 24 || w.boss !== null || p.hp < p.maxHp * 0.4);
   }
 
   /** Bekleyen yükseltmeleri rastgele seçer. */

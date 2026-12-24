@@ -2,7 +2,7 @@ import { BOLT, COMBO, DASH, DROP, E, ENEMIES, ORBIT, PLAYER, SLASH, SPAWN, WAVE 
 import { dropAt, dropGem } from './drops';
 import type { Enemy } from './entities';
 import { EV } from './events';
-import { body, cut, flash, lightning, number, ring, smoke, sparks } from './fx';
+import { body, cut, embers, flash, lightning, number, ring, smoke, sparks } from './fx';
 import type { World } from './World';
 
 const TAU = Math.PI * 2;
@@ -58,7 +58,9 @@ export function kill(w: World, e: Enemy, kx = 0, ky = 0): void {
   w.kills++;
   body(w, e, kx, ky);
   sparks(w, e.x, e.y - def.tall * 0.4, def.color, boss ? 40 : big ? 14 : 7, big ? 260 : 190, big ? 1.5 : 1);
-  smoke(w, e.x, e.y - def.tall * 0.25, 0x2a1030, big ? 6 : 2, big ? 1.8 : 1);
+  smoke(w, e.x, e.y - def.tall * 0.25, 0x2a1030, big ? 6 : 1, big ? 1.8 : 1);
+  embers(w, e.x, e.y - def.tall * 0.45, boss ? 40 : big ? 12 : 4, def.tall * e.scale * 0.6);
+  w.charge(1);
   w.ev.push(big ? EV.KILL_BIG : EV.KILL, e.x, e.y, e.r);
   if (boss) {
     w.boss = null;

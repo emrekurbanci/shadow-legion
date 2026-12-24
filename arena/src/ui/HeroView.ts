@@ -23,7 +23,18 @@ class Strand {
   }
 
   /** `back`: gövdenin arkası (-1/+1), `cx`: gövdenin ortası; `wind` yatay itiş. */
-  step(dt: number, ax: number, ay: number, back: number, cx: number, wind: number, grav: number, stiff: number): void {
+  step(
+    dt: number,
+    ax: number,
+    ay: number,
+    back: number,
+    cx: number,
+    wind: number,
+    grav: number,
+    stiff: number,
+    /** Arkaya açılma: pelerin geniş, saç sırta yakın durur */
+    lift: number,
+  ): void {
     const { x, y, px, py, n, seg } = this;
     // Işınlanma ya da ilk kare: zinciri sakince asılı kur
     if (this.fresh || Math.hypot(ax - x[0], ay - y[0]) > 220) {
@@ -40,7 +51,7 @@ class Strand {
       const vy = (y[i] - py[i]) * damp;
       px[i] = x[i];
       py[i] = y[i];
-      x[i] += vx + (wind + back * 170) * dt * dt * (0.5 + i / n);
+      x[i] += vx + (wind + back * 340 * lift) * dt * dt * (0.5 + i / n);
       y[i] += vy + g;
     }
     x[0] = px[0] = ax;
@@ -62,7 +73,7 @@ class Strand {
         }
       }
       // Dibi gövdenin arkasına yatık durur
-      x[1] += (ax + back * seg * 0.5 - x[1]) * stiff;
+      x[1] += (ax + back * seg * lift - x[1]) * stiff;
       y[1] += (ay + seg * 0.86 - y[1]) * stiff;
       x[0] = ax;
       y[0] = ay;
@@ -108,11 +119,12 @@ export class HeroView {
 
   constructor(
     scene: Phaser.Scene,
-    private readonly depth: number,
+    private depth: number,
     /** Dünyadaki büyüklük */
     private readonly k = 1,
   ) {
-    const im = (f: string, d: number): Phaser.GameObjects.Image => scene.add.image(0, 0, ATLAS, f).setDepth(depth + d);
+    const im = (f: string, d: number): Phaser.GameObjects.Image =>
+      scene.add.image(0, 0, ATLAS, f).setDepth(depth + d);
     if (!noTint(scene)) {
       for (const [tex, size, d] of [
         [TEX.cape, CAPE, 0.02],
@@ -137,6 +149,13 @@ export class HeroView {
     for (const p of this.parts) p.setVisible(on);
   }
 
+  setDepth(d: number): void {
+    if (d === this.depth) return;
+    const by = d - this.depth;
+    this.depth = d;
+    for (const p of this.parts) p.setDepth(p.depth + by);
+  }
+
   /** Gövde karesinin adı (atılma gölgesi için). */
   frame = 'idle_0';
 
@@ -149,7 +168,10 @@ export class HeroView {
     this.frame = `${s.mode}_${i}`;
     const a = this.anch.get(this.frame)!;
     const q = SCALE.idle_0 * k;
-    this.body.setFrame(this.frame).setPosition(s.x, s.y).setScale(q * f, q);
+    this.body
+      .setFrame(this.frame)
+      .setPosition(s.x, s.y)
+      .setScale(q * f, q);
 
     // Kol: savururken kılıcı izler, boştayken yanda taşır
     const [sx, sy] = a.shoulder;
@@ -181,7 +203,14 @@ export class HeroView {
       dy *= reach / d;
     }
     const [ex, ey] = joint(sx, sy, sx + dx, sy + dy, ARM.upper, ARM.fore, -1);
-    const put = (im: Phaser.GameObjects.Image, x: number, y: number, r: number, name: string, z = 1): void => {
+    const put = (
+      im: Phaser.GameObjects.Image,
+      x: number,
+      y: number,
+      r: number,
+      name: string,
+      z = 1,
+    ): void => {
       const w = SCALE[name] * k * z;
       im.setPosition(s.x + x * k * f, s.y + y * k)
         .setRotation(r * f)
@@ -202,7 +231,17 @@ export class HeroView {
     this.ropes.forEach(({ r, s: st }, j) => {
       const [ax, ay] = j === 0 ? a.collar : a.nape;
       if (h > 0)
-        st.step(h, s.x + ax * k * f, s.y + (ay + (j ? 1 : 0)) * k, -f, s.x + (j ? -2 : -1) * k * f, -f * gust * k, (j ? 640 : 760) * k, j ? 0.3 : 0.2);
+        st.step(
+          h,
+          s.x + ax * k * f,
+          s.y + (ay + (j ? 1 : 0)) * k,
+          -f,
+          s.x + (j ? -2 : -1) * k * f,
+          -f * gust * k,
+          (j ? 640 : 760) * k,
+          j ? 0.3 : 0.2,
+          j ? 0.2 : 0.5,
+        );
       r.setPosition(s.x, s.y).setScale(k / 2);
       const p = r.points as Phaser.Math.Vector2[];
       for (let m = 0; m < p.length; m++) p[m].set(((st.x[m] - s.x) * 2) / k, ((st.y[m] - s.y) * 2) / k);

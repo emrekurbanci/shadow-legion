@@ -2,9 +2,9 @@ import { Pool } from '../../../src/systems/Pools';
 import { EventBuf } from '../../../src/systems/Events';
 import { Rng } from '../../../src/systems/Rng';
 import { SpatialHash } from '../../../src/systems/SpatialHash';
-import { ARENA, BOSSES, CARDS, COMBO, DASH, LIMITS, PLAYER, SPAWN } from '../config';
+import { ARENA, BOSSES, CARDS, COMBO, DASH, ENEMIES, LIMITS, PLAYER, SPAWN, ULT } from '../config';
 import { xpNeed } from './cards';
-import { area, kill, updateCombo, updateShots, updateWeapons } from './combat';
+import { area, kill, strike, updateCombo, updateShots, updateWeapons } from './combat';
 import { newTorches, updateDrops, updateTorches } from './drops';
 import { updateEnemies, updateSpawner, updateZones } from './enemies';
 import { DmgText, Enemy, Fx, Gem, Player, Shot, Zone, type Torch } from './entities';
@@ -32,6 +32,11 @@ export class World {
   comboNext: number = COMBO.first;
   comboBest = 0;
   burst = 0;
+
+  /** Ulti: dolum 0..1, süren ultinin geçen süresi (yoksa -1), kaç kez kullanıldı */
+  ult = 0;
+  ultT = -1;
+  ultUses = 0;
 
   boss: Enemy | null = null;
   bossIdx = 0;
@@ -138,8 +143,58 @@ export class World {
     return true;
   }
 
+  /** Ulti dolumu; `n` leş değerinde. */
+  charge(n: number): void {
+    if (this.ultT >= 0 || this.ult >= 1) return;
+    this.ult += n / (ULT.need + ULT.more * this.ultUses);
+    if (this.ult < 1) return;
+    this.ult = 1;
+    this.ev.push(EV.ULT_READY, this.p.x, this.p.y);
+  }
+
+  castUlt(): boolean {
+    if (this.ult < 1 || this.ultT >= 0 || this.over) return false;
+    this.ult = 0;
+    this.ultT = 0;
+    this.ultUses++;
+    this.p.safe = ULT.total + 0.8;
+    this.ev.push(EV.ULT, this.p.x, this.p.y);
+    return true;
+  }
+
+  /** Dünya donmuşken ilerler; bütün hasar kesiklerin sonunda bir anda gelir. */
+  private stepUlt(dt: number): void {
+    const before = this.ultT;
+    this.ultT += dt;
+    updateFx(this, dt);
+    if (before < ULT.hit && this.ultT >= ULT.hit) {
+      const p = this.p;
+      this.ev.push(EV.ULT_HIT, p.x, p.y);
+      ring(this, p.x, p.y, 620, 0x7df3ff, 0.6);
+      const dmg = (ULT.dmg + ULT.perLv * p.lv) * this.st.dmg;
+      for (let i = this.shots.count - 1; i >= 0; i--)
+        if (this.shots.items[i].kind === 1) this.shots.release(this.shots.items[i]);
+      this.zones.releaseAll();
+      const en = this.enemies;
+      for (let i = en.count - 1; i >= 0; i--) {
+        const e = en.items[i];
+        if (!e || Math.abs(e.x - p.x) > this.viewHW + 60 || Math.abs(e.y - p.y) > this.viewHH + 60) continue;
+        const dx = e.x - p.x;
+        const dy = e.y - p.y;
+        const d = Math.hypot(dx, dy) || 1;
+        const boss = ENEMIES[e.type].ai === 'boss';
+        strike(this, e, dmg + (boss ? e.maxHp * ULT.boss : 0), dx / d, dy / d, 0.2);
+      }
+    }
+    if (this.ultT >= ULT.total) this.ultT = -1;
+  }
+
   step(dt: number, ix: number, iy: number): void {
     if (this.over) return;
+    if (this.ultT >= 0) {
+      this.stepUlt(dt);
+      return;
+    }
     const p = this.p;
     const st = this.st;
     this.t += dt;

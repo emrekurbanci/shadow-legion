@@ -100,22 +100,40 @@ export function lightning(w: World, x: number, y: number): void {
   f.color = 0xffffff;
 }
 
-/** Ölen düşman vuruşun yönünde savrulup söner. */
+/** Ölen düşman vuruşun yönünde ikiye ayrılır, iki yarısı köze dönüp söner. */
 export function body(w: World, e: Enemy, kx: number, ky: number): void {
   const f = w.fx.acquire();
   if (!f) return;
   f.kind = 4;
   f.x = e.x;
   f.y = e.y;
-  f.vx = kx * 260;
-  f.vy = ky * 260 - 40;
-  f.t = f.max = 0.26;
+  f.vx = kx * 210;
+  f.vy = ky * 210;
+  f.t = f.max = 0.46;
   f.size = e.scale;
   f.rot = 0;
-  f.vr = (kx < 0 ? -1 : 1) * 4.5;
+  f.vr = kx < 0 ? -1 : 1;
   f.ref = e.type;
   f.face = e.face;
   f.color = 0xffffff;
+}
+
+/** Yükselen köz taneleri. */
+export function embers(w: World, x: number, y: number, n: number, spread: number, color = 0xff8a3a): void {
+  for (let i = scaled(w, n); i > 0; i--) {
+    const f = w.fx.acquire();
+    if (!f) return;
+    f.kind = 7;
+    f.x = x + (w.rng.next() - 0.5) * spread;
+    f.y = y + (w.rng.next() - 0.5) * spread;
+    f.vx = (w.rng.next() - 0.5) * 70;
+    f.vy = -50 - w.rng.next() * 110;
+    f.t = f.max = 0.5 + w.rng.next() * 0.6;
+    f.size = 0.6 + w.rng.next() * 0.9;
+    f.rot = 0;
+    f.vr = 0;
+    f.color = color;
+  }
 }
 
 export function number(w: World, x: number, y: number, v: number, crit: boolean): void {
@@ -144,8 +162,10 @@ export function updateFx(w: World, dt: number): void {
     f.x += f.vx * dt;
     f.y += f.vy * dt;
     f.rot += f.vr * dt;
-    f.vx *= drag;
-    f.vy *= drag;
+    if (f.kind !== 7) {
+      f.vx *= drag;
+      f.vy *= drag;
+    }
   }
   const tx = w.texts;
   for (let i = tx.count - 1; i >= 0; i--) {

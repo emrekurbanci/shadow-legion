@@ -3,18 +3,21 @@ import { SCALE } from '../art/atlas';
 import { FONT } from '../art/font';
 import { TEX } from '../art/scenery';
 import { play } from '../audio';
-import { CARDS, COMBO, CSS, ENEMIES, VIEW, type CardDef } from '../config';
+import { CARDS, COMBO, CSS, E, ENEMIES, ULT, VIEW, type CardDef } from '../config';
 import { t } from '../i18n';
 import { params } from '../params';
 import { save } from '../save';
 import { HEAL } from '../sim/cards';
+import { CutIn } from '../ui/CutIn';
 import { button, icon, plate, style, text, titled, wrap } from '../ui/kit';
 import { fmt, isTouch, safeTop, uiCamera, view } from '../ui/view';
-import type { RunScene } from './Run';
+import { INTRO_SEC, type RunScene } from './Run';
 
 const cx = VIEW.w / 2;
 const BAR = { x: 64, w: 404 } as const;
 const BOSS_W = 380;
+/** Boss bandındaki kare sırası */
+const BANDS: number[] = [E.chainbreaker, E.terror, E.king];
 export const KIND: Record<CardDef['kind'], [edge: number, fill: number, ink: string]> = {
   blade: [0x39cdf0, 0x0b2232, '#9beeff'],
   rune: [0xa86bff, 0x1c1238, '#d4b4ff'],
@@ -41,6 +44,11 @@ export class HudScene extends Phaser.Scene {
   private dashBtn!: Phaser.GameObjects.Container;
   private dashArc!: Phaser.GameObjects.Graphics;
   private dashIc!: Phaser.GameObjects.Image;
+  private ultBtn!: Phaser.GameObjects.Container;
+  private ultArc!: Phaser.GameObjects.Graphics;
+  private ultIc!: Phaser.GameObjects.Image;
+  private ultGlow!: Phaser.GameObjects.Image;
+  private cut!: CutIn;
   private overlay: Phaser.GameObjects.GameObject[] = [];
   private top = 0;
   private hp = 1;
@@ -140,6 +148,18 @@ export class HudScene extends Phaser.Scene {
     this.dashBtn.setSize(112, 112).setInteractive({ useHandCursor: true });
     this.dashBtn.on('pointerdown', () => this.run.dash());
 
+    // Ulti
+    this.ultGlow = icon(this, 0, 0, 'light', 0.9).setTint(0x39cdf0).setBlendMode(Phaser.BlendModes.ADD);
+    this.ultArc = this.add.graphics();
+    this.ultIc = icon(this, 0, 0, 'ic_ult', 1);
+    const ug = this.add.graphics();
+    ug.fillStyle(0x140a2a, 0.8).fillCircle(0, 0, 37);
+    ug.lineStyle(2, 0x3b2a68, 1).strokeCircle(0, 0, 37);
+    this.ultBtn = this.add.container(0, 0, [this.ultGlow, ug, this.ultArc, this.ultIc]);
+    if (!isTouch()) this.ultBtn.add(text(this, 0, 50, 'E', 13, CSS.dim, { stroke: 4 }));
+    this.ultBtn.setSize(96, 96).setInteractive({ useHandCursor: true });
+    this.ultBtn.on('pointerdown', () => this.run.ult());
+
     this.joyBase = this.add.graphics().setVisible(false);
     this.joyBase.lineStyle(3, 0x9ff6ff, 0.3).strokeCircle(0, 0, 58);
     this.joyBase.fillStyle(0x0a1a2a, 0.25).fillCircle(0, 0, 58);
@@ -147,11 +167,14 @@ export class HudScene extends Phaser.Scene {
     this.joyKnob.fillStyle(0x39cdf0, 0.5).fillCircle(0, 0, 25);
     this.joyKnob.lineStyle(2, 0xd9fdff, 0.85).strokeCircle(0, 0, 25);
 
+    this.cut = new CutIn(this);
     this.dbg = params.debug ? num(14, VIEW.h - 30, 14, 0, 0x9dff9d) : null;
 
     uiCamera(this, (w) => {
       for (const im of [vig, this.red, this.blue]) im.setDisplaySize(w + 4, VIEW.h + 4);
-      this.dashBtn.setPosition(cx + Math.min(w / 2, 620) - 74, VIEW.h - 118);
+      const x = cx + Math.min(w / 2, 620) - 74;
+      this.dashBtn.setPosition(x, VIEW.h - 118);
+      this.ultBtn.setPosition(x + 8, VIEW.h - 226);
     });
 
     const ev = this.run.events;
@@ -166,17 +189,27 @@ export class HudScene extends Phaser.Scene {
         (k: string) =>
           this.say(
             t(`hud.${k}`),
-            k === 'champion' || k === 'revive' ? CSS.gold : CSS.blood,
+            k === 'champion' || k === 'revive' ? CSS.gold : k === 'ultReady' ? CSS.cyan : CSS.blood,
             k === 'champion' ? 2.6 : 1.4,
-            k === 'champion',
+            k === 'champion' || k === 'ultReady',
           ),
+      ],
+      [
+        'ult',
+        () => {
+          this.hush();
+          this.cut.start('ult', 0, t('ult.name'), t('ult.sub'));
+        },
       ],
       [
         'boss',
         (type: number) => {
           const name = t(`boss.${ENEMIES[type].id}`);
           this.bossName.setText(titled(name));
-          this.say(t('hud.boss', { name }), CSS.blood, 1.8);
+          this.hush();
+          if (!params.bot)
+            this.cut.start('boss', BANDS.indexOf(type), name, t(`boss.${ENEMIES[type].id}.sub`));
+          else this.say(t('hud.boss', { name }), CSS.blood, 1.8);
           this.red.setAlpha(0.9);
         },
       ],
@@ -193,7 +226,16 @@ export class HudScene extends Phaser.Scene {
     }
   }
 
+  /** Yazıyı hemen kaldırır (kesme bandı başlarken). */
+  private hush(): void {
+    this.tweens.killTweensOf(this.banner);
+    this.banner.setAlpha(0);
+  }
+
   private say(s: string, color: string, hold: number, glow = false, size = 36): void {
+    // Kesme bandı sürerken araya yazı girmesin
+    const u = this.run.world.ultT;
+    if (this.run.intro.t >= 0 || (u >= 0 && u < ULT.hit)) return;
     this.tweens.killTweensOf(this.banner);
     this.banner.setText(titled(s)).setFontSize(size).setColor(color).setAlpha(1).setScale(1.25);
     this.tweens.add({ targets: this.banner, scale: 1, duration: 200, ease: 'Back.out' });
@@ -267,6 +309,21 @@ export class HudScene extends Phaser.Scene {
     a.strokePath();
     this.dashIc.setAlpha(k >= 1 ? 1 : 0.35);
     this.dashIc.setScale(SCALE.ic_dash * (k >= 1 ? 1.15 + 0.05 * Math.sin(w.t * 6) : 1));
+
+    // Ulti dolumu
+    const ready = w.ult >= 1;
+    const u = this.ultArc.clear();
+    u.lineStyle(5, ready ? 0xd9fdff : 0x8a5cff, 1);
+    u.beginPath();
+    u.arc(0, 0, 37, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.001, w.ult), false);
+    u.strokePath();
+    this.ultIc
+      .setAlpha(ready ? 1 : 0.35)
+      .setScale(SCALE.ic_ult * (ready ? 1.04 + 0.07 * Math.sin(w.t * 7) : 0.92));
+    this.ultGlow.setAlpha(ready ? 0.6 + 0.3 * Math.sin(w.t * 7) : 0);
+    const it = this.run.intro.t;
+    if (it >= 0) this.cut.update(it, INTRO_SEC, dt);
+    else this.cut.update(w.ultT, ULT.cutIn, this.run.state === 'paused' ? 0 : dt);
 
     const low = real < 0.3 && real > 0 ? 0.34 + 0.18 * Math.sin(w.t * 7) : 0;
     this.red.setAlpha(Math.max(low, this.red.alpha - dt * 1.9));
