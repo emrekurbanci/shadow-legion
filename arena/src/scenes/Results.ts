@@ -14,6 +14,7 @@ import { button, icon, meter, plate, text, tile, videoButton } from '../ui/kit';
 import { rewardIcon, rewardName } from '../ui/reward';
 import { goalN } from '../ui/Toast';
 import { fmt } from '../ui/view';
+import { unarmed } from './Armory';
 import { bagNews } from './Bag';
 import { giftReady } from './Goals';
 import { KIND } from './Hud';
@@ -114,7 +115,8 @@ export class ResultsScene extends Phaser.Scene {
       const ready = Promise.all([d.day ? null : prepare(this), d.ad ? null : interlude()]);
       void ready.then(() => {
         if (!this.scene.isActive()) return;
-        if (d.day) this.scene.start('Run', { day: true });
+        if (unarmed()) this.scene.start('Armory', { to: 'Run', day: d.day });
+        else if (d.day) this.scene.start('Run', { day: true });
         else startRun(this);
       });
     };

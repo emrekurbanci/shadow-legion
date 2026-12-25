@@ -20,10 +20,14 @@ const watch = (page: Page): string[] => {
   page.on('console', (m) => real(m) && errors.push(m.text()));
   return errors;
 };
-const keep = (page: Page, save: object): Promise<unknown> =>
-  page.addInitScript((s) => {
-    if (!localStorage.getItem('sfa_save')) localStorage.setItem('sfa_save', s);
-  }, JSON.stringify(save));
+/** Kaydı hazırlar; silahını seçmiş sayılır (seçim ekranının kendi testi var). */
+const keep = (page: Page, save: { gear?: object } & Record<string, unknown>): Promise<unknown> =>
+  page.addInitScript(
+    (s) => {
+      if (!localStorage.getItem('sfa_save')) localStorage.setItem('sfa_save', s);
+    },
+    JSON.stringify({ ...save, gear: { armed: true, ...save.gear } }),
+  );
 
 test('Shadowfall Arena: yeni gelen doğrudan dövüşe girer, dünya ilk hareketi bekler; bot dövüşür', async ({
   page,
@@ -204,5 +208,30 @@ test('Shadowfall Arena: düşen eşya kuşanılıp kayda geçer; çantada üçü
   const b = await bag();
   expect(b.fused).toBe(1);
   expect(b.list.every((q) => q.r !== 1) || b.worn.some((q) => q !== null)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('Shadowfall Arena: ilk koşudan sonra silah seçilir, seçilen kuşanılır ve elde görünür', async ({
+  page,
+}) => {
+  test.setTimeout(200_000);
+  const errors = watch(page);
+  await keep(page, { film: true, runs: 1, best: { t: 40 }, gear: { armed: false } });
+  await page.goto('./arena/?debug=1&lang=tr');
+  await active(page, 'Armory');
+  await page.waitForTimeout(1200);
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Enter');
+  await active(page, 'Menu');
+  const gear = await page.evaluate(
+    () => (JSON.parse(localStorage.getItem('sfa_save') ?? '{}') as { gear: object }).gear,
+  );
+  expect(gear).toMatchObject({ armed: true, worn: [{ id: 'reap', r: 1 }, null, null, null] });
+  await page.waitForTimeout(500);
+  await page.evaluate("__GAME.scene.getScenes(true)[0].scene.start('Run', {})");
+  await active(page, 'Run');
+  await later(page, 0.3);
+  expect(await page.evaluate('__SFA.run.hero.model.arm')).toBe('reap');
   expect(errors).toEqual([]);
 });

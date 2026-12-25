@@ -66,12 +66,12 @@ const VS = `#version 300 es
 precision highp float;
 layout(location=0) in vec4 aP; layout(location=1) in vec3 aN; layout(location=2) in vec2 aU;
 layout(location=3) in uvec4 aJ; layout(location=4) in vec4 aW; layout(location=5) in vec4 aC;
-uniform vec4 uB[${MAX_BONES * 3}]; uniform vec4 uTurn; uniform float uSlide; uniform mat4 uVP; uniform float uS; uniform vec2 uInk; uniform vec3 uEye;
+uniform vec4 uB[${MAX_BONES * 3}]; uniform vec4 uTurn; uniform vec2 uSlide; uniform mat4 uVP; uniform float uS; uniform vec2 uInk; uniform vec3 uEye;
 out vec3 vN; out vec2 vU; out vec3 vC; flat out int vT; out vec3 vV;
 void main(){
   vec4 p = vec4(aP.xyz * uS, 1.);
   // Silah kabzanın ekseninde döner ve kayar; gövdede dönüş yok
-  vec2 h = p.xy - uTurn.zw; p.xy = uTurn.zw + vec2(h.x*uTurn.x - h.y*uTurn.y, h.x*uTurn.y + h.y*uTurn.x); p.z -= uSlide;
+  vec2 h = p.xy - uTurn.zw; p.xy = uTurn.zw + vec2(h.x*uTurn.x - h.y*uTurn.y, h.x*uTurn.y + h.y*uTurn.x); p.z = p.z * uSlide.y - uSlide.x;
   vec3 aM = vec3(aN.x*uTurn.x - aN.y*uTurn.y, aN.x*uTurn.y + aN.y*uTurn.x, aN.z);
   vec4 r0 = vec4(0.), r1 = vec4(0.), r2 = vec4(0.);
   for (int k=0;k<4;k++){ float w = aW[k]; if (w <= 0.) continue; int b = int(aJ[k]) * 3; r0 += uB[b]*w; r1 += uB[b+1]*w; r2 += uB[b+2]*w; }
@@ -197,6 +197,8 @@ export class HeroModel {
   /** Silahın avuçta kendi ekseninde dönüşü (radyan) ve sap boyunca kayması (metre) */
   roll = 0;
   slide = 0;
+  /** Boyunun katı */
+  long = 1;
 
   private readonly gl: WebGL2RenderingContext;
   private readonly body: WebGLProgram;
@@ -684,7 +686,7 @@ export class HeroModel {
     gl.uniform4fv(this.u(this.body, 'uB'), mats.subarray(0, this.n * 12));
     gl.uniform1f(this.u(this.body, 'uS'), this.scale);
     gl.uniform4f(this.u(this.body, 'uTurn'), 1, 0, 0, 0);
-    gl.uniform1f(this.u(this.body, 'uSlide'), 0);
+    gl.uniform2f(this.u(this.body, 'uSlide'), 0, 1);
     gl.bindVertexArray(this.va);
     gl.enable(gl.CULL_FACE);
     gl.cullFace(gl.FRONT);
@@ -698,7 +700,7 @@ export class HeroModel {
       const a = this.forged(this.arm);
       gl.uniform1f(this.u(this.body, 'uS'), 1);
       gl.uniform4f(this.u(this.body, 'uTurn'), Math.cos(this.roll), Math.sin(this.roll), ...ARM_AXIS);
-      gl.uniform1f(this.u(this.body, 'uSlide'), this.slide);
+      gl.uniform2f(this.u(this.body, 'uSlide'), this.slide, this.long);
       gl.vertexAttribI4ui(3, this.id.get(HAND)!, 0, 0, 0);
       gl.vertexAttrib4f(4, 1, 0, 0, 0);
       gl.enable(gl.CULL_FACE);

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { E } from '../../arena/src/config';
 import {
   AFFIXES,
+  arm,
   BAG_MAX,
   bladeBit,
   bonusOf,
@@ -99,7 +100,8 @@ describe('Eşyalar: kurallar', () => {
     let [fresh, old] = [0, 0];
     for (let i = 0; i < 8000; i++) {
       const bit = bladeBit(pickGear(rng, known));
-      if (bit) (bit & known ? old++ : fresh++, 0);
+      if (bit & known) old++;
+      else if (bit) fresh++;
     }
     expect(fresh).toBeGreaterThan(old * 2.5);
   });
@@ -115,6 +117,23 @@ describe('Eşyalar: kurallar', () => {
     expect(parseBag({ list: [it0('maul')], worn: [it0('petal')] }).seen).toBe(
       bladeBit('maul') | bladeBit('petal'),
     );
+  });
+
+  it('silah seçimi: yenisi ele alınır, eskisi çantada kalır, kayda geçer', () => {
+    const b = newBag();
+    arm(b, it0('reap', 1));
+    expect(b).toMatchObject({ armed: true, list: [], got: 1 });
+    expect(b.worn[0]!.id).toBe('reap');
+    const c = newBag();
+    stash(c, it0('moon', 2));
+    while (c.list.length < BAG_MAX) stash(c, it0('storm'));
+    arm(c, it0('maul', 2));
+    const back = parseBag(JSON.parse(JSON.stringify(c)));
+    expect(back.armed).toBe(true);
+    expect(back.worn[0]!.id).toBe('maul');
+    // Dolu çantada da eşya yitmez
+    expect(back.list).toHaveLength(BAG_MAX + 1);
+    expect(back.list[0].id).toBe('moon');
   });
 
   it('boş yuvaya kendiliğinden kuşanılır; dolu çantada altına döner', () => {
@@ -460,8 +479,8 @@ describe('Silahlar: her biri başka savrulur', () => {
     expect(kat.st.slashCd).toBeLessThan(ula.st.slashCd * 0.7);
     expect(kat.st.slashDmg).toBeLessThan(ula.st.slashDmg);
     expect(tir.st.reach).toBeGreaterThan(ula.st.reach * 1.15);
-    expect(cek.st.slashDmg).toBeGreaterThan(ula.st.slashDmg * 1.7);
-    expect(cek.st.slashCd).toBeGreaterThan(ula.st.slashCd * 1.5);
+    expect(cek.st.slashDmg).toBeGreaterThan(ula.st.slashDmg * 1.6);
+    expect(cek.st.slashCd).toBeGreaterThan(ula.st.slashCd * 1.4);
     const wide = (w: World): number => {
       let s = swing(w, 70);
       while (s.fin) s = swing(w, 70);
@@ -505,7 +524,7 @@ describe('Silahlar: her biri başka savrulur', () => {
       if (seen(w, EV.SLASH)) cuts++;
       if (at >= 0) again++;
     }
-    expect(Math.abs(again / cuts - 0.45)).toBeLessThan(0.1);
+    expect(Math.abs(again / cuts - 0.47)).toBeLessThan(0.1);
     expect(soon).toBeGreaterThan(20);
     expect(last / 60).toBeLessThan(w.st.slashCd * 0.7);
   });

@@ -18,7 +18,7 @@ import {
   type BossId,
   type CardDef,
 } from '../config';
-import { t } from '../i18n';
+import { getLang, t } from '../i18n';
 import { slotOf, type Item } from '../gear';
 import { FURY } from '../modes';
 import { params } from '../params';
@@ -434,7 +434,10 @@ export class HudScene extends Phaser.Scene {
         'ult',
         () => {
           this.hush();
-          this.cut.start('ult', '', t('ult.name'), t('ult.sub'));
+          // Alt satırda eldeki silahın adı
+          const it = this.run.world.worn[0];
+          const arm = it ? t(`gear.${it.id}`).toLocaleUpperCase(getLang()) : t('ult.sub');
+          this.cut.start('ult', '', t('ult.name'), arm);
         },
       ],
       [

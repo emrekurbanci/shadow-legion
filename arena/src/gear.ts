@@ -40,11 +40,11 @@ export const GEAR = [
   /** Kritik vuruşun yıldırım düşürme ihtimali (%) */
   { id: 'storm', slot: 0, v: [10, 13, 17, 22, 28, 36] },
   /** Savuruşun hemen ardından bir kesik daha atma ihtimali (%) */
-  { id: 'petal', slot: 0, v: [14, 18, 23, 29, 36, 45] },
+  { id: 'petal', slot: 0, v: [16, 20, 25, 31, 38, 47] },
   /** Canı bu payın altına inen iblisi biçer (%); boss'a işlemez, şampiyona yarısı */
   { id: 'reap', slot: 0, v: [12, 15, 18, 22, 26, 32] },
   /** Savuruşun ortasında yere inen darbe: savuruş hasarının yüzdesi */
-  { id: 'maul', slot: 0, v: [40, 55, 75, 100, 135, 180] },
+  { id: 'maul', slot: 0, v: [45, 60, 80, 105, 140, 185] },
   /** Kaç saniyede bir darbeyi bütünüyle keser */
   { id: 'bastion', slot: 1, v: [26, 23, 20, 17, 14, 11] },
   /** Darbe alınca çevreye dönen hasar (%) */
@@ -74,9 +74,9 @@ export const GEAR_AT = Object.fromEntries(GEAR.map((g, i) => [g.id, i])) as Reco
  */
 export const FORMS = {
   sword: { dmg: 1, cd: 1, dur: 1, arc: 1, reach: 1, knock: 1, combo: 4 },
-  katana: { dmg: 0.7, cd: 0.66, dur: 0.8, arc: 0.92, reach: 0.96, knock: 0.5, combo: 6 },
-  scythe: { dmg: 1.2, cd: 1.3, dur: 1.45, arc: 1.6, reach: 1.2, knock: 1, combo: 3 },
-  hammer: { dmg: 1.8, cd: 1.6, dur: 1.35, arc: 0.8, reach: 1, knock: 2.2, combo: 4 },
+  katana: { dmg: 0.86, cd: 0.62, dur: 0.8, arc: 1.04, reach: 1.05, knock: 0.6, combo: 5 },
+  scythe: { dmg: 1.08, cd: 1.34, dur: 1.45, arc: 1.6, reach: 1.2, knock: 1, combo: 3 },
+  hammer: { dmg: 1.85, cd: 1.52, dur: 1.35, arc: 0.92, reach: 1.06, knock: 2.2, combo: 4 },
 } as const;
 export type FormId = keyof typeof FORMS;
 export const FORM_IDS = Object.keys(FORMS) as FormId[];
@@ -199,6 +199,8 @@ export interface Bag {
   since: number;
   /** Eline geçmiş silahlar (bit maskesi, `BLADES` sırası) */
   seen: number;
+  /** İlk silahını seçti mi */
+  armed: boolean;
   /** Bugüne dek bulunan ve birleştirilen */
   got: number;
   fused: number;
@@ -209,6 +211,7 @@ export const newBag = (): Bag => ({
   lv: [0, 0, 0, 0],
   since: 0,
   seen: 0,
+  armed: false,
   got: 0,
   fused: 0,
 });
@@ -231,6 +234,15 @@ export function stash(b: Bag, it: Item): 'worn' | 'bag' | 'sold' {
   if (b.list.length >= BAG_MAX) return 'sold';
   b.list.push({ ...it, n: true });
   return 'bag';
+}
+/** Silah seçimi (bir kez): seçilen ele alınır, eskisi çantanın başına döner. */
+export function arm(b: Bag, it: Item): void {
+  b.armed = true;
+  b.got++;
+  b.seen |= bladeBit(it.id);
+  const old = b.worn[0];
+  b.worn[0] = it;
+  if (old) b.list.unshift(old);
 }
 /** Takar; yerinden çıkan çantaya döner. */
 export function wear(b: Bag, it: Item): void {
@@ -381,7 +393,8 @@ export function parseBag(raw: unknown): Bag {
   b.list = list(q.list)
     .map(read)
     .filter((x) => x !== null)
-    .slice(0, BAG_MAX);
+    // Çanta doluyken çıkarılan ya da değişen eşya sığmaz diye yitmesin
+    .slice(0, BAG_MAX + SLOTS.length);
   b.worn = SLOTS.map((_, s) => {
     const it = read(list(q.worn)[s]);
     return it && slotOf(it) === s ? it : null;
@@ -390,6 +403,7 @@ export function parseBag(raw: unknown): Bag {
   b.since = int(q.since, SURE);
   // Eski kayıtta maske yok: eldekiler bilinir
   b.seen = [...b.list, ...b.worn].reduce((m, it) => m | (it ? bladeBit(it.id) : 0), int(q.seen, 63));
+  b.armed = q.armed === true;
   b.got = int(q.got, 1e9);
   b.fused = int(q.fused, 1e9);
   return b;

@@ -149,6 +149,8 @@ export class Stand {
     m.arm = id;
     this.hold = holdOf(id);
     m.slide = this.hold === 'scythe' ? -0.36 : this.hold === 'hammer' ? -0.28 : 0;
+    // Önüne diktiği kılıcın ucu yere değer, içine girmez
+    m.long = this.hold === 'sword' ? 0.87 : 1;
   }
   /** Kıyafet değiştirir; sahne ışığı `soft` ise kızıl ay yerine düz ışık kullanır. */
   dress(id: SuitId): void {

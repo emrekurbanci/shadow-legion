@@ -13,6 +13,7 @@ import { suitNews } from '../suits';
 import { button, fade, icon, plate, text, tile } from '../ui/kit';
 import { Loom } from '../ui/Loom';
 import { Motes, Night, Stand } from '../ui/Night';
+import { unarmed } from './Armory';
 import { bagNews } from './Bag';
 import { giftReady } from './Goals';
 import { hasFilm, warmFilm } from './Story';
@@ -53,12 +54,19 @@ export class MenuScene extends Phaser.Scene {
   /** Seçili gölge yoldaş, şövalyenin arkasında */
   private loom: Loom | null = null;
   private fire!: Motes;
+  private away = false;
 
   constructor() {
     super('Menu');
   }
 
   create(): void {
+    // İlk koşudan sonra önce silah seçilir
+    this.away = unarmed();
+    if (this.away) {
+      this.scene.start('Armory', { to: 'Menu' });
+      return;
+    }
     setMood('menu');
     playtime(false);
     if (!save.film && save.runs > 0) warmFilm('intro');
@@ -202,6 +210,7 @@ export class MenuScene extends Phaser.Scene {
   }
 
   update(time: number, ms: number): void {
+    if (this.away) return;
     const s = time / 1000;
     const dt = Math.min(ms, 60) / 1000;
     this.night.update(s, 10 * Math.sin(s * 0.23));

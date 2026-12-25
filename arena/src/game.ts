@@ -6,6 +6,7 @@ import { pickLang, setLang } from './i18n';
 import { params } from './params';
 import { bindSound, portal } from './portal';
 import { save } from './save';
+import { ArmoryScene } from './scenes/Armory';
 import { BagScene } from './scenes/Bag';
 import { ForgeScene } from './scenes/Forge';
 import { GoalsScene } from './scenes/Goals';
@@ -49,6 +50,7 @@ const game = new Phaser.Game({
     HudScene,
     BagScene,
     WardrobeScene,
+    ArmoryScene,
     ResultsScene,
     StoryScene,
   ],

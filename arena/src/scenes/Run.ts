@@ -618,6 +618,7 @@ export class RunScene extends Phaser.Scene {
 
   private pools(): void {
     this.cracks = [];
+    this.leaves = [];
     const mk = (frame: string, depth: number): Img =>
       this.add.image(0, 0, ATLAS, frame).setVisible(false).setDepth(depth);
     const many = (n: number, frame: string, depth: number): Img[] =>
@@ -1347,6 +1348,41 @@ export class RunScene extends Phaser.Scene {
     });
   }
 
+  /** Kiraz Katanası'nın ikinci kesiğinde savrulan yapraklar */
+  private leaves: Img[] = [];
+  private leafN = 0;
+  private petals(x: number, y: number, a: number): void {
+    for (let i = 0; i < 9; i++) {
+      const j = this.leafN++ % 27;
+      const im = (this.leaves[j] ??= this.add.image(0, 0, ATLAS, 'petal').setDepth(D.fx));
+      const q = a + (Math.random() - 0.5) * 2.2;
+      const r = 40 + Math.random() * 40;
+      const go = 46 + Math.random() * 70;
+      const k = SCALE.petal * (0.9 + Math.random() * 0.8);
+      this.tweens.killTweensOf(im);
+      im.setPosition(x + Math.cos(q) * r, y - 26 + Math.sin(q) * r * 0.8)
+        .setRotation(Math.random() * TAU)
+        .setScale(k)
+        .setAlpha(1)
+        .setVisible(true);
+      this.tweens.add({
+        targets: im,
+        x: im.x + Math.cos(q) * go,
+        y: im.y + Math.sin(q) * go * 0.8 + 16,
+        rotation: im.rotation + 5,
+        duration: 520 + Math.random() * 260,
+        ease: 'Cubic.out',
+      });
+      this.tweens.add({
+        targets: im,
+        alpha: 0,
+        delay: 300,
+        duration: 340,
+        onComplete: () => im.setVisible(false),
+      });
+    }
+  }
+
   /** Darbe karesi; sarsıntıyı kapatan oyuncuda çakma da olmaz. */
   private ink(sec: number, gap: number): void {
     if (save.shake) this.film.impact.fire(sec, gap);
@@ -1367,6 +1403,9 @@ export class RunScene extends Phaser.Scene {
         case EV.POUND:
           this.shake(150, 0.0045);
           this.crack(ev.x[i], ev.y[i], v);
+          break;
+        case EV.PETAL:
+          this.petals(ev.x[i], ev.y[i], v);
           break;
         case EV.KILL_BIG:
           this.stop = 0.06;

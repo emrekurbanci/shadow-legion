@@ -278,7 +278,8 @@ export function reveal(
       scene.tweens.add({ targets: o, alpha: 1, delay: 220, duration: 240 });
       y += step;
     };
-    line(text(scene, cx, y, rareName(it.r), 17, ink, { title: true, stroke: 5 }), 32);
+    const how = slotOf(it) ? '' : `  ·  ${t(`form.${formOf(it)}`)}`;
+    line(text(scene, cx, y, rareName(it.r) + how, 17, ink, { title: true, stroke: 5, max: 480 }), 32);
     line(text(scene, cx, y, t(`gear.${it.id}`), 34, '#ffffff', { title: true, stroke: 7, max: 480 }), 36);
     line(text(scene, cx, y, L.main, 20, CSS.gold, { stroke: 5, max: 480 }), 30);
     line(text(scene, cx, y, L.own, 16.5, CSS.cyan, { stroke: 5, max: wide ? 760 : 500 }), 28);
