@@ -612,7 +612,9 @@ export class HudScene extends Phaser.Scene {
     const u = this.run.world.ultT;
     if (this.run.intro.t >= 0 || (u >= 0 && u < ULT.hit)) return;
     this.tweens.killTweensOf(this.banner);
-    this.banner.setText(titled(s)).setFontSize(size).setColor(color).setAlpha(1).setScale(1.25);
+    // Uzun ipucu ekrandan taşmasın: yalnız kısa duyuru büyük doğar
+    const pop = size < 30 ? 1.05 : 1.25;
+    this.banner.setText(titled(s)).setFontSize(size).setColor(color).setAlpha(1).setScale(pop);
     this.tweens.add({ targets: this.banner, scale: 1, duration: 200, ease: 'Back.out' });
     this.tweens.add({ targets: this.banner, alpha: 0, delay: hold * 1000, duration: 380 });
     if (glow) this.blue.setAlpha(0.5);
