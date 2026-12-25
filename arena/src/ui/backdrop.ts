@@ -1,9 +1,10 @@
 import Phaser from 'phaser';
 import { FLAME_FRAMES, SCALE } from '../art/atlas';
-import { ARENAS } from '../arenas';
-import { FLAT, STAGE } from '../art/pictures';
+import { arenaNow, ARENAS } from '../arenas';
+import { FLAT, loadArena, STAGE } from '../art/pictures';
 import { TEX } from '../art/scenery';
 import { VIEW } from '../config';
+import { save } from '../save';
 import { icon } from './kit';
 import { uiCamera, view } from './view';
 
@@ -20,11 +21,26 @@ export function backdrop(scene: Phaser.Scene, dark = 0): Backdrop {
   const k = Math.max(1.12 / u, (view.w + 30) / STAGE.w, (view.h / 2 + 4) / 470);
   const at = (x: number, y: number): [number, number] => [cx + x * k, cy + (y + 400) * k];
   // Bellekte hangi arena varsa o
-  const place = Object.values(ARENAS).find((a) => scene.textures.exists(a.stage)) ?? ARENAS.keep;
-  scene.add
-    .image(...at(STAGE.x, STAGE.y), place.stage)
-    .setOrigin(0)
-    .setDisplaySize(STAGE.w * k, STAGE.h * k);
+  const have = Object.values(ARENAS).find((a) => scene.textures.exists(a.stage));
+  const place = have ?? ARENAS[arenaNow(save)];
+  const floor = scene.add.image(...at(STAGE.x, STAGE.y), have ? place.stage : '__DEFAULT').setOrigin(0);
+  const lay = (): void =>
+    void floor
+      .setTexture(place.stage)
+      .setDisplaySize(STAGE.w * k, STAGE.h * k)
+      .setVisible(true);
+  if (have) lay();
+  else {
+    // Açık Dünya'dan dönüldü: arenalar bellekten atılmıştı, resmi inince belirir
+    floor.setVisible(false);
+    void loadArena(scene, place.id)
+      .then(() => {
+        if (!floor.active) return;
+        lay();
+        scene.tweens.add({ targets: floor.setAlpha(0), alpha: 1, duration: 260 });
+      })
+      .catch(() => undefined);
+  }
   const lit = scene.add
     .image(...at(0, 0), TEX.sigilLit)
     .setScale(k / 1.75, (k * FLAT) / 1.75)

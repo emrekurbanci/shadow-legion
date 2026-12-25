@@ -1,10 +1,12 @@
 import type Phaser from 'phaser';
 import { VIEW } from '../config';
+import { keyOf } from './keys';
 import { css, view } from './view';
 
 /** Çubuğun yarıçapı (oyun birimi): yatayda ekranın gerçek ölçüsüne göre */
 export const stick = (): number => (VIEW.wide ? css(44) : 58);
 const DEAD = 5;
+const ARROWS = ['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '];
 
 /** Yüzen joystick (ekranın alt üçte ikisi) + WASD / oklar. Çıkış: x, y ∈ [-1, 1]. */
 export class Joystick {
@@ -18,7 +20,8 @@ export class Joystick {
   py = 0;
   private id = -1;
   private on = true;
-  private keys: Record<string, Phaser.Input.Keyboard.Key> | null = null;
+  /** Basılı tuşlar */
+  private readonly held = new Set<string>();
 
   constructor(private readonly scene: Phaser.Scene) {
     const i = scene.input;
@@ -26,10 +29,19 @@ export class Joystick {
     i.on('pointermove', this.move, this);
     i.on('pointerup', this.up, this);
     i.on('pointerupoutside', this.up, this);
-    this.keys =
-      (i.keyboard?.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT') as Record<string, Phaser.Input.Keyboard.Key>) ??
-      null;
+    addEventListener('keydown', this.press);
+    addEventListener('keyup', this.lift);
+    addEventListener('blur', this.drop);
   }
+
+  private press = (e: KeyboardEvent): void => {
+    const k = keyOf(e);
+    this.held.add(k);
+    // Oklar ve boşluk sayfayı kaydırmasın
+    if (ARROWS.includes(k)) e.preventDefault();
+  };
+  private lift = (e: KeyboardEvent): void => void this.held.delete(keyOf(e));
+  private drop = (): void => this.held.clear();
 
   enable(on: boolean): void {
     this.on = on;
@@ -94,10 +106,10 @@ export class Joystick {
         y = (dy / m) * k;
       }
     }
-    const k = this.keys;
-    if (k && this.on) {
-      x += Number(k.D.isDown || k.RIGHT.isDown) - Number(k.A.isDown || k.LEFT.isDown);
-      y += Number(k.S.isDown || k.DOWN.isDown) - Number(k.W.isDown || k.UP.isDown);
+    if (this.on && this.held.size) {
+      const down = (a: string, b: string): number => Number(this.held.has(a) || this.held.has(b));
+      x += down('d', 'arrowright') - down('a', 'arrowleft');
+      y += down('s', 'arrowdown') - down('w', 'arrowup');
     }
     const m = Math.hypot(x, y);
     this.x = m > 1 ? x / m : x;
@@ -110,5 +122,8 @@ export class Joystick {
     i.off('pointermove', this.move, this);
     i.off('pointerup', this.up, this);
     i.off('pointerupoutside', this.up, this);
+    removeEventListener('keydown', this.press);
+    removeEventListener('keyup', this.lift);
+    removeEventListener('blur', this.drop);
   }
 }

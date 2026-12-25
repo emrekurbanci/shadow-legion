@@ -1,6 +1,6 @@
 # Gölge Lejyonu (Night Warden: Shadow Legion)
 
-> Bu depoda iki oyun var: **Gölge Lejyonu** (kökte) ve **Shadowfall Arena** (`arena/`, https://emrekurbanci.github.io/shadow-legion/arena/).
+> Bu depoda iki oyun var: **Gölge Lejyonu** (kökte) ve **Shadowfall Arena** (`arena/`, https://emrekurbanci.github.io/shadow-legion/arena/; ayrıntısı [`arena/README.md`](arena/README.md)).
 
 Dikey ekranda, tek başparmakla oynanan, hibrit-casual survivor-like. Düşmanları öldür; düşenler **gölge askerlere** dönüşüp seninle savaşsın.
 

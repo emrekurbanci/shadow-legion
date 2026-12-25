@@ -56,6 +56,7 @@ import { Hazards } from '../ui/Hazards';
 import { Hero3D, hero3dReady } from '../ui/Hero3D';
 import { HeroView } from '../ui/HeroView';
 import { Joystick } from '../ui/Joystick';
+import { keyOf } from '../ui/keys';
 import { Twin } from '../ui/Twin';
 import { applySize, short, view } from '../ui/view';
 import { shadeOf, Wild, type Piece } from '../ui/Wild';
@@ -672,7 +673,7 @@ export class RunScene extends Phaser.Scene {
 
   private key = (e: KeyboardEvent): void => {
     if (this.scene.isActive('Bag')) return;
-    const k = e.key.toLowerCase();
+    const k = keyOf(e);
     if (this.state === 'cards') {
       const i = Number(k) - 1;
       if (i >= 0 && i < this.choices.length) this.pick(i);

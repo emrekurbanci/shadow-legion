@@ -188,7 +188,7 @@ export class ResultsScene extends Phaser.Scene {
     // Portalda: videoyla koşunun altını ikiye katlanır
     if (twice && gold >= 20 && canReward()) {
       const [vx, vy, vw] = VIEW.wide ? [cx, y + 76, 320] : [cx, 738, 400];
-      const v = videoButton(this, vx, vy, vw, VIEW.wide ? 40 : 50, t('ad.double'), () => {
+      const v = videoButton(this, vx, vy, vw, VIEW.wide ? 36 : 50, t('ad.double'), () => {
         void reward().then((ok) => {
           if (!this.scene.isActive()) return;
           v.destroy();

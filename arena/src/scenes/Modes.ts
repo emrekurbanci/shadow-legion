@@ -174,19 +174,17 @@ export class ModesScene extends Phaser.Scene {
     const c = this.add.container(at, y, [
       g,
       icon(this, -W / 2 + 50, 0, ic, 0.92),
-      text(this, x, moon ? -27 : -24, t(`mode.${m}`), 21, ink, {
+      text(this, x, moon ? -17 : -24, t(`mode.${m}`), 21, ink, {
         title: true,
         ox: 0,
         max: record(m) ? 250 : 370,
       }),
-      text(this, x, moon ? -4 : 12, sub, moon ? 13 : 14, lock ? CSS.gold : CSS.ink, {
-        ox: 0,
-        ...(moon ? { max: W - 122 } : { wrap: W - 122 }),
-      }),
     ]);
+    // Kızıl Ay satırı açılınca açıklamaya yer kalmaz: modu çoktan tanıyor
+    if (!moon) c.add(text(this, x, 12, sub, 14, lock ? CSS.gold : CSS.ink, { ox: 0, wrap: W - 122 }));
     if (lock) c.each((o: Phaser.GameObjects.Components.Alpha) => o.setAlpha(0.6));
     const r = record(m);
-    if (r) c.add(text(this, W / 2 - 16, -25, r, 16, CSS.gold, { ox: 1, max: 130 }));
+    if (r) c.add(text(this, W / 2 - 16, moon ? -18 : -25, r, 16, CSS.gold, { ox: 1, max: 130 }));
     c.setSize(W, H).setInteractive({ useHandCursor: true });
     onTap(
       c,
@@ -197,7 +195,7 @@ export class ModesScene extends Phaser.Scene {
       { press: 0.98 },
     );
     this.rows.push({ c, g, m });
-    if (moon) this.moonRow(x, y + 23);
+    if (moon) this.moonRow(x, y + 17);
   }
 
   /** Kızıl Ay basamağı: Kral'ı deviren zorluğu kendi seçer. */

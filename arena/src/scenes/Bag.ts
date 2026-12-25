@@ -238,7 +238,7 @@ export class BagScene extends Phaser.Scene {
     const n = ad ? 3 : 2;
     const w = (A.w - (n - 1) * 10) / n;
     const at = (i: number): number => A.x - A.w / 2 + w / 2 + i * (w + 10);
-    const go = button(this, at(0), A.y, w, A.h, t('bag.fuseAll'), () => this.fuseAll(), {
+    const go = button(this, at(0), A.y, w, A.h, t(ad ? 'bag.fuse' : 'bag.fuseAll'), () => this.fuseAll(), {
       tone: can ? 'cyan' : 'dim',
       size: 18,
       icon: 'g_fuse',
