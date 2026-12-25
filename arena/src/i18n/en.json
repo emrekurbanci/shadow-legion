@@ -31,6 +31,7 @@
   "hud.dashTip": "Dash: slip straight through danger",
   "hud.dashKey": "SPACE",
   "hud.ultReady": "The rune awakens!",
+  "hud.ultTip": "Use your ultimate!",
   "hud.rest": "Rest",
   "hud.next": "Next: {name}",
   "hud.last": "Last 30 seconds!",

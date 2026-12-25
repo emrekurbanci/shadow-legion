@@ -31,6 +31,7 @@
   "hud.dashTip": "冲刺：穿过危险",
   "hud.dashKey": "空格",
   "hud.ultReady": "符文觉醒！",
+  "hud.ultTip": "释放大招！",
   "hud.rest": "休息",
   "hud.next": "下一个：{name}",
   "hud.last": "最后 30 秒！",

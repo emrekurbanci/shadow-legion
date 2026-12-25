@@ -468,6 +468,7 @@ export class HudScene extends Phaser.Scene {
     this.events.once('shutdown', () => {
       for (const [k, f] of on) ev.off(k, f, this);
     });
+    this.nudged = false;
     if (save.runs === 0 && this.run.hold) this.teach();
     if (this.wild && this.run.state === 'play' && this.run.world.t < 1) this.arrive();
     // Ekran döndüyse açık olan pencere yeni yerleşimle geri gelir
@@ -562,6 +563,44 @@ export class HudScene extends Phaser.Scene {
     });
   }
 
+  private nudged = false;
+  /** İlk ulti dolunca düğmenin yanında ok zıplar; kullanılınca gider. */
+  private nudge(): void {
+    this.nudged = true;
+    const { x, y, scaleX: k } = this.ultBtn;
+    const left = x - 44 * k - 40;
+    const tip = text(this, 0, 0, t('hud.ultTip'), 24, CSS.gold, { title: true, stroke: 8, ox: 1, max: 330 });
+    const g = this.add.graphics();
+    g.fillStyle(0x05060c, 1).fillTriangle(8, -17, 8, 17, 36, 0);
+    g.fillStyle(0xffd36a, 1).fillTriangle(12, -11, 12, 11, 30, 0);
+    const box = this.add.container(left, y, [tip, g]);
+    this.tweens.add({
+      targets: box,
+      x: left + 12,
+      duration: 300,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.inOut',
+    });
+    const ring = this.add.graphics().setPosition(x, y);
+    ring.lineStyle(4, 0xffd36a, 1).strokeCircle(0, 0, 38 * k);
+    this.tweens.add({ targets: ring, scale: 1.75, alpha: 0, duration: 760, repeat: -1 });
+    const poll = this.time.addEvent({
+      delay: 60,
+      loop: true,
+      callback: () => {
+        const { state, world } = this.run;
+        const show = state === 'play' || state === 'slow';
+        box.setVisible(show);
+        ring.setVisible(show);
+        if (world.ult >= 1 && !world.over) return;
+        poll.remove();
+        box.destroy();
+        ring.destroy();
+      },
+    });
+  }
+
   /** Yazıyı hemen kaldırır (kesme bandı başlarken). */
   private hush(): void {
     this.tweens.killTweensOf(this.banner);
@@ -590,6 +629,7 @@ export class HudScene extends Phaser.Scene {
     const real = Math.max(0, p.hp / p.maxHp);
     const { bar: BAR, boss: by, combo: cb } = this.at;
     const { cx } = VIEW;
+    if (save.runs === 0 && w.ult >= 1 && !this.nudged && !params.bot) this.nudge();
     const g = this.bars.clear();
     g.fillStyle(0x05060c, 0.9).fillRect(BAR.x - 2, y + 6, BAR.w + 4, 22);
     g.fillStyle(0x2a0d18, 1).fillRect(BAR.x, y + 8, BAR.w, 18);

@@ -31,6 +31,7 @@
   "hud.dashTip": "Ruée : traverse le danger",
   "hud.dashKey": "ESPACE",
   "hud.ultReady": "La rune s'éveille !",
+  "hud.ultTip": "Lance ton ultime !",
   "hud.rest": "Pause",
   "hud.next": "Prochain : {name}",
   "hud.last": "30 dernières secondes !",

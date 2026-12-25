@@ -31,6 +31,7 @@
   "hud.dashTip": "Atıl: tehlikenin içinden geç",
   "hud.dashKey": "BOŞLUK",
   "hud.ultReady": "Rün uyandı!",
+  "hud.ultTip": "Ultini kullan!",
   "hud.rest": "Mola",
   "hud.next": "Sıradaki: {name}",
   "hud.last": "Son 30 saniye!",

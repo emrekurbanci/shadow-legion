@@ -31,6 +31,7 @@
   "hud.dashTip": "Embiste: atraviesa el peligro",
   "hud.dashKey": "ESPACIO",
   "hud.ultReady": "¡La runa despierta!",
+  "hud.ultTip": "¡Usa tu definitiva!",
   "hud.rest": "Descanso",
   "hud.next": "Siguiente: {name}",
   "hud.last": "¡Últimos 30 segundos!",

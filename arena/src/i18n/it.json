@@ -31,6 +31,7 @@
   "hud.dashTip": "Scatta: attraversa il pericolo",
   "hud.dashKey": "SPAZIO",
   "hud.ultReady": "La runa si risveglia!",
+  "hud.ultTip": "Usa la tua suprema!",
   "hud.rest": "Pausa",
   "hud.next": "Prossimo: {name}",
   "hud.last": "Ultimi 30 secondi!",

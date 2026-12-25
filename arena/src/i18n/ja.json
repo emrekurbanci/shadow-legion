@@ -31,6 +31,7 @@
   "hud.dashTip": "ダッシュ：危険をすり抜けろ",
   "hud.dashKey": "スペース",
   "hud.ultReady": "ルーンが目覚める！",
+  "hud.ultTip": "奥義を放て！",
   "hud.rest": "休憩",
   "hud.next": "次：{name}",
   "hud.last": "残り30秒！",

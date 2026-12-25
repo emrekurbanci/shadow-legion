@@ -31,6 +31,7 @@
   "hud.dashTip": "돌진: 위험을 뚫고 지나가라",
   "hud.dashKey": "스페이스",
   "hud.ultReady": "룬이 깨어난다!",
+  "hud.ultTip": "궁극기를 써라!",
   "hud.rest": "휴식",
   "hud.next": "다음: {name}",
   "hud.last": "마지막 30초!",
