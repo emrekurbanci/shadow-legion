@@ -427,6 +427,15 @@ export class HudScene extends Phaser.Scene {
         },
       ],
       [
+        'ally',
+        (type: number) => {
+          const id = ENEMIES[type].id;
+          this.hush();
+          this.cut.start('ally', id, t('hud.ally'), t('ally.joined', { name: t(`boss.${id}`) }));
+          this.blue.setAlpha(0.9);
+        },
+      ],
+      [
         'boss',
         (type: number) => {
           const name = t(`boss.${ENEMIES[type].id}`);

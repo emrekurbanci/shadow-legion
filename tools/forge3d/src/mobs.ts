@@ -24,6 +24,31 @@ W.make = async (id: string): Promise<void> => {
   const k = ALL.find((q) => q.id === id)!;
   made[id] = await k.make();
 };
+/** Golge hâlinde dis kenara parlak cizgi ve hafif isik. `u`: 1 oyun birimi kac piksel. */
+function halo(src: HTMLCanvasElement, u: number): HTMLCanvasElement {
+  if (G.uShade.value <= 0) return src;
+  const mk = (): [HTMLCanvasElement, CanvasRenderingContext2D] => {
+    const c = document.createElement('canvas');
+    c.width = src.width;
+    c.height = src.height;
+    return [c, c.getContext('2d', { willReadFrequently: true })!];
+  };
+  const [s, q] = mk();
+  q.drawImage(src, 0, 0);
+  q.globalCompositeOperation = 'source-in';
+  q.fillStyle = '#5ad0ff';
+  q.fillRect(0, 0, s.width, s.height);
+  const [o, x] = mk();
+  x.globalAlpha = 0.55;
+  x.filter = `blur(${3.4 * u}px)`;
+  x.drawImage(s, 0, 0);
+  x.filter = 'none';
+  x.globalAlpha = 1;
+  const r = 0.95 * u;
+  for (let i = 0; i < 12; i++) x.drawImage(s, Math.cos((i * Math.PI) / 6) * r, Math.sin((i * Math.PI) / 6) * r);
+  x.drawImage(src, 0, 0);
+  return o;
+}
 /** Tek kare: donus, boyut (metre), olcek (px/m), super ornekleme. */
 W.snap = (id: string, what: string, t: number, yaw: number, box: number[], ppm: number, ss: number, pitch = 0.56, bg = ''): string => {
   const k = ALL.find((q) => q.id === id)!;
@@ -59,9 +84,17 @@ W.snap = (id: string, what: string, t: number, yaw: number, box: number[], ppm: 
     q.fillRect(0, 0, o.width, o.height);
   }
   q.imageSmoothingQuality = 'high';
-  q.drawImage(r.domElement, 0, 0, o.width, o.height);
+  const t0 = document.createElement('canvas');
+  t0.width = o.width;
+  t0.height = o.height;
+  const tq = t0.getContext('2d')!;
+  tq.imageSmoothingQuality = 'high';
+  tq.drawImage(r.domElement, 0, 0, o.width, o.height);
+  q.drawImage(halo(t0, ppm / k.upm), 0, 0);
   return o.toDataURL('image/png');
 };
+/** Boss'un golge hâli: koyu govde, parlak kenar. */
+W.shade = (v: number): void => void (G.uShade.value = v);
 W.ready = true;
 
 // ---------- Kare baskisi ----------
@@ -84,12 +117,13 @@ const VIEWS = [0.5, 1.42, 2.52];
 W.viewsOf = (id: string): number => (ALL.find((q) => q.id === id)!.views ?? VIEWS).length;
 W.plan = (id: string, n: number[]): [string, number][] => Object.entries(anims(ALL.find((q) => q.id === id)!, n[0], n[1], n[2])).map(([a, [c]]) => [a, c]);
 /** Bir hareketin bir yondeki butun kareleri. `px`: oyun birimi basina piksel. */
-W.bake = (id: string, a: string, v: number, n: number[], px: number, ss: number, line: number, R = 1.9): number => {
+W.bake = (id: string, a: string, v: number, n: number[], px: number, ss: number, line: number, R = 1.9, most = 99): number => {
   const k = ALL.find((q) => q.id === id)!;
   const f = made[id];
   for (const o of Object.values(made)) scene.remove(o.root);
   scene.add(f.root);
-  const [cnt, loop, P] = anims(k, n[0], n[1], n[2])[a];
+  const [full, loop, P] = anims(k, n[0], n[1], n[2])[a];
+  const cnt = Math.min(full, most);
   const yaw = (k.views ?? VIEWS)[v];
   const ppm = k.upm * px;
   const size = Math.ceil(R * 2 * ppm);
@@ -133,11 +167,13 @@ W.bake = (id: string, a: string, v: number, n: number[], px: number, ss: number,
       for (let j = 1; j < m; j++) f.pose(P(u0 + ((u - u0) * j) / m), 0, 0, 0, yaw);
     }
     one(u, (loop ? u : 0.2) * CYCLE);
-    const o = document.createElement('canvas');
+    let o = document.createElement('canvas');
     o.width = o.height = size;
-    const x = o.getContext('2d', { willReadFrequently: true })!;
+    let x = o.getContext('2d', { willReadFrequently: true })!;
     x.imageSmoothingQuality = 'high';
     x.drawImage(r.domElement, 0, 0, size, size);
+    o = halo(o, px);
+    x = o.getContext('2d', { willReadFrequently: true })!;
     const d = x.getImageData(0, 0, size, size).data;
     let [x0, y0, x1, y1] = [size, size, 0, 0];
     for (let yy = 0; yy < size; yy++)
@@ -165,11 +201,12 @@ W.pack = (S: number, q: number): unknown => {
   let best: ReturnType<typeof packTry> | null = null;
   for (const w of S > 1024 ? [1024, 1536, S] : [S]) for (const h of [0, 1]) {
     const r = packTry(w, S, h === 1);
-    if (r && (!best || r.area < best.area)) best = r;
+    // Az sayfa yegdir: her sayfa ayri indirme ve cizimdir
+    if (r && (!best || r.area * (1 + 0.1 * r.pages) < best.area * (1 + 0.1 * best.pages))) best = r;
   }
   return best!.out(q);
 };
-function packTry(S: number, H: number, low: boolean): { area: number; out: (q: number) => { pages: string[]; frames: Record<string, Record<string, number[][][]>>; fill: number } } | null {
+function packTry(S: number, H: number, low: boolean): { area: number; pages: number; out: (q: number) => { pages: string[]; frames: Record<string, Record<string, number[][][]>>; fill: number } } | null {
   const list = [...shots].sort((a, b) => b.h - a.h || b.w - a.w);
   type Rect = { x: number; y: number; w: number; h: number };
   const pages: { c: HTMLCanvasElement; free: Rect[]; low: number }[] = [];
@@ -216,6 +253,7 @@ function packTry(S: number, H: number, low: boolean): { area: number; out: (q: n
   const total = size.reduce((a, [w, h]) => a + w * h, 0);
   return {
     area: total,
+    pages: pages.length,
     out: (q) => {
       const cs = size.map(([w, h]) => {
         const c = document.createElement('canvas');

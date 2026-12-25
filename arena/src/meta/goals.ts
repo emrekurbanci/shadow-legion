@@ -1,5 +1,5 @@
 import type { ArenaId } from '../arenas';
-import { BOSS_IDS, E, type BossId, type CardId } from '../config';
+import { ALLY_IDS, BOSS_IDS, E, soulLevel, type AllyId, type BossId, type CardId } from '../config';
 import type { ModeId } from '../modes';
 import type { Save } from '../save';
 import type { World } from '../sim/World';
@@ -30,6 +30,8 @@ export type Metric =
   | 'eaten'
   /** Açık Dünya'da ödülü alınan olay */
   | 'happens'
+  /** Gölge yoldaşın biçtiği */
+  | 'mate'
   /** Bulunan eşya, yapılan birleştirme */
   | 'items'
   | 'fused';
@@ -93,11 +95,14 @@ export const GOALS: readonly Goal[] = [
   g('moon', 3, { gold: 800 }),
   g('moon', 6, { gold: 1500 }),
   g('moon', 10, { gold: 3000 }),
+  g('mate', 100, { gold: 150 }),
   g('items', 10, { gold: 150 }),
   g('fused', 1, { gold: 150 }),
   g('fused', 12, { gold: 400 }),
+  g('mate', 1500, { gold: 500 }),
   g('items', 60, { gold: 500 }),
   g('fused', 50, { gold: 1200 }),
+  g('mate', 10000, { gold: 1500 }),
   g('items', 250, { gold: 1500 }),
   g('eaten', 50, { gold: 120 }),
   g('land', 2, { gold: 200 }),
@@ -133,6 +138,7 @@ export interface Tally {
   land: number;
   eaten: number;
   happens: number;
+  mate: number;
 }
 export function tallyOf(w: World): Tally {
   const q = w.tally;
@@ -158,6 +164,7 @@ export function tallyOf(w: World): Tally {
     land: w.hunt?.top ?? 0,
     eaten: q.eaten,
     happens: q.happens,
+    mate: w.ally.kills,
   };
 }
 /** `was`tan bu yana olanlar: uzun süren avda arada bir kayda işlenir. */
@@ -176,6 +183,7 @@ export function since(r: Tally, was: Tally | null): Tally {
     'torches',
     'eaten',
     'happens',
+    'mate',
   ] as const)
     out[k] -= was[k];
   const old = [...was.fell];
@@ -251,6 +259,16 @@ export function nearest(s: Save, n: number): { q: Goal; v: number; k: number }[]
     .filter((x, _, all) => !all.some((y) => y.q.m === x.q.m && y.q.n < x.q.n))
     .sort((a, b) => b.k + (b.q.give.gold ? 0 : 0.18) - (a.k + (a.q.give.gold ? 0 : 0.18)))
     .slice(0, n);
+}
+
+// ---------- Gölge yoldaş ----------
+/** Yanında dövüşecek gölge: seçilen, yoksa ruhu en güçlü olan; hiç boss devrilmediyse ya da istenmiyorsa null */
+export function allyOf(s: Save): { id: AllyId; lv: number } | null {
+  if (s.ally === 'off') return null;
+  const lv = (id: AllyId): number => soulLevel(s.souls[id] ?? 0);
+  if (s.ally) return { id: s.ally, lv: Math.max(1, lv(s.ally)) };
+  const best = ALLY_IDS.reduce((a, b) => (lv(b) > lv(a) ? b : a));
+  return lv(best) > 0 ? { id: best, lv: lv(best) } : null;
 }
 
 // ---------- Kilitler ----------

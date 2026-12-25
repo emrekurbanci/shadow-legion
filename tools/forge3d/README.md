@@ -22,6 +22,7 @@ node serve.mjs &   # sayfaları 5300 kapısından sunar
 | Sürü kareleri               | `node tools/bake.mjs mobs imp,bat,claw,horned,brute 16,6,8 1.62 2 1.0 0.88 2048 1.9`           |
 | Boss kareleri               | `node tools/bake.mjs king king 14,6,6 1.45 2 1.05 0.88 2048 2.95` (diğer ikisi 1.55)            |
 | Yeni canavar ve boss kareleri | `node tools/bake2.mjs wraith 1.62 2 1.0 0.86 2048 2.75 12,6,8` (açıları ve hareketleri kendi tarifinden; ölçüler aşağıda) |
+| Gölge yoldaşlar            | `OUT=$OUT/ally node tools/ally.mjs 1.05 2 1.0 1`, menüdeki büyükleri `OUT=$OUT/ally/loom node tools/loom.mjs`, sonra `python3 tools/ally.py $OUT/ally` |
 | Hareketi kare kare görmek   | `node tools/strip.mjs cikti.png "imp:hit:1,claw:hit:1" 16,6,8 1.62`                            |
 | Kesme bantları (yüzler)     | `node tools/bands.mjs`                                                                         |
 | Yeni boss'ların bantları     | `node tools/near.mjs golem,brood,witch,cerberus,twin`                                          |

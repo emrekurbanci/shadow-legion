@@ -17,6 +17,7 @@ import { DAY, essNeed, fellGuards, guardOf, HUNT, huntXp, newHunt, type HuntSave
 import { DUEL, FURY, type ModeId } from '../modes';
 import {
   AI,
+  ALLY,
   ARENA,
   BOSS_AT,
   CARDS,
@@ -35,9 +36,11 @@ import {
   SPAWN,
   ULT,
   soulLevel,
+  type AllyId,
   type BossId,
   type CardId,
 } from '../config';
+import { Ally, callAlly, raise, stepAlly } from './ally';
 import { trail, updateZones } from './bosses';
 import { full, take, xpNeed } from './cards';
 import { duelOrder, pickBosses, pickCast, type Cast } from './cast';
@@ -121,6 +124,10 @@ export interface Setup {
   gear?: { worn: readonly (Item | null)[]; lv: readonly number[]; first?: boolean };
   /** Koleksiyondaki kıyafet sayısı: her biri kalıcı küçük bir güç */
   suits?: number;
+  /** Seçilmiş gölge yoldaş; yoksa koşuda ilk devrilen boss'unki kalkar */
+  ally?: { id: AllyId; lv: number };
+  /** Gölgenin resmi indi mi */
+  allyReady?: (id: AllyId) => boolean;
 }
 
 /** Saf (Phaser'sız) simülasyon. Çizim, ses ve his yalnızca bunu okur. */
@@ -264,6 +271,9 @@ export class World {
   /** Kalıcı ilerleme: kayda buradan yazılır */
   readonly hunt: HuntSave | null = null;
   readonly chain = new Chain();
+  // ---------- Gölge yoldaş ----------
+  readonly ally = new Ally();
+  allyReady: (id: AllyId) => boolean = () => true;
   private readonly noTwin: boolean;
 
   readonly p = new Player();
@@ -302,6 +312,11 @@ export class World {
     this.nextGold *= mods.goblin;
     this.noTwin = set.noTwin === true;
     if (set.ready) this.ready = set.ready;
+    if (set.allyReady) this.allyReady = set.allyReady;
+    if (set.ally) {
+      this.ally.type = E[set.ally.id];
+      this.ally.lv = set.ally.lv;
+    }
     this.suits = set.suits ?? 0;
     this.first = set.gear?.first === true;
     this.fitOut(set.gear?.worn ?? this.worn, set.gear?.lv ?? this.slotLv);
@@ -320,6 +335,7 @@ export class World {
     p.dashN = this.st.dashMax;
     p.need = xpNeed(1);
     p.revives = forge.revive;
+    callAlly(this);
     if (this.hunt) {
       p.need = huntXp(p.lv);
       this.nextBoss = this.nextElite = this.nextRush = Infinity;
@@ -494,6 +510,7 @@ export class World {
     p.revives = this.forge.revive;
     this.land = l.fresh();
     this.land.scan(this);
+    callAlly(this);
     this.ev.push(EV.HOME, p.x, p.y, l.tier);
   }
   /** Avın özü: bir güç dolunca seviyesi artar. */
@@ -552,14 +569,20 @@ export class World {
     return throwChain(this, ix, iy);
   }
 
-  /** Devrilen boss'un ruhu bu koşunun sonuna dek işler. */
-  absorb(type: number): void {
+  /** Devrilen boss'un ruhu bu koşunun sonuna dek işler; yanında gölge yoksa bedeninden gölgesi kalkar. */
+  absorb(type: number, x: number, y: number): void {
     const id = ENEMIES[type].id as BossId;
     const n = (this.soulKills[id] = (this.soulKills[id] ?? 0) + 1);
     this.souls[type] = Math.max(this.souls[type], soulLevel(n));
     this.derive();
     this.p.dashN = Math.max(this.p.dashN, this.st.dashMax);
     this.ev.push(EV.SOUL, this.p.x, this.p.y, type);
+    const { ally } = this;
+    if (ally.type === type) ally.lv = Math.max(ally.lv, Math.min(3, soulLevel(n)));
+    else if (ally.type < 0) {
+      raise(this, type, soulLevel(n), x, y, ALLY.wake);
+      ally.fresh = true;
+    }
   }
 
   /** Sandıktan kaç yükseltme çıkacağı */
@@ -793,6 +816,7 @@ export class World {
     }
     updateWeapons(this, dt);
     stepChain(this, dt);
+    stepAlly(this, dt);
     if (this.riftT > 0 && (this.riftT -= dt) <= 0) rift(this);
     updateShots(this, dt);
     updateStorms(this);

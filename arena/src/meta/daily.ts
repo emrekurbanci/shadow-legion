@@ -48,6 +48,7 @@ const QUESTS: readonly (readonly Quest[])[] = [
     { m: 'evos', n: 1, gold: 130 },
     { m: 'time', n: 240, gold: 120 },
     { m: 'ult', n: 60, gold: 110 },
+    { m: 'mate', n: 80, gold: 120 },
   ],
 ];
 /** Üç görev de bitince ek ödül */
@@ -130,6 +131,7 @@ export function addDay(s: Save, r: Tally, more = false): void {
     'torches',
     'eaten',
     'happens',
+    'mate',
   ] as const)
     add(m, r[m]);
 }

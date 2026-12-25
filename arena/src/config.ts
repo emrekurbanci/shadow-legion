@@ -844,6 +844,99 @@ export const SOUL = {
   trailR: 27,
 } as const;
 
+// ---------- Gölge yoldaş ----------
+/** Devrilince gölgesi şövalyenin yanında dövüşen boss'lar. Ayna Şövalye'nin ruhu zaten bir gölgedir. */
+export const ALLY_IDS = ['chainbreaker', 'golem', 'brood', 'terror', 'witch', 'cerberus', 'king'] as const;
+export type AllyId = (typeof ALLY_IDS)[number];
+export const isAlly = (id: string): id is AllyId => (ALLY_IDS as readonly string[]).includes(id);
+export interface AllyDef {
+  /** slam çevresine vurur, dash bir hattı biçer, bolts birkaç hedefe iner, web uzaktan sersemletir, waves hilal salar, breath önünü yakar */
+  kind: 'slam' | 'dash' | 'bolts' | 'web' | 'waves' | 'breath';
+  /** Hasar katı: ruhun 1., 2. ve 3. seviyesinde */
+  dmg: readonly [number, number, number];
+  /** Kurulma, vuruş ve dinlenme (sn) */
+  wind: number;
+  hit: number;
+  cd: number;
+  /** Etki yarıçapı; bu kadar yaklaşınca saldırır */
+  r: number;
+  reach: number;
+  /** Boss hâline göre boyu */
+  size: number;
+}
+export const ALLIES: Record<AllyId, AllyDef> = {
+  chainbreaker: {
+    kind: 'slam',
+    dmg: [1.3, 1.8, 2.5],
+    wind: 0.38,
+    hit: 0.42,
+    cd: 0.9,
+    r: 150,
+    reach: 92,
+    size: 1,
+  },
+  golem: {
+    kind: 'slam',
+    dmg: [1.7, 2.35, 3.2],
+    wind: 0.56,
+    hit: 0.46,
+    cd: 1.6,
+    r: 190,
+    reach: 112,
+    size: 0.84,
+  },
+  brood: { kind: 'web', dmg: [1.8, 2.5, 3.4], wind: 0.4, hit: 0.42, cd: 1.1, r: 118, reach: 290, size: 0.8 },
+  terror: {
+    kind: 'dash',
+    dmg: [2.4, 3.3, 4.4],
+    wind: 0.32,
+    hit: 0.3,
+    cd: 0.9,
+    r: 58,
+    reach: 230,
+    size: 0.94,
+  },
+  witch: {
+    kind: 'bolts',
+    dmg: [0.9, 1.2, 1.7],
+    wind: 0.42,
+    hit: 0.52,
+    cd: 1,
+    r: 66,
+    reach: 320,
+    size: 0.96,
+  },
+  cerberus: {
+    kind: 'breath',
+    dmg: [1.05, 1.45, 2],
+    wind: 0.38,
+    hit: 0.62,
+    cd: 1.1,
+    r: 62,
+    reach: 150,
+    size: 0.82,
+  },
+  king: { kind: 'waves', dmg: [1.1, 1.5, 2.1], wind: 0.4, hit: 0.42, cd: 1, r: 34, reach: 270, size: 0.98 },
+};
+export const ALLY = {
+  /** Taban hasar ve seviye başına artışı (bütün hasar güçleriyle çarpılır) */
+  dmg: 30,
+  perLv: 2.1,
+  /** Yükselme ve batma (sn); koşu başında ve boss'un cesedinden kalkarken bekleme */
+  rise: 1.1,
+  sink: 0.4,
+  first: 0.9,
+  wake: 1.3,
+  /** Bundan uzakta kalırsa batıp şövalyenin yanından çıkar; hedefi şövalyenin bu kadar yakınında arar */
+  leash: 620,
+  near: 400,
+  spd: 1.25,
+  /** Şövalyenin ardındaki yeri */
+  back: 82,
+  side: 26,
+  stun: 0.85,
+} as const;
+
 /** Rün sandığı: tek seçim, ya da ikramiye */
 export const CHEST = { three: 0.13, five: 0.03 } as const;
 

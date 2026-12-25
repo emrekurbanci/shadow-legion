@@ -3,6 +3,7 @@ import { ATLAS, BALL_FRAMES, FLAME_FRAMES, SCALE } from '../art/atlas';
 import { SLASH_KEY, SLASH_R, slashFrame, WAVE_FRAME, WAVE_SCALE } from '../art/slash';
 import { BOSS, LIMITS } from '../config';
 import { attackOf, isRush } from '../sim/bosses';
+import { MATE } from '../sim/combat';
 import type { World } from '../sim/World';
 
 type Img = Phaser.GameObjects.Image;
@@ -184,7 +185,7 @@ export class Hazards {
         case 0:
         case 4: {
           const foe = b.kind === 4;
-          s.setTexture(foe ? SLASH_KEY : this.own, WAVE_FRAME)
+          s.setTexture(foe || b.src === MATE ? SLASH_KEY : this.own, WAVE_FRAME)
             .setOrigin(0.5)
             .setScale((b.r / (foe ? 30 : 40)) * WAVE_SCALE)
             .setAlpha(Math.min(1, b.t * 5));

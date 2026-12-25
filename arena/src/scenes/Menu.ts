@@ -6,10 +6,12 @@ import { setMood } from '../audio';
 import { CSS, FORGE, forgeCost, VIEW } from '../config';
 import { t } from '../i18n';
 import { biomeOf } from '../lands';
+import { allyOf } from '../meta/goals';
 import { playtime, portal } from '../portal';
 import { save } from '../save';
 import { suitNews } from '../suits';
 import { button, fade, icon, plate, text, tile } from '../ui/kit';
+import { Loom } from '../ui/Loom';
 import { Motes, Night, Stand } from '../ui/Night';
 import { bagNews } from './Bag';
 import { giftReady } from './Goals';
@@ -48,6 +50,8 @@ export function startRun(scene: Phaser.Scene, day = false): void {
 export class MenuScene extends Phaser.Scene {
   private night!: Night;
   private hero!: Stand;
+  /** Seçili gölge yoldaş, şövalyenin arkasında */
+  private loom: Loom | null = null;
   private fire!: Motes;
 
   constructor() {
@@ -83,6 +87,7 @@ export class MenuScene extends Phaser.Scene {
     // Uzun ekranda alttaki grup aşağı iner, şövalye büyür
     const low = view.bottom - VIEW.h;
     this.night = new Night(this, -20);
+    this.shadow(cx, 700 + low, 560 + low * 0.8, -128);
     this.hero = new Stand(this, cx, view.bottom - 2, 452 + low * 0.7, -10);
     this.fire = new Motes(this, 26, 0xff9a4a, 0, 42);
 
@@ -102,6 +107,7 @@ export class MenuScene extends Phaser.Scene {
     const x = Math.max(view.left + 270, cx - 252);
     const at = cx + 226;
     this.night = new Night(this, -20, at - cx);
+    this.shadow(at, view.bottom + 6, 440 * (view.h / 540), 138);
     this.hero = new Stand(this, at, view.bottom + 128, 338 * (view.h / 540), -10, 0.12);
     this.fire = new Motes(this, 26, 0xff9a4a, 0, 26);
     const shade = this.add.graphics();
@@ -114,6 +120,11 @@ export class MenuScene extends Phaser.Scene {
     this.closet(view.right - safeSide() - 62, view.bottom - 58);
     this.lines(x, 236, 460);
     this.buttons(x, 330, fight);
+  }
+
+  private shadow(x: number, bottom: number, h: number, aside: number): void {
+    const id = allyOf(save)?.id;
+    this.loom = id ? new Loom(this, id, x, bottom, h, aside, -14) : null;
   }
 
   /** Kıyafet odasının kapısı, şövalyenin yanında */
@@ -195,6 +206,7 @@ export class MenuScene extends Phaser.Scene {
     const dt = Math.min(ms, 60) / 1000;
     this.night.update(s, 10 * Math.sin(s * 0.23));
     this.hero.update(dt);
+    this.loom?.update(s, dt);
     this.fire.update(s, dt);
   }
 }

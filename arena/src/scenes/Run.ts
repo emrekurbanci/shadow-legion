@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
-import { act } from '../art/acting';
+import { act, PACE } from '../art/acting';
 import { ATLAS, FLAME_FRAMES, HOME, SCALE } from '../art/atlas';
 import { dropLands, loadLand } from '../art/lands';
-import { cel, dropMobs, loadAll, mobReady, mobScale } from '../art/mobs';
+import { allyCel, allyReady, allyScale, dropAllies, loadAlly } from '../art/allies';
+import { cel, dropMobs, loadAll, mobReady, mobScale, viewOf } from '../art/mobs';
 import { FONT } from '../art/font';
 import { dropArenas, FLAT, FRONT, loadArena, STAGE } from '../art/pictures';
 import { TEX } from '../art/scenery';
@@ -10,6 +11,8 @@ import { ownSlash, slashFrame, SLASH_KEY, SLASH_LEN, SLASH_R } from '../art/slas
 import { ARENAS, arenaNow, type ArenaDef } from '../arenas';
 import { play, playEvents, setMix, setMood, setPlace } from '../audio';
 import {
+  ALLIES,
+  ALLY,
   ARENA,
   BOSS_KIN,
   DASH,
@@ -19,6 +22,7 @@ import {
   EVO,
   FORGE,
   GATES,
+  isAlly,
   LIMITS,
   ORBIT,
   RISE,
@@ -35,8 +39,9 @@ import { FURY, MODE_IDS } from '../modes';
 import { params } from '../params';
 import { canReward, cheer, interlude, playtime, reward } from '../portal';
 import { dayId, dayOf, modsOf, type Day } from '../meta/daily';
-import { lockedCards, pending, since, tallyOf, type Tally } from '../meta/goals';
+import { allyOf, lockedCards, pending, since, tallyOf, type Tally } from '../meta/goals';
 import { moonMax, persist, reckon, save, type RunResult, type Spoils } from '../save';
+import { HIT, RISING, SINK, WALK, WIND } from '../sim/ally';
 import { Bot } from '../sim/Bot';
 import { rageOf } from '../sim/bosses';
 import { roll, take } from '../sim/cards';
@@ -142,6 +147,10 @@ export class RunScene extends Phaser.Scene {
   private fore: Img[] = [];
   private shades: Img[] = [];
   private heroShade!: Img;
+  /** Gölge yoldaşın zemindeki ışığı, bakış açısı; yerden kalkarken kırpılan resim */
+  private allyGlow!: Img;
+  private allyView = 0;
+  private cropped: Img | null = null;
   /** 3B şövalye; tarayıcı desteklemiyorsa çizim olan */
   private hero!: HeroView | Hero3D;
   private hurtT = 0;
@@ -199,6 +208,8 @@ export class RunScene extends Phaser.Scene {
   private air!: Air;
   /** Boss giriş kesmesi: dünya bekler. `t` geçen süre (yoksa -1) */
   readonly intro = { t: -1, type: 0 };
+  /** Süren kesme gölge yoldaşınki: bitince yerden kalkar */
+  private risen = false;
   private zoom = 1;
   private punch = 0;
   /** Kral düştükten sonra final sahnesine kalan süre */
@@ -276,6 +287,7 @@ export class RunScene extends Phaser.Scene {
     this.tidyT = -1;
     this.coming = '';
     this.steel = '';
+    this.risen = false;
     this.world = new World(this.day?.seed ?? params.seed, this.setup(forge, mode));
     if (params.t > 0) this.world.t = params.t;
     if (low) this.lower();
@@ -285,6 +297,7 @@ export class RunScene extends Phaser.Scene {
     dropMobs(this, this.needed());
     this.pools();
     void loadAll(this, this.herd());
+    this.shadow();
     this.nextBoss();
     this.polish();
 
@@ -340,6 +353,8 @@ export class RunScene extends Phaser.Scene {
       ready: (type) => (type === E.twin ? this.twin !== null : mobReady(type)),
       gear: this.outfit(),
       suits: params.bot || params.power >= 0 ? 0 : save.suits.length,
+      ally: this.partner(),
+      allyReady: (id) => allyReady(this, id),
     };
     if (mode === 'hunt') return { ...base, hunt: save.hunt };
     if (params.boss) base.bosses = [params.boss as BossId, ...base.bosses!.filter((b) => b !== params.boss)];
@@ -359,6 +374,13 @@ export class RunScene extends Phaser.Scene {
       start: this.day.start,
       mods: modsOf(this.day),
     };
+  }
+
+  /** Yanında dövüşecek gölge kayıttan; denemede linkten (`?ally=king3`). */
+  private partner(): Setup['ally'] {
+    const [, id, n] = /^([a-z]+)(\d?)$/.exec(params.ally) ?? [];
+    if (id && isAlly(id)) return { id, lv: Number(n) || 1 };
+    return params.bot || params.power >= 0 ? undefined : (allyOf(save) ?? undefined);
   }
 
   /** Kuşam kayıttan; denemede linkteki nadirlikten gelir. */
@@ -455,11 +477,24 @@ export class RunScene extends Phaser.Scene {
     return keep;
   }
 
+  /** Gölgesi sahada olanın ya da kalkabilecek olanın sayfası; ötekiler bellekten atılır. */
+  private shadow(): void {
+    const own = this.world.ally.id;
+    const next = this.world.boss ? ENEMIES[this.world.boss.type].id : (this.upcoming() ?? '');
+    const id = own ?? (isAlly(next) ? next : null);
+    dropAllies(this, new Set(id ? [id] : []), (key) => {
+      for (const im of [...this.back, ...this.fore])
+        if (im.texture.key === key) im.setVisible(false).setTexture(ATLAS, 'puff');
+    });
+    if (id) void loadAlly(this, id);
+  }
+
   /** Sıradaki boss'u arka planda hazırlar. */
   private nextBoss(): void {
     const id = this.upcoming();
     if (!id || this.coming === id) return;
     this.coming = id;
+    this.shadow();
     if (id === 'twin') {
       if (this.twin || !(this.hero instanceof Hero3D)) return;
       const px = Math.min(2.2, view.s * (view.span > 1200 ? 1.4 : view.span > 800 ? 1.18 : 1));
@@ -591,6 +626,7 @@ export class RunScene extends Phaser.Scene {
       mk('ring', D.blade + 0.12).setBlendMode(Phaser.BlendModes.ADD),
     ];
     this.heroShade = mk('shade', D.shade);
+    this.allyGlow = this.light(0, 0, 1, 0x2f7dff, 0).setVisible(false);
     this.back = many(actors, 'puff', D.back);
     this.hero = hero3dReady()
       ? new Hero3D(
@@ -993,7 +1029,15 @@ export class RunScene extends Phaser.Scene {
         if (this.joy.active || Math.hypot(this.joy.x, this.joy.y) > 0.1) this.hold = false;
       } else if (this.intro.t >= 0) {
         this.intro.t += real;
-        if (this.intro.t >= INTRO_SEC) this.intro.t = -1;
+        if (this.intro.t >= INTRO_SEC) {
+          this.intro.t = -1;
+          if (this.risen) {
+            this.shake(520, 0.008);
+            this.punch = 0.09;
+            this.film.rush(1, 1.1, 0x6ad4ff);
+          }
+          this.risen = false;
+        }
       } else if (this.stop > 0) this.stop -= real;
       else {
         const dt = real * (this.state === 'slow' ? 0.25 : 1);
@@ -1255,6 +1299,9 @@ export class RunScene extends Phaser.Scene {
           break;
         case EV.SOUL:
           this.events.emit('soul', v);
+          break;
+        case EV.ALLY:
+          this.partnerActs(v);
           break;
         case EV.EVO:
           this.film.rush(0.5, 0.8, 0xffe08a);
@@ -1632,6 +1679,9 @@ export class RunScene extends Phaser.Scene {
     let nf = 0;
     let ns = 0;
     const next = (y: number): Img | undefined => (y <= p.y ? this.back[nb++] : this.fore[nf++]);
+    let ally = this.allyShown();
+    this.cropped?.setCrop();
+    this.cropped = null;
     for (let i = 0; i <= o.length; i++) {
       const y = i < o.length ? o[i].y : Infinity;
       while (ti < lamps.length && lamps[ti].y <= y) {
@@ -1649,6 +1699,11 @@ export class RunScene extends Phaser.Scene {
         const sh = this.shades[ns];
         if (sh && this.drawPiece(s, sh, q)) ns++;
       }
+      if (ally && w.ally.y <= y) {
+        ally = false;
+        const s = next(w.ally.y);
+        if (s) this.drawAlly(s, this.shades[ns++], t);
+      }
       if (i === o.length) break;
       const e = o[i];
       if (Math.abs(e.x - cx) > hw || Math.abs(e.y - cy) > hh) continue;
@@ -1662,6 +1717,91 @@ export class RunScene extends Phaser.Scene {
       for (let i = used[k]; i < this.used[k]; i++) list[i]?.setVisible(false);
     });
     this.used = used;
+  }
+
+  /** Gölge yoldaş yükseldi (ilk kez: büyük an) ya da vurdu. */
+  private partnerActs(v: number): void {
+    const { ally } = this.world;
+    if (v >= 2) {
+      play((['gloom', 'cleave', 'torch', 'hatch', 'wave', 'torch'] as const)[v - 2]);
+      if (v === 2) this.shake(90, ally.id === 'golem' ? 0.0045 : 0.0025);
+      return;
+    }
+    play('arise');
+    if (v === 0) return;
+    // Önce kesme bandı, sonra yerden kalkışı
+    if (!this.bot) {
+      this.intro.t = 0;
+      this.intro.type = ally.type;
+      this.risen = true;
+      this.events.emit('ally', ally.type);
+    }
+    if (params.bot || params.power >= 0 || save.ally) return;
+    save.ally = ally.id ?? '';
+    persist();
+  }
+
+  /** Gölge yoldaş sahada mı; zemindeki ışığı da burada yanar. */
+  private allyShown(): boolean {
+    const a = this.world.ally;
+    const { id } = a;
+    const on = id !== null && a.t >= 0 && allyReady(this, id);
+    const k = a.act === RISING ? Math.min(1, a.t / 0.3) : a.act === SINK ? 1 - a.t / ALLY.sink : 1;
+    this.allyGlow.setVisible(on);
+    if (on)
+      this.allyGlow
+        .setPosition(a.x, a.y)
+        .setScale(
+          SCALE.light * (a.act === RISING ? 2.4 - 1.1 * Math.min(1, a.t / ALLY.rise) : 1.3),
+          SCALE.light * 0.72,
+        )
+        .setAlpha(Math.max(0, k) * (a.act === RISING ? 0.95 : 0.5));
+    return on;
+  }
+  private drawAlly(s: Img, sh: Img | undefined, t: number): void {
+    const a = this.world.ally;
+    const id = a.id!;
+    const def = ALLIES[id];
+    const [dx, dy] = [Math.cos(a.a), Math.sin(a.a)];
+    const v = (this.allyView = viewOf(dx, dy, this.allyView));
+    const [stride, min] = PACE[id];
+    const pace = Math.max(min, (Math.max(200, this.world.st.spd * ALLY.spd) / stride) * 0.9);
+    const up =
+      a.act === RISING
+        ? 1 - (1 - Math.min(1, a.t / ALLY.rise)) ** 2.4
+        : a.act === SINK
+          ? Math.max(0, 1 - a.t / ALLY.sink)
+          : 1;
+    const c =
+      a.act === WIND
+        ? allyCel(id, 'wind', v, Math.min(0.999, (a.t / def.wind) * 1.15))
+        : a.act === HIT
+          ? allyCel(id, 'hit', v, Math.min(0.999, a.t / def.hit))
+          : a.act === WALK && a.moving
+            ? allyCel(id, 'run', v, (t * pace) % 1)
+            : allyCel(id, 'wind', v, 0);
+    if (s.texture.key === c.key) s.setFrame(c.name);
+    else s.setTexture(c.key, c.name);
+    const { frame } = s;
+    const idle = a.act === WALK && !a.moving ? 0.014 * Math.sin(t * 2.6) : 0;
+    const k = allyScale(id) * def.size;
+    const fly = id === 'terror' ? 16 + 5 * Math.sin(t * 3.1) : id === 'witch' ? 5 + 3 * Math.sin(t * 2.4) : 0;
+    s.setVisible(true)
+      .setRotation(0)
+      .setScale(dx < 0 ? -k : k, k * (1 + idle));
+    // Yerden yükselirken yalnız toprağın üstünde kalan yanı görünür
+    s.setPosition(a.x, a.y - fly * up + frame.height * k * (1 - up));
+    if (up < 1) {
+      s.setCrop(0, 0, frame.width, frame.height * up);
+      this.cropped = s;
+    }
+    s.setAlpha(0.95);
+    if (a.act === WIND || a.act === RISING) s.setTint(0x10307a).setTintMode(Phaser.TintModes.ADD);
+    else s.setTint(0xffffff).setTintMode(Phaser.TintModes.MULTIPLY);
+    sh?.setVisible(true)
+      .setPosition(a.x, a.y)
+      .setScale(1.5 * up)
+      .setAlpha(0.8 * up);
   }
 
   /** Açık dünyada yaralı canavarın ve şampiyonun başında can çubuğu durur. */

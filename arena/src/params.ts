@@ -13,6 +13,8 @@ export const params = {
   arena: q.get('arena') ?? '',
   boss: q.get('boss') ?? '',
   menu: q.get('menu') === '1',
+  /** Denemek için gölge yoldaş: `?ally=king` ya da seviyesiyle `?ally=king3` (kayda yazılmaz) */
+  ally: q.get('ally') ?? '',
   /** Denemek için kuşam: `?gear=3` dört yuvada o nadirlik (kayda yazılmaz) */
   gear: q.has('gear') ? num('gear') : -1,
 };

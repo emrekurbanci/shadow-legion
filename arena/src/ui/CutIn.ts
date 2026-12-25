@@ -7,7 +7,7 @@ const H = 226;
 const WIDE = 2100;
 const out = (k: number): number => 1 - Math.pow(1 - Math.max(0, Math.min(1, k)), 3);
 
-type Kind = 'ult' | 'boss';
+type Kind = 'ult' | 'boss' | 'ally';
 
 /** Anime kesmesi: ekranı eğik yaran bant. İçinde yakın plan yüz, akan hız çizgileri ve isim. */
 export class CutIn {
@@ -61,17 +61,20 @@ export class CutIn {
   start(kind: Kind, frame: string, name: string, sub: string): void {
     this.kind = kind;
     const ult = kind === 'ult';
-    const tint = ult ? 0x39cdf0 : 0xff3a2a;
-    this.bg.setFillStyle(ult ? 0x050f26 : 0x16040a);
+    // Gölge yoldaş: boss'un yüzü, şövalyenin mavisinde
+    const cool = kind !== 'boss';
+    const tint = cool ? 0x39cdf0 : 0xff3a2a;
+    this.bg.setFillStyle(cool ? 0x050f26 : 0x16040a);
     this.pic.setTexture(ult ? this.eyes : FILM.bands, ult ? 'e0' : frame);
-    this.wind.setTint(ult ? 0x5fdcff : 0xff7a3a);
+    this.pic.setTint(kind === 'ally' ? 0x5a9cff : 0xffffff);
+    this.wind.setTint(cool ? 0x5fdcff : 0xff7a3a);
     this.edges.forEach((e, i) => e.setFillStyle(i < 2 ? tint : 0xffffff));
     this.name
       .setText(titled(name))
-      .setColor(ult ? '#eafcff' : '#ffe3d2')
-      .setShadow(0, 0, ult ? '#1fc8ff' : '#ff3a1a', 20, true, true);
+      .setColor(cool ? '#eafcff' : '#ffe3d2')
+      .setShadow(0, 0, cool ? '#1fc8ff' : '#ff3a1a', 20, true, true);
     fit(this.name, VIEW.wide ? 900 : VIEW.w - 50);
-    this.sub.setText(sub).setColor(ult ? '#9beeff' : '#ffb08a');
+    this.sub.setText(sub).setColor(cool ? '#9beeff' : '#ffb08a');
   }
 
   /** `t` geçen süre, `len` toplam; negatifse gizlenir. */

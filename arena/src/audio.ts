@@ -455,6 +455,30 @@ const FX = {
       noise(0.6, 0.26, 2400, 300, 'bandpass', 0.6, undefined, 0.9);
     },
   ],
+  // Gölge yükselir: dipten gelen uğultu, sonra açılan koro
+  arise: [
+    1,
+    () => {
+      noise(1.5, 0.3, 90, 2600, 'bandpass', 0, undefined, 0.8);
+      tone('sine', 40, 92, 1.3, 0.5);
+      for (const [f, at] of [
+        [98, 0.1],
+        [147, 0.24],
+        [196, 0.4],
+        [294, 0.58],
+        [440, 0.78],
+      ])
+        tone('sawtooth', f, f * 1.01, 1.6 - at, 0.045, at);
+      tone('triangle', 587, 880, 0.9, 0.07, 0.7);
+    },
+  ],
+  gloom: [
+    0.12,
+    () => {
+      noise(0.34, 0.2, 1000, 70);
+      tone('sine', 112, 36, 0.34, 0.22);
+    },
+  ],
   // Lanet: birbirine sürtünen kalın sesler
   curse: [
     1,

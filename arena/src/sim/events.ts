@@ -100,4 +100,6 @@ export const EV = {
   /** Gece çöktü, şafak söktü */
   DUSK: 70,
   DAWN: 71,
+  /** Gölge yoldaş (v: 0 yükseldi, 1 ilk kez yükseldi, 2 ve sonrası saldırı: ALLY_HITS sırası) */
+  ALLY: 72,
 } as const;

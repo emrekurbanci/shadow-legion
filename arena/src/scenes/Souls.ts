@@ -1,16 +1,18 @@
 import Phaser from 'phaser';
 import { portrait } from '../art/film';
 import { play } from '../audio';
-import { BOSS_IDS, CSS, SOUL_NEED, SOULS, soulLevel, VIEW, type BossId } from '../config';
+import { BOSS_IDS, CSS, isAlly, SOUL_NEED, SOULS, soulLevel, VIEW, type BossId } from '../config';
 import { t } from '../i18n';
-import { soulSlots } from '../meta/goals';
+import { allyOf, soulSlots } from '../meta/goals';
 import { persist, save } from '../save';
 import { backdrop, type Backdrop } from '../ui/backdrop';
 import { backButton, onTap, plate, style, text, wrap } from '../ui/kit';
 
-const H = 170;
+const H = 178;
+const VIOLET = 0xc79bff;
+const BLUE = 0x5ad0ff;
 
-/** Boss ruhları: devrilen her boss'un gücü kuşanılır. */
+/** Boss ruhları: devrilen her boss'un gücü kuşanılır, birinin gölgesi de yanında dövüşür. */
 export class SoulsScene extends Phaser.Scene {
   private bg!: Backdrop;
 
@@ -38,93 +40,100 @@ export class SoulsScene extends Phaser.Scene {
       { stroke: 4, max: 500 },
     );
     BOSS_IDS.forEach((id, i) => this.cell(id, i));
-    backButton(this, t('set.back'), 896, () => this.scene.start('Menu'), { h: 58 });
+    backButton(this, t('set.back'), 922, () => this.scene.start('Menu'), { h: 48 });
     this.input.keyboard?.once('keydown-ESC', () => this.scene.start('Menu'));
   }
 
   private cell(id: BossId, i: number): void {
     const { cx, wide } = VIEW;
     const cols = wide ? 4 : 2;
-    const W = wide ? 230 : 252;
-    const x = cx + ((i % cols) - (cols - 1) / 2) * (W + 9);
-    const y = (wide ? 222 : 236) + Math.floor(i / cols) * (H + (wide ? 16 : 9));
+    const W = wide ? 230 : 256;
+    const x = cx + ((i % cols) - (cols - 1) / 2) * (W + 8);
+    const y = (wide ? 214 : 238) + Math.floor(i / cols) * (H + (wide ? 12 : 6));
     const kills = save.souls[id] ?? 0;
     const lv = soulLevel(kills);
     const on = save.worn.includes(id);
+    const mate = lv > 0 && allyOf(save)?.id === id;
+    const edge = mate ? BLUE : on ? VIOLET : lv ? 0x5a4a8a : 0x2c3358;
     const g = this.add.graphics();
-    plate(g, -W / 2, -H / 2, W, H, on ? 0x1d1038 : 0x0d1122, on ? 0xc79bff : lv ? 0x5a4a8a : 0x2c3358, {
+    plate(g, -W / 2, -H / 2, W, H, mate ? 0x0a1a3c : on ? 0x1d1038 : 0x0d1122, edge, {
       cut: 12,
       alpha: 0.96,
-      line: on ? 3 : 1.5,
+      line: on || mate ? 3 : 1.5,
     });
-    plate(g, -W / 2 + 11, -H / 2 + 11, 74, 74, 0x05060c, on ? 0xc79bff : 0x39406a, { cut: 8 });
-    const im = portrait(this, id, 70).setPosition(-W / 2 + 48, -H / 2 + 48);
-    // Devrilmemiş boss karaltı olarak durur
+    plate(g, -W / 2 + 10, -H / 2 + 10, 66, 66, 0x05060c, mate ? BLUE : on ? VIOLET : 0x39406a, { cut: 8 });
+    const im = portrait(this, id, 62).setPosition(-W / 2 + 43, -H / 2 + 43);
+    // Devrilmemiş boss karaltı, gölge olan mavi durur
     if (!lv) im.setTint(0x20264a).setTintMode(Phaser.TintModes.MULTIPLY).setAlpha(0.85);
+    else if (mate) im.setTint(0x6ab4ff).setTintMode(Phaser.TintModes.MULTIPLY);
     const c = this.add.container(x, y, [g, im]);
     c.add(
-      text(this, -W / 2 + 96, -H / 2 + 26, t(`boss.${id}`), 17, lv ? '#ffffff' : CSS.dim, {
+      text(this, -W / 2 + 87, -H / 2 + 26, t(`boss.${id}`), 17, lv ? '#ffffff' : CSS.dim, {
         title: true,
         ox: 0,
-        max: W - 106,
+        max: W - 97,
       }),
     );
     // Seviye: üç taş
     const pips = this.add.graphics();
     for (let k = 0; k < SOUL_NEED.length; k++) {
-      const px = -W / 2 + 104 + k * 22;
-      const py = -H / 2 + 52;
+      const px = -W / 2 + 95 + k * 22;
+      const py = -H / 2 + 53;
       const q = [
         [0, -8],
         [8, 0],
         [0, 8],
         [-8, 0],
       ].map(([a, b]) => new Phaser.Math.Vector2(px + a, py + b));
-      pips.fillStyle(k < lv ? 0xc79bff : 0x232a48, 1).fillPoints(q, true);
+      pips.fillStyle(k < lv ? VIOLET : 0x232a48, 1).fillPoints(q, true);
     }
     c.add(pips);
     const need = SOUL_NEED[lv];
     if (lv > 0 && need)
       c.add(
-        text(this, W / 2 - 12, -H / 2 + 52, t('souls.next', { n: need - kills }), 12.5, CSS.dim, {
+        text(this, W / 2 - 12, -H / 2 + 53, t('souls.next', { n: need - kills }), 12.5, CSS.dim, {
           ox: 1,
-          max: 76,
+          max: 80,
         }),
       );
     const { v, w } = SOULS[id];
     const at = Math.max(0, lv - 1);
-    c.add(
-      this.add
-        .text(
-          -W / 2 + 13,
-          -H / 2 + 92,
-          lv ? t(`soul.${id}`, { v: v[at], w: w?.[at] ?? 0 }) : t('souls.lock'),
-          {
-            ...style(13.5, lv ? CSS.ink : CSS.dim),
-            fontStyle: '500',
-            wordWrap: wrap(W - 26),
-          },
-        )
-        .setOrigin(0, 0),
-    );
+    // Altta düğmeler ve gölgenin satırı durur: uzun açıklama küçülerek sığar
+    const room = lv && isAlly(id) ? 36 : 52;
+    const say = this.add.text(-W / 2 + 12, -H / 2 + 82, '', {
+      ...style(13.5, lv ? CSS.ink : CSS.dim),
+      fontStyle: '500',
+      wordWrap: wrap(W - 24),
+    });
+    say.setText(lv ? t(`soul.${id}`, { v: v[at], w: w?.[at] ?? 0 }) : t('souls.lock'));
+    for (let q = 13; say.height > room && q > 10; q -= 0.5) say.setFontSize(q);
+    c.add(say);
+    if (lv && isAlly(id))
+      c.add(text(this, -W / 2 + 12, H / 2 - 52, t(`ally.${id}`), 13, CSS.cyan, { ox: 0, max: W - 24 }));
     if (!lv) return;
-    c.add(
-      text(
-        this,
-        W / 2 - 14,
-        H / 2 - 16,
-        on ? t('souls.worn') : t('souls.wear'),
-        13.5,
-        on ? CSS.violet : CSS.gold,
-        {
-          ox: 1,
-          max: 150,
+    // Solda gölgesi, sağda gücü: ikisi birbirinden bağımsız seçilir
+    const pair = isAlly(id);
+    const bw = pair ? (W - 26) / 2 : W - 20;
+    if (pair)
+      this.pick(
+        x - W / 2 + 10 + bw / 2,
+        y + H / 2 - 24,
+        bw,
+        t(mate ? 'souls.allyOn' : 'souls.ally'),
+        mate,
+        BLUE,
+        () => {
+          save.ally = mate ? 'off' : id;
+          play(mate ? 'click' : 'arise');
         },
-      ),
-    );
-    c.setSize(W, H).setInteractive({ useHandCursor: true });
-    onTap(
-      c,
+      );
+    this.pick(
+      x + W / 2 - 10 - bw / 2,
+      y + H / 2 - 24,
+      bw,
+      t(on ? 'souls.worn' : 'souls.wear'),
+      on,
+      VIOLET,
       () => {
         if (on) save.worn = save.worn.filter((q) => q !== id);
         else {
@@ -132,11 +141,36 @@ export class SoulsScene extends Phaser.Scene {
           // Yuva doluysa en eskisi çıkar
           while (save.worn.length > soulSlots(save)) save.worn.shift();
         }
-        persist();
         play(on ? 'click' : 'goal');
+      },
+    );
+  }
+
+  /** Kutunun altındaki seçim düğmesi: seçiliyken dolu renkle parlar. */
+  private pick(
+    x: number,
+    y: number,
+    w: number,
+    label: string,
+    on: boolean,
+    tint: number,
+    act: () => void,
+  ): void {
+    const g = this.add.graphics();
+    plate(g, -w / 2, -17, w, 34, on ? tint : 0x080b18, tint, { cut: 8, alpha: on ? 0.95 : 0.9, line: 1.5 });
+    const ink = on ? '#05060c' : `#${tint.toString(16).padStart(6, '0')}`;
+    const c = this.add
+      .container(x, y, [g, text(this, 0, 0, label, 14.5, ink, { max: w - 14 })])
+      .setSize(w, 40)
+      .setInteractive({ useHandCursor: true });
+    onTap(
+      c,
+      () => {
+        act();
+        persist();
         this.scene.restart();
       },
-      { press: 0.97, drift: 40 },
+      { press: 0.95, drift: 40 },
     );
   }
 

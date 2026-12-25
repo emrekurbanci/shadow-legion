@@ -18,6 +18,8 @@ export const G = {
   /** 0..1: her sey siluete doner */
   uSil: { value: 0 },
   uSilC: { value: new THREE.Color(0.02, 0.01, 0.03) },
+  /** 0..1: govde koyu mora, kenarlar ve isikli yerler parlak maviye doner (oyuncunun golgesi olan boss) */
+  uShade: { value: 0 },
 };
 
 const VERT = /* glsl */ `
@@ -57,7 +59,7 @@ varying vec3 vCol;
 uniform sampler2D map; uniform vec3 uColor; uniform vec3 uS1; uniform vec3 uS2; uniform float uT1; uniform float uT2; uniform float uSoft;
 uniform vec3 uL; uniform vec3 uLC; uniform vec3 uAmb; uniform vec3 uR1; uniform vec3 uR1C; uniform vec3 uR2; uniform vec3 uR2C; uniform float uRim;
 uniform sampler2D uShadow; uniform mat4 uSVP; uniform float uSOn; uniform float uRecv;
-uniform float uOpacity; uniform float uCut; uniform vec3 uEmi; uniform sampler2D uEmiMap; uniform float uTime; uniform float uSil; uniform vec3 uSilC;
+uniform float uOpacity; uniform float uCut; uniform vec3 uEmi; uniform sampler2D uEmiMap; uniform float uTime; uniform float uSil; uniform vec3 uSilC; uniform float uShade;
 #ifdef HAIR
 uniform sampler2D uSpec; uniform vec3 uSpecC; uniform vec3 uTip;
 #endif
@@ -147,6 +149,14 @@ void main(){
   col = mix(col, uCrk, cm);
   col += uCrk * (1. - smoothstep(.0,.2,ck)) * smoothstep(.0,.4,cm) * .5;
   #endif
+  if (uShade > 0.) {
+    float l = dot(col, vec3(.36,.5,.14));
+    vec3 s = mix(vec3(.03,.02,.11), vec3(.1,.09,.38), smoothstep(.04,.42,l));
+    s = mix(s, vec3(.2,.38,.92), smoothstep(.44,.8,l));
+    s = mix(s, vec3(.74,.96,1.), smoothstep(.84,1.2,l));
+    s += vec3(.16,.62,1.) * e * .85;
+    col = mix(col, s, uShade);
+  }
   col = mix(col, uSilC + (uR1C * smoothstep(.02,.35, dot(N, uR1)) + uR2C * smoothstep(.02,.35, dot(N, uR2))) * e * uRim, uSil);
   gl_FragColor = vec4(col, uCut > 0. ? 1. : a);
 }`;
@@ -178,8 +188,8 @@ void main(){
   gl_Position = c;
 }`;
 const LFRAG = /* glsl */ `
-uniform sampler2D map; uniform vec3 uInk; uniform float uCut; varying vec2 vUv; varying float vKeep; uniform float uSil; uniform vec3 uSilC;
-void main(){ if (vKeep < -.5 || texture2D(map, vUv).a < max(uCut, .4)) discard; gl_FragColor = vec4(mix(uInk, uSilC, uSil), 1.); }`;
+uniform sampler2D map; uniform vec3 uInk; uniform float uCut; varying vec2 vUv; varying float vKeep; uniform float uSil; uniform vec3 uSilC; uniform float uShade;
+void main(){ if (vKeep < -.5 || texture2D(map, vUv).a < max(uCut, .4)) discard; gl_FragColor = vec4(mix(mix(uInk, vec3(.12,.36,.86), uShade), uSilC, uSil), 1.); }`;
 
 const px = (r: number, g: number, b: number): THREE.DataTexture => {
   const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1);
@@ -276,6 +286,7 @@ export function inkOf(m: THREE.ShaderMaterial): THREE.ShaderMaterial {
       uLine: G.uLine,
       uSil: G.uSil,
       uSilC: G.uSilC,
+      uShade: G.uShade,
       map: m.uniforms.map,
       uCut: m.uniforms.uCut,
       uInk: { value: V3(m.userData.ink) },

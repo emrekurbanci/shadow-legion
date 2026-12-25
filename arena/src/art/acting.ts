@@ -5,7 +5,7 @@ import type { World } from '../sim/World';
 import { cel, viewOf, type Anim, type Cel } from './mobs';
 
 /** Koşu döngüsü/sn: ayak kaymasın diye hıza göre (birim/döngü); yavaşlar en az `min` */
-const PACE: Record<EnemyId, readonly [stride: number, min: number]> = {
+export const PACE: Record<EnemyId, readonly [stride: number, min: number]> = {
   imp: [66, 1],
   bat: [60, 2.6],
   claw: [88, 0.8],

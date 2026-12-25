@@ -26,6 +26,8 @@ import type { World } from './World';
 
 const TAU = Math.PI * 2;
 export const MAX_R = 62;
+/** Gölge yoldaşın saldığı hilalin kaynağı */
+export const MATE = -1;
 
 /** Oyuncuya hasar. Atılırken ve darbeden hemen sonra dokunulmaz. */
 export function hurt(w: World, dmg: number, src: number): boolean {
@@ -137,7 +139,7 @@ export function kill(w: World, e: Enemy, kx = 0, ky = 0): void {
     w.boss = null;
     w.bossKills++;
     w.bossDown = w.t;
-    w.absorb(e.type);
+    w.absorb(e.type, e.x, e.y);
     if (w.land) w.land.spoils(w, e);
     else {
       for (let i = 0; i < 14; i++) dropAt(w, 1, e.x, e.y, Math.ceil(def.xp / 14), 190);
@@ -364,6 +366,7 @@ function moon(w: World, a: number): void {
   s.a = a;
   s.t = s.max = WAVE.life;
   s.r = WAVE.r * 1.25;
+  s.src = 0;
   s.dmg = w.st.slashDmg * w.st.g.moon;
   w.ev.push(EV.WAVE, w.p.x, w.p.y);
 }
@@ -549,6 +552,7 @@ export function updateWeapons(w: World, dt: number): void {
           s.a = a;
           s.t = s.max = WAVE.life;
           s.r = WAVE.r * (storm ? EVO.stormR : 1);
+          s.src = 0;
           s.dmg = st.waveDmg * (storm ? EVO.stormDmg : 1);
         }
         w.ev.push(EV.WAVE, p.x, p.y);
@@ -723,7 +727,8 @@ export function updateShots(w: World, dt: number): void {
         const dy = e.y - s.y;
         if (dx * dx + dy * dy > (s.r + e.r) * (s.r + e.r)) continue;
         e.waveCd = 0.28;
-        strike(w, e, s.dmg, s.vx / v, s.vy / v, 0.1, true);
+        if (s.src === MATE && e.hp > 0 && e.hp <= s.dmg) w.ally.kills++;
+        strike(w, e, s.dmg, s.vx / v, s.vy / v, 0.1, s.src !== MATE);
       }
       // Dalga ateş toplarını da siler
       for (let k = sh.count - 1; k >= 0; k--) {

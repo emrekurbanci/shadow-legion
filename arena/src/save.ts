@@ -1,5 +1,15 @@
 import { ARENA_IDS, type ArenaId } from './arenas';
-import { BOSS_IDS, CARDS, ENEMIES, FORGE, MOON, type BossId, type ForgeId } from './config';
+import {
+  BOSS_IDS,
+  CARDS,
+  ENEMIES,
+  FORGE,
+  isAlly,
+  MOON,
+  type AllyId,
+  type BossId,
+  type ForgeId,
+} from './config';
 import { addDay, claimQuests, DAY_WAR, turnDay, type Quest } from './meta/daily';
 import { newBag, parseBag, type Bag, type Item } from './gear';
 import { ESS, newHunt, type HuntSave } from './lands';
@@ -22,6 +32,7 @@ const STATS = [
   'torches',
   'eaten',
   'happens',
+  'mate',
   'combo',
   'lv',
 ] as const;
@@ -61,6 +72,8 @@ export interface Save {
   souls: Partial<Record<BossId, number>>;
   /** Kuşanılan ruhlar */
   worn: BossId[];
+  /** Yanında dövüşen gölge; '' seçilmedi (en güçlüsü gelir), 'off' istenmiyor */
+  ally: AllyId | '' | 'off';
   /** Tamamlanan hedefler */
   goals: string[];
   /** Görülen canavarlar: yenileri öne alınır */
@@ -107,6 +120,7 @@ export const newSave = (): Save => ({
   stat: zero(),
   souls: {},
   worn: [],
+  ally: '',
   goals: [],
   seen: [],
   moon: { on: 0, won: 0 },
@@ -158,6 +172,7 @@ export function parseSave(txt: string | null): Save {
   for (const id of BOSS_IDS) if (num(so[id], 0) >= 1) s.souls[id] = Math.floor(num(so[id], 0));
   s.goals = [...new Set(list(raw.goals))].filter((id): id is string => GOALS.some((g) => g.id === id));
   s.seen = [...new Set(list(raw.seen))].filter((id): id is string => ENEMIES.some((e) => e.id === id));
+  s.ally = typeof raw.ally === 'string' && (raw.ally === 'off' || isAlly(raw.ally)) ? raw.ally : '';
   s.worn = [...new Set(list(raw.worn))]
     .filter((id): id is BossId => (s.souls[id as BossId] ?? 0) > 0)
     .slice(0, soulSlots(s));
@@ -288,6 +303,7 @@ export function reckon(s: Save, r: RunResult, more = false): Spoils {
     'torches',
     'eaten',
     'happens',
+    'mate',
   ] as const)
     stat[k] += q[k];
   stat.lv = Math.max(stat.lv, q.lv);
