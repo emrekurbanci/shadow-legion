@@ -67,7 +67,7 @@ import { Joystick } from '../ui/Joystick';
 import { keyOf } from '../ui/keys';
 import { leapUp, reapTurns, Rite } from '../ui/Rite';
 import { Twin } from '../ui/Twin';
-import { applySize, short, view } from '../ui/view';
+import { applySize, noTint, short, view } from '../ui/view';
 import { shadeOf, Wild, type Piece } from '../ui/Wild';
 import { hasFilm, warmFilm } from './Story';
 
@@ -1345,13 +1345,16 @@ export class RunScene extends Phaser.Scene {
       mk(ARM_LIGHT.maul, 0.21).setBlendMode(Phaser.BlendModes.ADD),
     ]);
     const [fx, fy] = [Math.random() < 0.5, Math.random() < 0.5];
+    // Renklendiremeyen (tuval) çizimde koyu yarık bembeyaz çıkar: yalnız soluk bir iz kalır
+    const plain = noTint(this);
     pair.forEach((im, j) => {
+      if (plain && !j) return void im.setVisible(false);
       const k = (SCALE.crack * R * (j ? 0.92 : 1.06)) / 100;
       this.tweens.killTweensOf(im);
       im.setPosition(x, y)
         .setFlip(fx, fy)
         .setScale(k, k * 0.84)
-        .setAlpha(j ? 1 : 0.85)
+        .setAlpha(plain ? 0.4 : j ? 1 : 0.85)
         .setVisible(true);
       this.tweens.add({
         targets: im,

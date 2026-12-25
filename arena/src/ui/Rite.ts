@@ -5,6 +5,7 @@ import { ENEMIES, ULT } from '../config';
 import type { Enemy } from '../sim/entities';
 import { seeded } from '../art/runes';
 import type { FormId } from '../gear';
+import { noTint } from './view';
 
 type Img = Phaser.GameObjects.Image;
 
@@ -120,6 +121,8 @@ export class Rite {
   /** Yeri yaran çatlak ve içindeki kor */
   private readonly scar: Img;
   private readonly ember: Img;
+  /** Tuval çizimi renklendiremez: koyu yarık bembeyaz çıkmasın */
+  private readonly plain: boolean;
   /** İnişten beri geçen süre; taş uçmuyorsa -1 */
   private fall = -1;
   private fx = 0;
@@ -142,6 +145,7 @@ export class Rite {
     [this.beam] = mk(1, 'ray', depth.back);
     [this.core] = mk(1, 'ray', depth.back);
     quake(scene);
+    this.plain = noTint(scene);
     const rift = (tint: number): Img =>
       scene.add.image(0, 0, QUAKE).setTint(tint).setDepth(depth.ground).setVisible(false);
     this.scar = rift(0x0c0608);
@@ -264,7 +268,7 @@ export class Rite {
       im.setVisible(a > 0)
         .setPosition(this.fx, this.fy)
         .setScale(k * open * 1.12, k * open * 0.94)
-        .setAlpha(im === this.scar ? a * 0.8 : a);
+        .setAlpha(im === this.scar ? a * (this.plain ? 0 : 0.8) : a * (this.plain ? 0.45 : 1));
       if (a > 0) live = true;
     }
     for (const r of this.rocks) {
