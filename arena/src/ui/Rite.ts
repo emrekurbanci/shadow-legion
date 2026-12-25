@@ -193,17 +193,20 @@ export class Rite {
     const R = 92 + (far * 1.05 - 92) * k ** 2.6 + far * 0.5 * out;
     const turn = reapTurns(U) * TAU;
     const thick = slashFrame(SLASH_LEN.length - (k > 0.55 ? 3 : 2));
+    // İzler hilal büyüdükçe söner: ekranı dokuz kat boyamak zayıf telefonu yorar
+    const trace = clamp((0.72 - k) / 0.3);
     for (let i = 0; i < this.arcs.length; i++) {
       const im = this.arcs[i];
-      im.setVisible(on && out < 1);
-      if (!on) continue;
       const j = i % ECHO;
+      const live = on && out < 1 && (j === 0 || trace > 0);
+      im.setVisible(live);
+      if (!live) continue;
       if (im.texture.key !== key) im.setTexture(key, thick);
       else im.setFrame(thick);
       im.setPosition(x, y - 28)
         .setRotation(turn + (Math.floor(i / ECHO) * TAU) / ARMS - j * (0.2 + 0.24 * k))
         .setScale((R * (1 - j * 0.06)) / SLASH_R)
-        .setAlpha((j ? 0.34 / j : 1) * clamp((U - ULT.cutIn) / 0.1) * (1 - out));
+        .setAlpha((j ? (0.34 / j) * trace : 1) * clamp((U - ULT.cutIn) / 0.1) * (1 - out));
     }
   }
 

@@ -241,7 +241,9 @@ test('Shadowfall Arena: yokken gölgenin avladığı altın ve eşya bir kez al�
   test.setTimeout(200_000);
   const errors = watch(page);
   const left = Date.now() - 9 * 3_600_000;
-  await keep(page, { film: true, runs: 6, best: { t: 300 }, gold: 100, souls: { witch: 1 }, left });
+  // `stat` olmazsa eski kayıt sanılır, geçilmiş hedeflerin altını da gelir
+  const stat = { bosses: 1 };
+  await keep(page, { film: true, runs: 6, best: { t: 300 }, gold: 100, souls: { witch: 1 }, stat, left });
   await page.goto('./arena/?debug=1&lang=tr');
   await active(page, 'Menu');
   await page.waitForTimeout(1500);
