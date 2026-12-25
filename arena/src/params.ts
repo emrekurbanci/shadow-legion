@@ -17,4 +17,6 @@ export const params = {
   ally: q.get('ally') ?? '',
   /** Denemek için kuşam: `?gear=3` dört yuvada o nadirlik (kayda yazılmaz) */
   gear: q.has('gear') ? num('gear') : -1,
+  /** `gear` ile birlikte hangi silah: `?gear=2&arm=reap` */
+  arm: q.get('arm') ?? '',
 };

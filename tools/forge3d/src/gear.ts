@@ -148,6 +148,73 @@ function storm(): THREE.Group {
   return g;
 }
 
+const PINK = gem(0xff7fb4, [0.5, 0.12, 0.28]);
+const bez = (a: number[], c: number[], b: number[], t: number): [number, number] => {
+  const q = 1 - t;
+  return [q * q * a[0] + 2 * q * t * c[0] + t * t * b[0], q * q * a[1] + 2 * q * t * c[1] + t * t * b[1]];
+};
+const hoop = (g: THREE.Group, y: number, r = 0.03, h = 0.034, m = GOLD): void => void add(g, new THREE.CylinderGeometry(r, r, h, 16).translate(0, y, 0), m);
+/** Kiraz Katanasi: ince namlu, cicek balcak, savrulan yapraklar */
+function petal(): THREE.Group {
+  const g = new THREE.Group();
+  const x = (t: number): number => 0.17 * t * t;
+  const y = (t: number): number => 0.07 + t * 0.98;
+  const tip = (t: number): number => 0.07 * Math.pow(Math.max(0, (t - 0.88) / 0.12), 1.5);
+  add(g, edge((t) => [x(t) - 0.038, y(t)], (t) => [x(t) + 0.034 - tip(t), y(t)], 0.018, 30, 0.35), STEEL);
+  add(g, edge((t) => [x(t) + 0.012 - tip(t) * 0.7, y(t)], (t) => [x(t) + 0.037 - tip(t), y(t)], 0.021, 30), PINK);
+  add(g, new THREE.CylinderGeometry(0.04, 0.036, 0.07, 6).scale(1, 1, 0.7).translate(0, 0.075, 0), GOLD);
+  const f = new THREE.Shape();
+  for (let i = 0; i <= 60; i++) {
+    const a = (i / 60) * Math.PI * 2;
+    const r = 0.095 + 0.045 * Math.pow(Math.abs(Math.cos(a * 2.5)), 0.7);
+    if (i) f.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    else f.moveTo(r, 0);
+  }
+  add(g, ex(f, 0.022, 0.012).rotateX(Math.PI / 2 - 0.62).translate(0, 0.02, 0), GOLD);
+  add(g, new THREE.CylinderGeometry(0.05, 0.05, 0.05, 20).rotateX(-0.62).translate(0, 0.022, 0.0), PINK);
+  const WINE = toon({ color: 0x5a1c40, s1: [0.66, 0.54, 0.7], s2: [0.42, 0.32, 0.5], rim: 0.4, line: 2.1, side: THREE.DoubleSide, ink: [0.1, 0.02, 0.07] });
+  add(g, new THREE.CylinderGeometry(0.03, 0.033, 0.34, 14).translate(0, -0.19, 0), WINE);
+  for (let i = 0; i < 5; i++) add(g, new THREE.TorusGeometry(0.031, 0.0105, 7, 16).rotateX(Math.PI / 2 + 0.4).translate(0, -0.065 - i * 0.06, 0), PINK);
+  hoop(g, -0.365, 0.037, 0.04);
+  const leaf = (k: number): THREE.BufferGeometry => ex(shape((q) => { q.moveTo(-k, 0); q.bezierCurveTo(-k * 0.5, -k * 0.75, k * 0.7, -k * 0.75, k, -k * 0.24); q.lineTo(k * 0.72, 0); q.lineTo(k, k * 0.24); q.bezierCurveTo(k * 0.7, k * 0.75, -k * 0.5, k * 0.75, -k, 0); }), 0.006, 0.004);
+  for (const [a, b, r, k] of [[-0.28, 0.52, 0.6, 0.075], [-0.2, 0.86, -0.5, 0.055], [0.33, 0.28, 2.2, 0.07], [0.26, 0.04, 0.9, 0.05]]) add(g, leaf(k).rotateZ(r).translate(a, b, 0.04), PINK);
+  return g;
+}
+/** Ruh Tirpani */
+function reap(): THREE.Group {
+  const g = new THREE.Group();
+  add(g, tube([[0, -0.52, 0], [0, -0.05, 0], [0.012, 0.5, 0]], 0.032, 30), DARK);
+  add(g, new THREE.ConeGeometry(0.038, 0.13, 6).rotateX(Math.PI).translate(0, -0.59, 0), STEEL);
+  for (const y of [-0.5, -0.24, 0.06, 0.28]) hoop(g, y, 0.044, 0.04);
+  for (let i = 0; i < 4; i++) hoop(g, -0.18 + i * 0.062, 0.038, 0.03, GREEN);
+  add(g, edge((t) => bez([0.1, 0.66], [-0.34, 0.93], [-0.78, 0.33], t), (t) => bez([0.05, 0.4], [-0.26, 0.55], [-0.78, 0.33], t), 0.026, 40, 0.5), STEEL);
+  add(g, edge((t) => bez([0.055, 0.46], [-0.268, 0.61], [-0.78, 0.33], t), (t) => bez([0.05, 0.4], [-0.26, 0.535], [-0.78, 0.33], t), 0.031, 40), GREEN);
+  add(g, edge((t) => [0.06 + t * 0.24, 0.6 + t * 0.03], (t) => [0.05 + t * 0.25, 0.46 + t * 0.17], 0.022, 10), STEEL);
+  add(g, new THREE.CylinderGeometry(0.056, 0.056, 0.26, 10).translate(0.013, 0.53, 0), GOLD);
+  add(g, cut(0.058, 1.2, 0.8).translate(0.013, 0.53, 0.056), GREEN);
+  return g;
+}
+/** Dag Cekici: iki yuzu kor gibi isiyan bas */
+function maul(): THREE.Group {
+  const g = new THREE.Group();
+  const STONE = metal([0.2, 0.18, 0.36], [0.42, 0.4, 0.62], [0.68, 0.66, 0.86], [1.05, 1.05, 1.2], [0.06, 0.05, 0.15]);
+  add(g, new THREE.CylinderGeometry(0.034, 0.038, 1.0, 14).translate(0, -0.08, 0), LEATHER);
+  for (let i = 0; i < 5; i++) hoop(g, -0.46 + i * 0.065, 0.045, 0.03, toon({ color: 0x9a3a2a, s1: [0.64, 0.5, 0.62], s2: [0.4, 0.28, 0.42], rim: 0.4, line: 1.8, side: THREE.DoubleSide, ink: [0.12, 0.03, 0.03] }));
+  for (const y of [-0.55, -0.12, 0.12]) hoop(g, y, 0.052, 0.045);
+  add(g, cut(0.05, 1.1, 1).translate(0, -0.62, 0), AMBER);
+  const oct = (k: number): THREE.Shape => shape((q) => { const [a, b, c] = [0.2 * k, 0.165 * k, 0.07 * k]; q.moveTo(a, b - c); q.lineTo(a - c, b); q.lineTo(-a + c, b); q.lineTo(-a, b - c); q.lineTo(-a, -b + c); q.lineTo(-a + c, -b); q.lineTo(a - c, -b); q.lineTo(a, -b + c); });
+  const along = (s: THREE.Shape, d: number, x: number, b = 0.02): THREE.BufferGeometry => flat(ex(s, d, b, 1)).rotateZ(Math.PI / 2).rotateY(Math.PI / 2).translate(x, 0.42, 0);
+  add(g, along(oct(0.86), 0.2, 0, 0.004), DARK);
+  for (const k of [-1, 1]) {
+    add(g, along(oct(1), 0.17, k * 0.185, 0.03), STONE);
+    add(g, along(oct(1.1), 0.032, k * 0.195, 0.008), GOLD);
+    add(g, along(oct(0.8), 0.02, k * 0.305, 0.004), AMBER);
+  }
+  add(g, ex(shape((q) => { q.moveTo(0, -0.12); q.lineTo(0.062, 0); q.lineTo(0, 0.12); q.lineTo(-0.062, 0); }), 0.03, 0.006).translate(0, 0.42, 0.16), AMBER);
+  add(g, flat(new THREE.ConeGeometry(0.07, 0.16, 4)).translate(0, 0.68, 0), GOLD);
+  return g;
+}
+
 // ---------- zirhlar ----------
 /** Govde: oval kesitli zirh, belde incelir. */
 function cuirass(): THREE.BufferGeometry {
@@ -460,6 +527,9 @@ const ITEMS: Record<string, [() => THREE.Group, number, number, number]> = {
   moon: [moon, 0.25, 0.1, -0.72],
   fang: [fang, 0.3, 0.1, -0.72],
   storm: [storm, 0.3, 0.1, -0.72],
+  petal: [petal, 0.25, 0.1, -0.72],
+  reap: [reap, 0.2, 0.1, -0.62],
+  maul: [maul, 0.55, 0.16, -0.6],
   bastion: [bastion, 0.32, 0.12, 0],
   thorn: [thorn, 0.32, 0.12, 0],
   spirit: [spirit, 0.32, 0.12, 0],

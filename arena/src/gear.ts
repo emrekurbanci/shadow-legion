@@ -1,7 +1,7 @@
 import type { Rng } from '../../src/systems/Rng';
 
 /**
- * Eşyalar: dört yuva, on iki eşya, altı nadirlik. Düşer, kuşanılır, üçü birleşip bir üstünü yapar.
+ * Eşyalar: dört yuva, on beş eşya, altı nadirlik. Düşer, kuşanılır, üçü birleşip bir üstünü yapar.
  * Burada yalnız kurallar vardır; simülasyon `Bonus`u okur, ekranlar `Item`ı gösterir.
  */
 export const SLOTS = ['blade', 'armor', 'boots', 'charm'] as const;
@@ -39,6 +39,12 @@ export const GEAR = [
   { id: 'fang', slot: 0, v: [24, 21, 18, 15, 12, 9] },
   /** Kritik vuruşun yıldırım düşürme ihtimali (%) */
   { id: 'storm', slot: 0, v: [10, 13, 17, 22, 28, 36] },
+  /** Savuruşun hemen ardından bir kesik daha atma ihtimali (%) */
+  { id: 'petal', slot: 0, v: [14, 18, 23, 29, 36, 45] },
+  /** Canı bu payın altına inen iblisi biçer (%); boss'a işlemez, şampiyona yarısı */
+  { id: 'reap', slot: 0, v: [12, 15, 18, 22, 26, 32] },
+  /** Savuruşun ortasında yere inen darbe: savuruş hasarının yüzdesi */
+  { id: 'maul', slot: 0, v: [40, 55, 75, 100, 135, 180] },
   /** Kaç saniyede bir darbeyi bütünüyle keser */
   { id: 'bastion', slot: 1, v: [26, 23, 20, 17, 14, 11] },
   /** Darbe alınca çevreye dönen hasar (%) */
@@ -60,6 +66,22 @@ export const GEAR = [
 ] as const satisfies readonly GearDef[];
 export type GearId = (typeof GEAR)[number]['id'];
 export const GEAR_AT = Object.fromEntries(GEAR.map((g, i) => [g.id, i])) as Record<GearId, number>;
+
+// ---------- silah tutuşları ----------
+/**
+ * Her silah başka savrulur. Çarpanlar kılıca göredir: hasar, bekleme, savuruş süresi, yay, menzil, itme;
+ * `combo` kaçıncı vuruşun tam tur olduğu.
+ */
+export const FORMS = {
+  sword: { dmg: 1, cd: 1, dur: 1, arc: 1, reach: 1, knock: 1, combo: 4 },
+  katana: { dmg: 0.7, cd: 0.66, dur: 0.8, arc: 0.92, reach: 0.96, knock: 0.5, combo: 6 },
+  scythe: { dmg: 1.2, cd: 1.3, dur: 1.45, arc: 1.6, reach: 1.2, knock: 1, combo: 3 },
+  hammer: { dmg: 1.8, cd: 1.6, dur: 1.35, arc: 0.8, reach: 1, knock: 2.2, combo: 4 },
+} as const;
+export type FormId = keyof typeof FORMS;
+export const FORM_IDS = Object.keys(FORMS) as FormId[];
+const FORM_OF: Partial<Record<GearId, FormId>> = { petal: 'katana', reap: 'scythe', maul: 'hammer' };
+export const formOf = (it: Item | null | undefined): FormId => (it && FORM_OF[it.id]) || 'sword';
 
 /** Rasgele ek özellikler; `text` çeviri anahtarı */
 export const AFFIX = {
@@ -146,7 +168,20 @@ function affix(rng: Rng, it: Item): void {
   const pool = AFFIXES.filter((a) => !it.a.includes(a));
   if (pool.length) it.a.push(pool[rng.int(pool.length)]);
 }
-export function makeItem(rng: Rng, r: number, id: GearId = GEAR[rng.int(GEAR.length)].id): Item {
+/** Silahlar: `seen` maskesinde bitleri bu sırayladır */
+export const BLADES: readonly GearId[] = GEAR.filter((g) => g.slot === 0).map((g) => g.id);
+export const bladeBit = (id: GearId): number => (BLADES.includes(id) ? 1 << BLADES.indexOf(id) : 0);
+/** Yeni silah gelme payı: eline hiç geçmemiş olanlar daha sık düşer */
+const NEWER = 0.6;
+/** Yuvalar eşit paylıdır. `seen`: bugüne dek bulunan silahlar */
+export function pickGear(rng: Rng, seen = -1): GearId {
+  const s = rng.int(SLOTS.length);
+  const all = GEAR.filter((g) => g.slot === s).map((g) => g.id);
+  const fresh = s === 0 ? all.filter((id) => !(seen & bladeBit(id))) : [];
+  const pool = fresh.length && rng.next() < NEWER ? fresh : all;
+  return pool[rng.int(pool.length)];
+}
+export function makeItem(rng: Rng, r: number, id: GearId = pickGear(rng)): Item {
   const it: Item = { id, r, a: [] };
   while (it.a.length < EXTRA[r]) affix(rng, it);
   return it;
@@ -162,6 +197,8 @@ export interface Bag {
   lv: number[];
   /** Son kesin destansıdan bu yana açılan sandık */
   since: number;
+  /** Eline geçmiş silahlar (bit maskesi, `BLADES` sırası) */
+  seen: number;
   /** Bugüne dek bulunan ve birleştirilen */
   got: number;
   fused: number;
@@ -171,6 +208,7 @@ export const newBag = (): Bag => ({
   worn: [null, null, null, null],
   lv: [0, 0, 0, 0],
   since: 0,
+  seen: 0,
   got: 0,
   fused: 0,
 });
@@ -184,6 +222,7 @@ export const order = (a: Item, b: Item): number =>
 /** Bulunan eşya: boş yuvaya kuşanılır, dolu çantada altına döner. */
 export function stash(b: Bag, it: Item): 'worn' | 'bag' | 'sold' {
   b.got++;
+  b.seen |= bladeBit(it.id);
   const s = slotOf(it);
   if (!b.worn[s]) {
     b.worn[s] = it;
@@ -268,7 +307,7 @@ export function openChest(b: Bag, rng: Rng, least = 0): Item {
   let r = Math.max(least, rollRarity(rng, 'chest'));
   if (b.since >= SURE) r = Math.max(r, 3);
   if (r >= 3) b.since = 0;
-  return makeItem(rng, r);
+  return makeItem(rng, r, pickGear(rng, b.seen));
 }
 
 // ---------- etki ----------
@@ -313,6 +352,12 @@ export const GEARED = {
   galeSec: 2.2,
   /** Sıyrılınca dokunulmaz kalınan süre */
   slip: 0.35,
+  /** Kiraz Katanası: ikinci kesiğe kalan süre */
+  petalGap: 0.05,
+  /** Dağ Çekici: darbenin yarıçapı, menzilin neresine indiği, itmesi */
+  slamR: 80,
+  slamAt: 0.8,
+  slamKnock: 0.3,
 } as const;
 
 /** Bozuk ya da eski kayıttan geçerli olanlar alınır. */
@@ -343,6 +388,8 @@ export function parseBag(raw: unknown): Bag {
   });
   b.lv = SLOTS.map((_, s) => int(list(q.lv)[s], SLOT_MAX));
   b.since = int(q.since, SURE);
+  // Eski kayıtta maske yok: eldekiler bilinir
+  b.seen = [...b.list, ...b.worn].reduce((m, it) => m | (it ? bladeBit(it.id) : 0), int(q.seen, 63));
   b.got = int(q.got, 1e9);
   b.fused = int(q.fused, 1e9);
   return b;

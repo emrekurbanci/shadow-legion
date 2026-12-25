@@ -34,6 +34,7 @@ import { suitNews } from '../suits';
 import { backdrop, type Backdrop } from '../ui/backdrop';
 import { gearSheet, gearTile, reveal } from '../ui/Gear';
 import { backButton, button, icon, onTap, plate, text, videoButton } from '../ui/kit';
+import { armOf } from '../hero3d/arms';
 import { Stand } from '../ui/Night';
 import { safeTop, uiCamera, view } from '../ui/view';
 import { purse } from './Menu';
@@ -134,6 +135,7 @@ export class BagScene extends Phaser.Scene {
     for (const o of this.parts) o.destroy();
     const from = this.children.length;
     const { cx, wide } = VIEW;
+    this.hero.wield(armOf(save.gear.worn[0]));
     purse(this);
     text(this, wide ? cx : 24, plan().title, t('menu.bag'), 34, CSS.gold, {
       title: true,

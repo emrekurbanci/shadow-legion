@@ -12,6 +12,7 @@ import {
   runArms,
   skid,
   STAGGER,
+  stand,
   STRIDE,
   tether,
   TILT,
@@ -20,6 +21,7 @@ import {
   UPPER,
   whirl,
 } from './act';
+import type { Hold } from './arms';
 import { carry, torso, type Pose } from './rig';
 
 /** Metre başına oyun birimi: şövalye ~130 birim boyunda */
@@ -185,6 +187,11 @@ export class Motion {
   /** Koşma oranı 0..1 (pelerin ve rüzgâr için) */
   go = 0;
   live = false;
+  /** Eldeki silahın tutuluşu */
+  hold: Hold = 'sword';
+  /** Silahın avuçta kendi ekseninde dönüşü (radyan): koşarken orak yere değil göğe bakar */
+  roll = 0;
+  private flip = 0;
   private time = 0;
   private phase = 0.42;
   private key = 'idle';
@@ -226,7 +233,10 @@ export class Motion {
     this.go += ((moving ? Math.min(1.25, spd / 172) : 0) - this.go) * Math.min(1, dt * 11);
     this.slid = s.dash ? 0 : this.slid + dt;
 
+    this.flip = 0;
     const to = this.aim(dt, s, spd, moving);
+    const roll = this.hold === 'scythe' ? Math.PI * this.flip : 0;
+    this.roll += (roll - this.roll) * (1 - Math.exp(-dt * 17));
     this.lean(dt, s, to);
     const swerve = this.swerve;
     this.swerve = false;
@@ -386,6 +396,7 @@ export class Motion {
         : { pose: copy(KNEEL), key: 'kneel', yaw: this.yaw, stiff: 0.62 };
     if (s.act === 'raise') return { pose: copy(RAISE), key: 'raise', yaw: s.yaw ?? 0.3, stiff: 1.1 };
     if (s.act === 'iai' && s.t < 0.3) return { pose: copy(IAI), key: 'iai', yaw: s.yaw ?? 0.95, stiff: 3 };
+    if (s.dash) this.flip = 1;
     if (s.dash) return { pose: dive(this.hip), key: 'dash', yaw: yawOf(s.dash.a), stiff: 2.6, turnW: 60 };
 
     const q = s.slash;
@@ -455,6 +466,7 @@ export class Motion {
     const near = Math.sin(mv);
     this.calmT = moving && this.last > 0.8 && Math.abs(near) > 0.5 ? this.calmT + dt : 0;
     if (this.calmT > 0.16) this.hip = near > 0 ? -1 : 1;
+    if (!moving && this.slid < 0.2) this.flip = 1;
     if (!moving && this.slid < 0.2) return { pose: skid(this.hip), key: 'skid', yaw: this.yaw, stiff: 1.4 };
     return this.mix(dt, s, null, 'free', moving ? mv : this.yaw, spd, moving, { turnW: moving ? 15 : 8 });
   }
@@ -479,7 +491,7 @@ export class Motion {
     o: { stiff?: number; turnW?: number; hold?: number },
   ): Aim {
     if (!moving) {
-      const pose = c ?? idle(this.time);
+      const pose = c ?? stand(this.hold, this.time);
       if (!c && s.foe != null) pose.head[1] += clamp(wrap(yawOf(s.foe) - this.yaw), -0.9, 0.9);
       return { pose, key: c ? key : 'idle', yaw, ...o };
     }
@@ -501,6 +513,8 @@ export class Motion {
     const g = E.io((spd - 78) / 62);
     this.phase += ((this.back ? -1 : 1) * dt * spd) / UPM / (STRIDE.walk + (STRIDE.run - STRIDE.walk) * g);
     const pose = turn(run(this.phase, this.back ? 0.05 : 0.5, g, this.hip), d);
+    // Vuruş aralarında silah kalçaya döndükçe orak yukarı çevrilir
+    this.flip = c ? (o.hold ?? 0) : 1;
     if (c) {
       const hips = c.hipR[1] + c.chest[1];
       const [chest, head] = [pose.chest, pose.head];

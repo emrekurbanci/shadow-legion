@@ -1,4 +1,4 @@
-import { FALL, GEARED } from '../gear';
+import { FALL, FORM_IDS, FORMS, GEARED } from '../gear';
 import { DUEL } from '../modes';
 import {
   AI,
@@ -100,6 +100,19 @@ export function strike(
   }
   e.hp -= d;
   e.hit = 0.1;
+  // Ruh Tırpanı: az canı kalanı biçer
+  if (
+    g.reap > 0 &&
+    canCrit &&
+    e.hp > 0 &&
+    def.ai !== 'boss' &&
+    e.hp < e.maxHp * g.reap * (e.elite ? 0.5 : 1)
+  ) {
+    e.hp = 0;
+    smoke(w, e.x, e.y - def.tall * 0.4, 0x3fe08c, 2, 1.1);
+    sparks(w, e.x, e.y - def.tall * 0.45, 0x8dffc0, 5, 190, 1);
+    w.ev.push(EV.REAP, e.x, e.y);
+  }
   const mass = Math.min(1, def.mass + (e.elite ? 0.45 : 0));
   if (knock > 0 && mass < 1 && e.act !== 2) {
     e.kb = knock * (1 - mass);
@@ -327,11 +340,12 @@ export const sweep = (t: number, dur: number): number => {
 function startSlash(w: World, target: Enemy): void {
   const p = w.p;
   const st = w.st;
-  p.combo = (p.combo + 1) % SLASH.combo;
+  const F = st.form;
+  p.combo = (p.combo + 1) % F.combo;
   p.slashFin = p.combo === 0;
   p.slashDir = -p.slashDir;
-  p.slashArc = p.slashFin ? TAU : SLASH.arc;
-  p.slashDur = Math.min(p.slashFin ? SLASH.finDur : SLASH.dur, st.slashCd * 0.7);
+  p.slashArc = p.slashFin ? TAU : SLASH.arc * F.arc;
+  p.slashDur = Math.min((p.slashFin ? SLASH.finDur : SLASH.dur) * F.dur, st.slashCd * 0.7);
   const aim = Math.atan2(target.y - p.y, target.x - p.x);
   p.slashA = aim - (p.slashDir * (p.slashFin ? Math.PI : p.slashArc)) / 2;
   p.slashReach = st.reach * (p.slashFin ? st.finReach : 1);
@@ -346,7 +360,20 @@ function startSlash(w: World, target: Enemy): void {
     if (st.pull > 0) pullIn(w, p.x, p.y, SOUL.pullR + st.pull * 0.6, 0.2);
     if (st.evo.cyclone) cyclone(w, aim);
     if (st.g.moon > 0) moon(w, aim);
-  } else w.ev.push(EV.SLASH, p.x, p.y);
+  } else {
+    w.ev.push(
+      EV.SLASH,
+      p.x,
+      p.y,
+      FORM_IDS.findIndex((id) => FORMS[id] === F),
+    );
+    // Kiraz Katanası: kesiğin ardından biri daha, yapraklar savrulur
+    if (st.g.petal > 0 && w.rng.next() < st.g.petal) {
+      p.slashCd = p.slashDur + GEARED.petalGap;
+      sparks(w, p.x + Math.cos(aim) * 52, p.y - 26 + Math.sin(aim) * 40, 0xff9cc4, 9, 210, 1.25);
+      w.ev.push(EV.PETAL, p.x, p.y, aim);
+    }
+  }
   if (st.evo.thousand) {
     w.flurry = EVO.flurryN;
     w.flurryT = EVO.flurryGap;
@@ -464,6 +491,22 @@ export function rift(w: World): void {
   }
 }
 
+/** Dağ Çekici: baş hedefin önünden geçerken yere iner; tam turda çevresi bütünüyle sarsılır. */
+function pound(w: World): void {
+  const p = w.p;
+  const aim = p.slashA + (p.slashDir * p.slashArc) / 2;
+  const fin = p.slashFin;
+  const far = fin ? 0 : p.slashReach * GEARED.slamAt;
+  const x = p.x + Math.cos(aim) * far;
+  const y = p.y + Math.sin(aim) * far;
+  const R = fin ? p.slashReach * 1.12 : GEARED.slamR * (w.st.reach / SLASH.reach);
+  ring(w, x, y, R * 1.1, 0xffa640, 0.32);
+  sparks(w, x, y - 6, 0xffc070, fin ? 18 : 10, 260, 1.3);
+  smoke(w, x, y - 4, 0x6a5648, fin ? 7 : 4, 1.5);
+  w.ev.push(EV.POUND, x, y, R);
+  area(w, x, y, R, p.slashDmg * w.st.g.maul, GEARED.slamKnock);
+}
+
 /** Ula: kılıç yayı geçerken değdiği düşmanı vurur. */
 function updateSlash(w: World, dt: number): void {
   const p = w.p;
@@ -497,9 +540,10 @@ function updateSlash(w: World, dt: number): void {
       rel -= Math.floor(rel / TAU) * TAU;
       if (rel < k0 * span || rel >= k1 * span) continue;
       cut(w, e.x, e.y - ENEMIES[e.type].tall * 0.42, a + (Math.PI / 2) * p.slashDir, 0.8 + e.r / 26);
-      strike(w, e, p.slashDmg, dx / d, dy / d, SLASH.knock * (p.slashFin ? 1.5 : 1), true);
+      strike(w, e, p.slashDmg, dx / d, dy / d, SLASH.knock * w.st.form.knock * (p.slashFin ? 1.5 : 1), true);
     }
   }
+  if (w.st.g.maul > 0 && k0 < 0.5 && k1 >= 0.5) pound(w);
 }
 
 /** Atılma yolundaki düşmanları keser. */

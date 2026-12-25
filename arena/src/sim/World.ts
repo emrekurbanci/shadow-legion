@@ -5,8 +5,11 @@ import { SpatialHash } from '../../../src/systems/SpatialHash';
 import {
   bonusOf,
   GEARED,
+  bladeBit,
+  formOf,
   makeItem,
   newBonus,
+  pickGear,
   rollRarity,
   slotOf,
   type Item,
@@ -122,7 +125,7 @@ export interface Setup {
   /** Aynada savaşan şövalye çizilemiyorsa bekçi olmaz */
   noTwin?: boolean;
   /** Kuşanılan eşyalar ve yuva seviyeleri; `first`: hiç eşyası olmayana ilk şampiyondan kesin düşer */
-  gear?: { worn: readonly (Item | null)[]; lv: readonly number[]; first?: boolean };
+  gear?: { worn: readonly (Item | null)[]; lv: readonly number[]; first?: boolean; seen?: number };
   /** Koleksiyondaki kıyafet sayısı: her biri kalıcı küçük bir güç */
   suits?: number;
   /** Seçilmiş gölge yoldaş; yoksa koşuda ilk devrilen boss'unki kalkar */
@@ -218,6 +221,8 @@ export class World {
   private bonus = newBonus();
   private readonly suits: number;
   private first: boolean;
+  /** Bugüne dek bulunan silahlar: yenileri daha sık düşer */
+  private seen: number;
   /** Kale Zırhı'nın kalkanının dolmasına, Ruh Zırhı'nın dinlenmesine, Rüzgâr Botu'nun esintisine kalan (sn) */
   guardT = 0;
   mendT = 0;
@@ -322,6 +327,7 @@ export class World {
     }
     this.suits = set.suits ?? 0;
     this.first = set.gear?.first === true;
+    this.seen = set.gear?.seen ?? -1;
     this.fitOut(set.gear?.worn ?? this.worn, set.gear?.lv ?? this.slotLv);
     if (mode === 'hunt') {
       const h = (this.hunt = structuredClone(set.hunt ?? newHunt()));
@@ -386,6 +392,7 @@ export class World {
       this.mods.dmg,
       this.hunt ? { lv: this.p.lv, sl: this.hunt.sl } : undefined,
       this.bonus,
+      formOf(this.worn[0]),
     );
     this.st.gold *= this.mods.gold;
   }
@@ -412,7 +419,8 @@ export class World {
     if (this.first && from === 'foe') chance = 1;
     if (chance < 1 && this.rng.next() >= chance) return;
     this.first = false;
-    const it = makeItem(this.rng, rollRarity(this.rng, from, this.luck));
+    const it = makeItem(this.rng, rollRarity(this.rng, from, this.luck), pickGear(this.rng, this.seen));
+    this.seen |= bladeBit(it.id);
     this.finds.push(it);
     dropAt(this, 6, x, y, this.finds.length - 1, 60, it.r, 0.5);
     this.ev.push(EV.FALLEN, x, y, it.r);

@@ -105,6 +105,47 @@ const FX = {
       tone('triangle', vary(side ? 1050 : 820), 260, 0.08, 0.05);
     },
   ],
+  // Katana: ince ve kısa
+  swift: [
+    0.04,
+    () => {
+      side ^= 1;
+      noise(0.09, 0.22, side ? 2700 : 2100, side ? 8800 : 7000, 'bandpass', 0, undefined, 1.8);
+      tone('triangle', vary(side ? 1700 : 1400), 900, 0.06, 0.035);
+    },
+  ],
+  // Tırpan: uzun, havayı süpürür
+  scythe: [
+    0.08,
+    () => {
+      noise(0.27, 0.3, 480, 3300, 'bandpass', 0, undefined, 1.1);
+      tone('sine', 420, 170, 0.22, 0.06);
+      tone('triangle', vary(980), 520, 0.14, 0.03, 0.05);
+    },
+  ],
+  // Çekiç: ağır savruluş
+  heave: [
+    0.1,
+    () => {
+      noise(0.24, 0.32, 260, 1500, 'bandpass', 0, undefined, 0.8);
+      tone('sine', 130, 72, 0.22, 0.12);
+    },
+  ],
+  pound: [
+    0.12,
+    () => {
+      noise(0.34, 0.36, 1100, 55);
+      tone('sine', 118, 34, 0.36, 0.36);
+      tone('triangle', 240, 90, 0.12, 0.1);
+    },
+  ],
+  reap: [
+    0.07,
+    () => {
+      noise(0.16, 0.12, 2600, 6400, 'bandpass', 0, undefined, 2);
+      tone('sine', vary(760), 1520, 0.2, 0.06);
+    },
+  ],
   finish: [
     0.1,
     () => {
@@ -557,6 +598,8 @@ export function play(name: Sfx): void {
 const MAP: Partial<Record<number, Sfx>> = {
   [EV.SLASH]: 'slash',
   [EV.FINISH]: 'finish',
+  [EV.POUND]: 'pound',
+  [EV.REAP]: 'reap',
   [EV.HIT]: 'hit',
   [EV.CRIT]: 'crit',
   [EV.KILL]: 'kill',
@@ -619,10 +662,15 @@ const MAP: Partial<Record<number, Sfx>> = {
   [EV.DAWN]: 'dawn',
 };
 
+/** `FORM_IDS` sırasıyla */
+const SWING: readonly Sfx[] = ['slash', 'swift', 'scythe', 'heave'];
+
 export function playEvents(ev: EventBuf): void {
   if (!ctx || !fxOn) return;
   for (let i = 0; i < ev.count; i++) {
-    const s = MAP[ev.kind[i]];
+    const k = ev.kind[i];
+    // Savuruşun sesi silaha göre (v = duruş)
+    const s = k === EV.SLASH ? SWING[ev.v[i]] : MAP[k];
     if (s) play(s);
   }
 }

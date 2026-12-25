@@ -60,6 +60,7 @@ import { Air } from '../ui/Air';
 import { Film } from '../ui/Film';
 import { gearFrame } from '../ui/Gear';
 import { Hazards } from '../ui/Hazards';
+import { ARM_LIGHT, armOf, isArm, type ArmId } from '../hero3d/arms';
 import { Hero3D, hero3dReady } from '../ui/Hero3D';
 import { HeroView } from '../ui/HeroView';
 import { Joystick } from '../ui/Joystick';
@@ -114,6 +115,7 @@ export const INTRO_SEC = 1.75;
 const BUZZ: Partial<Record<number, number | number[]>> = {
   [EV.HURT]: 20,
   [EV.KILL_BIG]: 14,
+  [EV.POUND]: 16,
   [EV.HOOK]: 10,
   [EV.ULT_HIT]: [30, 30, 80],
   [EV.BOSS]: [50, 60, 50],
@@ -407,30 +409,45 @@ export class RunScene extends Phaser.Scene {
       const rng = new Rng(7);
       const r = Math.min(TOP, params.gear);
       return {
-        worn: (['moon', 'bastion', 'gale', 'eye'] as const).map((id) => makeItem(rng, r, id)),
+        worn: ([isArm(params.arm) ? params.arm : 'moon', 'bastion', 'gale', 'eye'] as const).map((id) =>
+          makeItem(rng, r, id),
+        ),
         lv: [5, 5, 5, 5],
       };
     }
     if (params.bot || params.power >= 0) return undefined;
-    const { worn, lv, got } = save.gear;
-    return { worn, lv, first: got === 0 };
+    const { worn, lv, got, seen } = save.gear;
+    return { worn, lv, first: got === 0, seen };
   }
 
-  /** Kılıcın rengi: namludaki rünler, hilal ve dalgalar kuşanılan kılıcın nadirliğinde parlar. */
+  private get arm(): ArmId | null {
+    return armOf(this.world.worn[0]);
+  }
+  /** Silah ve rengi: iz, hilal ve dalgalar silahın kendi ışığında; efsanevi ve kadimde nadirliğin renginde. */
   private steel = '';
   private polish(): void {
     const it = this.world.worn[0];
-    const r = it && it.r > 0 ? it.r : 0;
-    if (this.steel === String(r)) return;
-    this.steel = String(r);
-    const color = r ? RARE[r].color : null;
+    const { arm } = this;
+    const steel = `${arm}${it?.r}`;
+    if (this.steel === steel) return;
+    this.steel = steel;
+    if (this.hero.wield(arm)) this.figure();
+    const top = it && it.r >= 4 ? RARE[it.r].color : null;
+    const color = top ?? (arm ? ARM_LIGHT[arm] : null);
     const key = ownSlash(this, color);
     for (const s of this.arcs) s.setTexture(key, slashFrame(0));
     this.hz.own = key;
     if (!(this.hero instanceof Hero3D)) return;
     const { aura } = this.hero.model;
-    if (color === null) aura[0] = -1;
-    else [16, 8, 0].forEach((k, i) => (aura[i] = ((color >> k) & 255) / 255));
+    // Silahın kendi ışığı ağındadır; en üst iki nadirlikte altın ya da kızıl yanar
+    if (top === null) aura[0] = -1;
+    else [16, 8, 0].forEach((k, i) => (aura[i] = ((top >> k) & 255) / 255));
+  }
+  /** Ultide kesiklerin ucunda beliren duruşlar */
+  private figure(): void {
+    if (!(this.hero instanceof Hero3D)) return;
+    const m = this.hero.model;
+    this.film.figure = { keys: this.hero.poses(), ox: m.ox, oy: m.oy, k: this.hero.ghostScale };
   }
 
   /** Alınan eşya hemen kayda geçer: sekme kapansa da yitmez. */
@@ -520,6 +537,7 @@ export class RunScene extends Phaser.Scene {
         this,
         { back: D.back + 0.15, fore: D.fore + 0.05, shade: D.shade, blade: D.blade },
         px,
+        this.arm,
       );
     } else void loadAll(this, [id, ...(BOSS_KIN[id] ?? [])]);
   }
@@ -599,6 +617,7 @@ export class RunScene extends Phaser.Scene {
   }
 
   private pools(): void {
+    this.cracks = [];
     const mk = (frame: string, depth: number): Img =>
       this.add.image(0, 0, ATLAS, frame).setVisible(false).setDepth(depth);
     const many = (n: number, frame: string, depth: number): Img[] =>
@@ -668,9 +687,9 @@ export class RunScene extends Phaser.Scene {
     this.air = new Air(this, this.place, D.fx + 0.4, D.light, low ? 0.4 : 1);
     this.film = new Film(this, { body: D.blade - 0.1, night: D.front + 0.5, top: D.text + 0.5 });
     if (this.hero instanceof Hero3D) {
-      const m = this.hero.model;
-      m.suit = dye(save.suit);
-      this.film.figure = { keys: this.hero.poses(), ox: m.ox, oy: m.oy, k: this.hero.ghostScale };
+      this.hero.model.suit = dye(save.suit);
+      this.hero.wield(this.arm);
+      this.figure();
     }
     this.gloom = mk('px', D.front + 0.5).setTint(0x04030a);
     const beam = (depth: number, tint: number): Img =>
@@ -1295,6 +1314,39 @@ export class RunScene extends Phaser.Scene {
     if (save.shake) this.cameras.main.shake(ms, k);
   }
 
+  /** Çekicin yerde açtığı çatlaklar: koyu yarık ve içinde sönen kor */
+  private cracks: [Img, Img][] = [];
+  private crackN = 0;
+  private crack(x: number, y: number, R: number): void {
+    const i = this.crackN++ % 5;
+    const mk = (tint: number, up: number): Img =>
+      this.add
+        .image(0, 0, ATLAS, 'crack')
+        .setTint(tint)
+        .setDepth(D.decal + up);
+    const pair = (this.cracks[i] ??= [
+      mk(0x120a12, 0.2),
+      mk(ARM_LIGHT.maul, 0.21).setBlendMode(Phaser.BlendModes.ADD),
+    ]);
+    const [fx, fy] = [Math.random() < 0.5, Math.random() < 0.5];
+    pair.forEach((im, j) => {
+      const k = (SCALE.crack * R * (j ? 0.92 : 1.06)) / 100;
+      this.tweens.killTweensOf(im);
+      im.setPosition(x, y)
+        .setFlip(fx, fy)
+        .setScale(k, k * 0.84)
+        .setAlpha(j ? 1 : 0.85)
+        .setVisible(true);
+      this.tweens.add({
+        targets: im,
+        alpha: 0,
+        delay: j ? 40 : 420,
+        duration: j ? 380 : 520,
+        onComplete: () => im.setVisible(false),
+      });
+    });
+  }
+
   /** Darbe karesi; sarsıntıyı kapatan oyuncuda çakma da olmaz. */
   private ink(sec: number, gap: number): void {
     if (save.shake) this.film.impact.fire(sec, gap);
@@ -1311,6 +1363,10 @@ export class RunScene extends Phaser.Scene {
       switch (ev.kind[i]) {
         case EV.FINISH:
           this.shake(90, 0.0022);
+          break;
+        case EV.POUND:
+          this.shake(150, 0.0045);
+          this.crack(ev.x[i], ev.y[i], v);
           break;
         case EV.KILL_BIG:
           this.stop = 0.06;
@@ -2002,7 +2058,7 @@ export class RunScene extends Phaser.Scene {
               dir: p.slashDir,
               aim,
               sweep: sweep(p.slashT, p.slashDur),
-              n: (p.combo + SLASH.combo - 1) % SLASH.combo,
+              n: p.slashFin ? 3 : (p.combo + 2) % 3,
               soon: p.slashCd,
             },
       dash:
@@ -2111,6 +2167,7 @@ export class RunScene extends Phaser.Scene {
                 : 0.39
               : blade,
         live,
+        turn: p.slashDir,
         alpha: p.inv > 0 && p.safe <= 0 && Math.floor(t * 18) % 2 ? 0.45 : 1,
         tint: p.dashT > 0 ? 0x2a7088 : 0xffffff,
         add: p.dashT > 0,

@@ -3,7 +3,19 @@ import { HOME, SCALE } from '../art/atlas';
 import { picture } from '../art/pictures';
 import { play } from '../audio';
 import { CSS, VIEW } from '../config';
-import { AFFIX, GEAR, mainOf, MAIN_TEXT, powerOf, RARE, scoreOf, SLOTS, slotOf, type Item } from '../gear';
+import {
+  AFFIX,
+  GEAR,
+  mainOf,
+  MAIN_TEXT,
+  powerOf,
+  RARE,
+  scoreOf,
+  SLOTS,
+  slotOf,
+  type Item,
+  formOf,
+} from '../gear';
 import { t } from '../i18n';
 import { icon, plate, style, text, wrap } from './kit';
 
@@ -128,10 +140,19 @@ export function gearSheet(
   const max = w - S - 16;
   put(text(scene, tx, y + 15, t(`gear.${it.id}`), 23, ink, { title: true, ox: 0, max }));
   put(
-    text(scene, tx, y + 42, `${rareName(it.r)}  ·  ${t(`slot.${SLOTS[s]}`)}`, 14.5, CSS.dim, {
-      ox: 0,
-      max,
-    }),
+    // Silahta yuvanın adı yerine nasıl savrulduğu yazar
+    text(
+      scene,
+      tx,
+      y + 42,
+      `${rareName(it.r)}  ·  ${s ? t(`slot.${SLOTS[s]}`) : t(`form.${formOf(it)}`)}`,
+      14.5,
+      CSS.dim,
+      {
+        ox: 0,
+        max,
+      },
+    ),
   );
   put(text(scene, tx, y + 71, L.main, 20, '#ffffff', { ox: 0, max }));
   // Puan ve kuşanılana göre farkı

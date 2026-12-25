@@ -102,4 +102,9 @@ export const EV = {
   DAWN: 71,
   /** Gölge yoldaş (v: 0 yükseldi, 1 ilk kez yükseldi, 2 ve sonrası saldırı: ALLY_HITS sırası) */
   ALLY: 72,
+  // Silahlar
+  /** Çekiç yere indi (v = yarıçap); tırpan biçti; katana hemen ikinci kesiği atıyor */
+  POUND: 73,
+  REAP: 74,
+  PETAL: 75,
 } as const;

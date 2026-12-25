@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import type { ArmId } from '../hero3d/arms';
 import { ATLAS, SCALE } from '../art/atlas';
 import { ARM, anchors, CAPE, FRAMES, joint, MANE, poseOf, type Mode } from '../art/heroine';
 import { TEX } from '../art/scenery';
@@ -96,6 +97,8 @@ export interface HeroState {
   /** Kılıcın dünya açısı ve savruluyor mu */
   blade: number;
   live: boolean;
+  /** Savuruşun yönü: tek ağızlı silahın ağzı o yana bakar */
+  turn?: number;
   alpha?: number;
   tint?: number;
   add?: boolean;
@@ -144,6 +147,16 @@ export class HeroView {
     this.parts = [...this.ropes.map((q) => q.r), this.body, this.upper, this.sword, this.fore];
     for (const m of Object.keys(FRAMES) as Mode[])
       for (let i = 0; i < FRAMES[m]; i++) this.anch.set(`${m}_${i}`, anchors(poseOf(m, i)));
+  }
+
+  /** Eldeki silahın karesi */
+  private held = 'ula';
+  wield(id: ArmId | null): boolean {
+    const f = id ? `arm_${id}` : 'ula';
+    if (f === this.held) return false;
+    this.held = f;
+    this.sword.setFrame(f);
+    return true;
   }
 
   setVisible(on: boolean): void {
@@ -223,7 +236,8 @@ export class HeroView {
     };
     put(this.upper, sx, sy, Math.atan2(ey - sy, ex - sx), 'arm_u');
     put(this.fore, ex, ey, Math.atan2(sy + dy - ey, sx + dx - ex), 'arm_f');
-    put(this.sword, sx + dx, sy + dy, la, 'ula', 0.94);
+    put(this.sword, sx + dx, sy + dy, la, this.held, 0.94);
+    this.sword.setFlipY((s.turn ?? 1) * f < 0);
     // Kılıç yukarı/arkaya uzanınca kol ve kılıç gövdenin arkasında kalır
     const behind = s.live ? Math.sin(la) < -0.55 || Math.cos(la) < -0.75 : s.mode === 'dash';
     this.upper.setDepth(depth + (behind ? 0.05 : 0.08));

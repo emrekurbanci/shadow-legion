@@ -3,9 +3,11 @@ import { E } from '../../arena/src/config';
 import {
   AFFIXES,
   BAG_MAX,
+  bladeBit,
   bonusOf,
   chestCost,
   EXTRA,
+  FORMS,
   fuse,
   fuseAll,
   GEAR,
@@ -17,6 +19,7 @@ import {
   nextFuse,
   openChest,
   parseBag,
+  pickGear,
   powerOf,
   RARE,
   rollRarity,
@@ -63,9 +66,8 @@ const seen = (w: World, kind: number): boolean => {
 };
 
 describe('Eşyalar: kurallar', () => {
-  it('her yuvada üç eşya; ek özellikler nadirlik kadar ve birbirinden farklı', () => {
-    expect(GEAR).toHaveLength(12);
-    for (let s = 0; s < 4; s++) expect(GEAR.filter((g) => g.slot === s)).toHaveLength(3);
+  it('altı silah, öteki yuvalarda üçer eşya; ek özellikler nadirlik kadar ve birbirinden farklı', () => {
+    expect(SLOTS.map((_, s) => GEAR.filter((g) => g.slot === s).length)).toEqual([6, 3, 3, 3]);
     const rng = new Rng(1);
     for (let i = 0; i < 300; i++) {
       const it = makeItem(rng, i % (TOP + 1));
@@ -86,6 +88,33 @@ describe('Eşyalar: kurallar', () => {
     expect(a[TOP] + b[TOP]).toBe(0);
     expect(a[2]).toBeGreaterThan(a[4]);
     expect(b[3] + b[4]).toBeGreaterThan((a[3] + a[4]) * 1.5);
+  });
+
+  it('yuvalar eşit paylı düşer; ele geçmemiş silahlar daha sık gelir', () => {
+    const rng = new Rng(6);
+    const n = [0, 0, 0, 0];
+    for (let i = 0; i < 8000; i++) n[slotOf(it0(pickGear(rng)))]++;
+    for (const x of n) expect(Math.abs(x / 2000 - 1)).toBeLessThan(0.08);
+    const known = bladeBit('moon') | bladeBit('fang') | bladeBit('storm');
+    let [fresh, old] = [0, 0];
+    for (let i = 0; i < 8000; i++) {
+      const bit = bladeBit(pickGear(rng, known));
+      if (bit) (bit & known ? old++ : fresh++, 0);
+    }
+    expect(fresh).toBeGreaterThan(old * 2.5);
+  });
+
+  it('bulunan silahlar akılda kalır; eski kayıtta eldekilerden çıkarılır', () => {
+    const b = newBag();
+    stash(b, it0('reap'));
+    stash(b, it0('thorn'));
+    expect(b.seen).toBe(bladeBit('reap'));
+    b.list = [];
+    b.worn = [null, null, null, null];
+    expect(parseBag(JSON.parse(JSON.stringify(b))).seen).toBe(bladeBit('reap'));
+    expect(parseBag({ list: [it0('maul')], worn: [it0('petal')] }).seen).toBe(
+      bladeBit('maul') | bladeBit('petal'),
+    );
   });
 
   it('boş yuvaya kendiliğinden kuşanılır; dolu çantada altına döner', () => {
@@ -393,5 +422,119 @@ describe('Kıyafetler', () => {
     const w = new World(1, { suits: 3 });
     expect(w.st.dmg).toBeCloseTo(1.06);
     expect(w.p.maxHp).toBe(115);
+  });
+});
+
+describe('Silahlar: her biri başka savrulur', () => {
+  const empty = (w: World): void => {
+    while (w.enemies.count) w.enemies.release(w.enemies.items[0]);
+  };
+  /** Şövalyenin çevresine `n` hedef dizer; canları `hp` */
+  const ring = (w: World, r: number, hp = 1e6, n = 24): void => {
+    empty(w);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const e = spawnAt(w, E.brute, w.p.x + Math.cos(a) * r, w.p.y + Math.sin(a) * r)!;
+      e.maxHp = e.hp = hp;
+    }
+  };
+  /** Bir savuruşta vurulan hedef sayısı ve vuruşun tam tur olup olmadığı */
+  const swing = (w: World, r: number): { hits: number; fin: boolean } => {
+    ring(w, r);
+    w.p.slashCd = 0;
+    for (let i = 0; i < 90; i++) {
+      w.p.inv = 1;
+      w.p.hp = w.p.maxHp;
+      const live = w.p.slashT < w.p.slashDur;
+      w.step(DT, 0, 0);
+      if (live && w.p.slashT >= w.p.slashDur) break;
+      w.p.slashCd = Math.max(w.p.slashCd, 0.3);
+    }
+    let hits = 0;
+    for (let i = 0; i < w.enemies.count; i++) if (w.enemies.items[i].hp < 1e6) hits++;
+    return { hits, fin: w.p.slashFin };
+  };
+
+  it('katana hızlı, tırpan geniş ve uzun, çekiç ağırdır', () => {
+    const [ula, kat, tir, cek] = [[], [it0('petal')], [it0('reap')], [it0('maul')]].map((g) => field(g));
+    expect(kat.st.slashCd).toBeLessThan(ula.st.slashCd * 0.7);
+    expect(kat.st.slashDmg).toBeLessThan(ula.st.slashDmg);
+    expect(tir.st.reach).toBeGreaterThan(ula.st.reach * 1.15);
+    expect(cek.st.slashDmg).toBeGreaterThan(ula.st.slashDmg * 1.7);
+    expect(cek.st.slashCd).toBeGreaterThan(ula.st.slashCd * 1.5);
+    const wide = (w: World): number => {
+      let s = swing(w, 70);
+      while (s.fin) s = swing(w, 70);
+      return s.hits;
+    };
+    expect(wide(tir)).toBeGreaterThan(wide(ula) + 3);
+  });
+
+  it('tam tur, silahın kaçıncı vuruşuysa o vuruşta gelir', () => {
+    for (const [g, n] of [
+      [[], FORMS.sword.combo],
+      [[it0('petal')], FORMS.katana.combo],
+      [[it0('reap')], FORMS.scythe.combo],
+      [[it0('maul')], FORMS.hammer.combo],
+    ] as const) {
+      const w = field([...g]);
+      const fins = Array.from({ length: n * 2 }, () => swing(w, 70).fin);
+      expect(fins.filter(Boolean)).toHaveLength(2);
+      expect(fins[n - 1] && fins[n * 2 - 1]).toBe(true);
+    }
+  });
+
+  it('Kiraz Katanası ara sıra kesiği hemen yineler', () => {
+    const w = field([it0('petal', TOP)]);
+    let [cuts, again, at, soon, last] = [0, 0, -1, 0, 0];
+    for (let i = 0; i < 60 * 90; i++) {
+      if (i % 30 === 0) {
+        empty(w);
+        ring(w, 70, 1e6, 6);
+      }
+      w.p.hp = w.p.maxHp;
+      w.ev.clear();
+      w.step(DT, 0, 0);
+      if (!seen(w, EV.SLASH) && !seen(w, EV.FINISH)) continue;
+      // Yineleme olayından sonraki kesik beklemeden gelir
+      if (at >= 0) {
+        soon++;
+        last = Math.max(last, i - at);
+      }
+      at = seen(w, EV.PETAL) ? i : -1;
+      if (seen(w, EV.SLASH)) cuts++;
+      if (at >= 0) again++;
+    }
+    expect(Math.abs(again / cuts - 0.45)).toBeLessThan(0.1);
+    expect(soon).toBeGreaterThan(20);
+    expect(last / 60).toBeLessThan(w.st.slashCd * 0.7);
+  });
+
+  it('Ruh Tırpanı az canı kalanı biçer; boss biçilmez', () => {
+    const w = field([it0('reap', 2)]);
+    const hit = (type: number, k: number): number => {
+      empty(w);
+      const e = spawnAt(w, type, w.p.x + 60, w.p.y)!;
+      e.maxHp = 1000;
+      e.hp = 1000 * k;
+      strike(w, e, 1, 1, 0, 0, true);
+      return e.hp;
+    };
+    expect(hit(E.brute, 0.5)).toBeGreaterThan(400);
+    expect(hit(E.brute, 0.15)).toBe(0);
+    expect(hit(E.king, 0.05)).toBeGreaterThan(0);
+  });
+
+  it('Dağ Çekici inerken çevresini sarsar', () => {
+    const w = field([it0('maul', 3)]);
+    ring(w, 70, 1e6, 1);
+    // Savuruşun yetişmediği ama sarsıntının ulaştığı hedef: vurulanın ardında
+    const e = spawnAt(w, E.brute, w.p.x + w.st.reach + 40, w.p.y)!;
+    e.maxHp = e.hp = 1e6;
+    w.p.slashCd = 0;
+    w.ev.clear();
+    for (let i = 0; i < 40 && !seen(w, EV.POUND); i++) w.step(DT, 0, 0);
+    expect(seen(w, EV.POUND)).toBe(true);
+    expect(e.hp).toBeLessThan(1e6);
   });
 });

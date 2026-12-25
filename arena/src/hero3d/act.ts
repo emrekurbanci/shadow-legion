@@ -1,3 +1,4 @@
+import type { Hold } from './arms';
 import { CARRY, idle, run, runArms, SALUTE, STRIDE } from './moves';
 import { blend, E, facing, grab, pose, torso, type Pose } from './rig';
 
@@ -271,11 +272,11 @@ export function tether(k: number, pull: number): Pose {
   return out;
 }
 
-/** Menü: kılıcı önüne dikmiş bekler. */
-export function VIGIL(t: number): Pose {
+/** Menü: kılıcını önüne dikmiş bekler; tırpanı yanında dik, çekici omzunda tutar. */
+export function VIGIL(t: number, hold: Hold = 'sword'): Pose {
   const b = Math.sin(t * 1.7);
   const c = Math.sin(t * 1.7 - 0.8);
-  return pose({
+  const p = pose({
     hip: [0.006 * Math.sin(t * 0.8), 0.95 + 0.004 * b, 0],
     hipR: [0, -0.2, 0],
     chest: [-0.03 - 0.018 * b, 0.1, 0],
@@ -292,7 +293,77 @@ export function VIGIL(t: number): Pose {
     LFr: [0, 0.3, 0],
     grip: [0, 0, 0.9],
   });
+  if (hold === 'sword') return p;
+  // Boştaki sol el belde
+  const free = {
+    LH: [0.27, 0.98 + 0.004 * c, 0.05],
+    elL: [0.95, 0.1, -0.45],
+    grip: [0, 0.02, 0.7],
+  };
+  if (hold === 'hammer')
+    return {
+      ...p,
+      ...free,
+      hipR: [0, 0.1, 0.02],
+      chest: [-0.03 - 0.018 * b, 0.02, -0.02],
+      RH: [-0.21, 1.13 + 0.005 * c, 0.24],
+      blade: [-0.34, 0.73, -0.6],
+      edge: [0.85, 0.4, 0.17],
+      elR: [-0.9, -0.5, 0.05],
+    };
+  return {
+    ...p,
+    ...free,
+    hipR: [0, 0.12, 0.02],
+    chest: [-0.03 - 0.018 * b, -0.06, -0.02],
+    RH: [-0.36, 1.1 + 0.005 * c, 0.2],
+    blade: [-0.05, 1, 0.02],
+    edge: [0.8, 0.05, 0.6],
+    elR: [-0.9, -0.45, -0.2],
+  };
 }
+
+/** Tırpanla bekleyiş: sap sağ önünde dik, orak başının üstünden öne uzanır. */
+function standReap(t: number): Pose {
+  const p = idle(t);
+  const c = Math.sin(t * 2.4 - 0.8);
+  const b = torso(p);
+  const blade = [-0.2 + 0.02 * c, 0.97, -0.02 + 0.02 * Math.sin(t * 1.3)];
+  const edge = [0.72, 0.1, 0.7];
+  const RH = grab(b, [-0.17, -0.2 + 0.012 * c, 0.22], blade, edge);
+  return {
+    ...p,
+    RH,
+    blade,
+    edge,
+    elR: facing(b, [-0.9, -0.4, -0.25]),
+    // Sap sağ elde; sol el yanda, hazır
+    LH: [0.33, 0.86 + 0.01 * c, 0.1],
+    elL: [0.85, -0.1, -0.6],
+    grip: [0, 0.03, 0.45],
+  };
+}
+/** Çekiçle bekleyiş: ağır başı sağ omzunun ardında taşır. */
+function standMaul(t: number): Pose {
+  const p = idle(t);
+  const c = Math.sin(t * 2.4 - 0.8);
+  const b = torso(p);
+  const blade = [-0.3, 0.72 + 0.015 * c, -0.62];
+  const edge = [0.35, -0.55, -0.75];
+  const RH = grab(b, [-0.13, -0.13 + 0.01 * c, 0.23], blade, edge);
+  return {
+    ...p,
+    RH,
+    blade,
+    edge,
+    LH: RH,
+    elR: facing(b, [-0.9, -0.45, -0.1]),
+    elL: facing(b, [0.8, -0.6, 0.1]),
+  };
+}
+/** Bekleyiş: tırpan ve çekiç kılıç gibi yere uzatılmaz. */
+export const stand = (hold: Hold, t: number): Pose =>
+  hold === 'scythe' ? standReap(t) : hold === 'hammer' ? standMaul(t) : idle(t);
 
 /** Son darbe: geriye savrulur, kolları açılır. */
 export const STAGGER: Pose = pose({

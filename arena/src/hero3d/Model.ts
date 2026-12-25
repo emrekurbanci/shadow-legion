@@ -1,11 +1,14 @@
 import { Quaternion } from 'three/src/math/Quaternion.js';
 import { Vector3 } from 'three/src/math/Vector3.js';
+import { ARM_AXIS, ARM_FLOATS, armMesh, type ArmId } from './arms';
 import { Rig, type Pose } from './rig';
 
 /** Dışa aktarılan hafif model: başlık + köşe tamponu + dizin. */
 interface Head {
   n: number;
   i: number;
+  /** Kılıcın üçgenlerinin dizideki başı: başka silah takılınca buradan sonrası çizilmez */
+  w?: number;
   s: number;
   bones: [name: string, parent: number, x: number, y: number, z: number][];
   chains: number[][];
@@ -46,6 +49,8 @@ export function loadHero(bin: string, webp: string): Promise<HeroFile> {
 
 const STRIDE = 28;
 const MAX_BONES = 72;
+/** Silahı taşıyan kemik */
+const HAND = 'J_Bip_R_Hand';
 /** Pelerin ağı */
 const CX = 9;
 const CY = 11;
@@ -61,14 +66,17 @@ const VS = `#version 300 es
 precision highp float;
 layout(location=0) in vec4 aP; layout(location=1) in vec3 aN; layout(location=2) in vec2 aU;
 layout(location=3) in uvec4 aJ; layout(location=4) in vec4 aW; layout(location=5) in vec4 aC;
-uniform vec4 uB[${MAX_BONES * 3}]; uniform mat4 uVP; uniform float uS; uniform vec2 uInk; uniform vec3 uEye;
+uniform vec4 uB[${MAX_BONES * 3}]; uniform vec4 uTurn; uniform float uSlide; uniform mat4 uVP; uniform float uS; uniform vec2 uInk; uniform vec3 uEye;
 out vec3 vN; out vec2 vU; out vec3 vC; flat out int vT; out vec3 vV;
 void main(){
   vec4 p = vec4(aP.xyz * uS, 1.);
+  // Silah kabzanın ekseninde döner ve kayar; gövdede dönüş yok
+  vec2 h = p.xy - uTurn.zw; p.xy = uTurn.zw + vec2(h.x*uTurn.x - h.y*uTurn.y, h.x*uTurn.y + h.y*uTurn.x); p.z -= uSlide;
+  vec3 aM = vec3(aN.x*uTurn.x - aN.y*uTurn.y, aN.x*uTurn.y + aN.y*uTurn.x, aN.z);
   vec4 r0 = vec4(0.), r1 = vec4(0.), r2 = vec4(0.);
   for (int k=0;k<4;k++){ float w = aW[k]; if (w <= 0.) continue; int b = int(aJ[k]) * 3; r0 += uB[b]*w; r1 += uB[b+1]*w; r2 += uB[b+2]*w; }
   vec3 q = vec3(dot(r0,p), dot(r1,p), dot(r2,p));
-  vec3 n = normalize(vec3(dot(r0.xyz,aN), dot(r1.xyz,aN), dot(r2.xyz,aN)));
+  vec3 n = normalize(vec3(dot(r0.xyz,aM), dot(r1.xyz,aM), dot(r2.xyz,aM)));
   gl_Position = uVP * vec4(q, 1.);
   vN = n; vU = aU; vC = aC.rgb; vT = int(aC.a * 255. + .5); vV = uEye;
   // Ince altin seritlerin cizgisi incedir: kucuk ekranda kahverengiye bogulmasin
@@ -96,7 +104,7 @@ vec3 metal(vec3 N, vec3 V, float nl, vec3 a, vec3 b, vec3 c, vec3 d){
 }
 void main(){
   vec4 t = texture(uT, vU);
-  if (t.a < .5 && (vT < 3 || vT > 5)) discard;
+  if (t.a < .5 && (vT < 3 || (vT > 5 && vT < 9))) discard;
   if (uInk.x != 0. || uInk.y != 0.) {
     if (uDark > .5) { if (vT == 6 || vT == 5) discard; o = vec4(vT == 1 ? vec3(.2,.08,.3) : vec3(.05,.01,.1), 1.); return; }
     vec3 k = vT == 1 ? vec3(.42,.18,.2) : vT == 2 ? vec3(.2,.22,.42) : vT == 4 ? vec3(.42,.21,.07) : vec3(.08,.07,.17);
@@ -112,6 +120,10 @@ void main(){
   else if (vT == 5) { c = vC * (.8 + .5 * smoothstep(.4,.6,nl)) + .25 * uGlow; rim = 0.; }
   else if (vT == 6) { c = t.rgb * vC; rim = 0.; }
   else if (vT == 7) { c = mix(metal(N, V, nl, vec3(.3,.36,.6), vec3(.55,.66,.9), vec3(.85,.93,1.), vec3(1.1)), vec3(.1,.2,.42), step(.3, abs(vU.x - .28125) < .012 ? 1. : 0.)); float q = max(t.r, max(t.g, t.b)); bool own = uAura.x >= 0.; c += (own ? q * uAura : t.rgb) * (.4 + 1.2 * uGlow) + (own ? uAura * .3 : vec3(.02,.2,.34)) * uGlow; }
+  // Takılan silahlar (arms.ts): 9 boyalı, 10 çelik, 11 ışıyan
+  else if (vT == 9) { c = mix(vC * vec3(.42,.38,.64), vC * vec3(.7,.66,.88), smoothstep(.24,.34,nl)); c = mix(c, vC, smoothstep(.47,.53,nl)); rim = .35; }
+  else if (vT == 10) { c = metal(N, V, nl, vec3(.24,.29,.5), vec3(.44,.52,.77), vec3(.77,.85,.99), vec3(1.05,1.08,1.12)) * vC; rim = .4; }
+  else if (vT == 11) { vec3 a = uAura.x >= 0. ? uAura : vC; c = mix(a, vec3(1.), .16 + .34 * uGlow) * (.84 + .3 * uGlow); rim = 0.; }
   else if (vT == 1) { vec3 b = t.rgb * vC; c = mix(b * vec3(.94,.72,.73), b, smoothstep(.47,.52,nl)); rim = .3; }
   else if (vT == 2) { vec3 b = mix(vec3(.38,.5,.92), vec3(.95,.965,1.), smoothstep(.3,1.,t.r)); c = mix(b * vec3(.4,.45,.76), b * vec3(.64,.71,.93), smoothstep(.3,.38,nl)); c = mix(c, b, smoothstep(.57,.63,nl)); c += texture(uT, vU + vec2(.125,0.)).r * .2 * smoothstep(.5,.6,nl); }
   else { vec3 b = t.rgb * vC; c = mix(b * vec3(.42,.38,.64), b * vec3(.68,.64,.86), smoothstep(.24,.34,nl)); c = mix(c, b, smoothstep(.47,.53,nl)); if (vT == 0) c += step(.62, t.g) * step(.55, t.b) * t.rgb * .35 * uGlow; }
@@ -120,9 +132,9 @@ void main(){
     float L = dot(c, vec3(.3,.59,.11)); float q = L * L;
     if (vT == 1) c = mix(vec3(.34,.22,.46), vec3(.86,.78,.95), L);
     else if (vT == 2) c = mix(vec3(.10,.01,.07), vec3(.92,.13,.38), q);
-    else if (vT == 3) c = mix(vec3(.05,.03,.10), vec3(.46,.36,.68), q);
+    else if (vT == 3 || vT == 10) c = mix(vec3(.05,.03,.10), vec3(.46,.36,.68), q);
     else if (vT == 4) c = mix(vec3(.28,.03,.18), vec3(1.,.42,.72), q);
-    else if (vT == 5) c = vec3(1.,.25,.55) * (.7 + .6 * L);
+    else if (vT == 5 || vT == 11) c = vec3(1.,.25,.55) * (.7 + .6 * L);
     else if (vT == 6) c = c.rgb * vec3(1.05,.45,.8);
     else if (vT == 7) c = mix(vec3(.10,.01,.14), vec3(1.,.55,.85), q) + vec3(.34,.02,.2) * uGlow;
     else c = mix(vec3(.05,.015,.10), vec3(.52,.16,.62), q);
@@ -180,6 +192,11 @@ export class HeroModel {
   readonly rim2C: [number, number, number] = [0.22, 0.72, 1];
   /** Gece renkleri (Ayna Şövalye) */
   dark = false;
+  /** Eldeki silah; yoksa modeldeki Ula */
+  arm: ArmId | null = null;
+  /** Silahın avuçta kendi ekseninde dönüşü (radyan) ve sap boyunca kayması (metre) */
+  roll = 0;
+  slide = 0;
 
   private readonly gl: WebGL2RenderingContext;
   private readonly body: WebGLProgram;
@@ -188,6 +205,12 @@ export class HeroModel {
   private readonly cva: WebGLVertexArrayObject;
   private readonly cbuf: WebGLBuffer;
   private readonly count: number;
+  /** Kılıçsız gövdenin dizideki sonu */
+  private readonly bodyN: number;
+  private readonly arms = new Map<
+    ArmId,
+    { ink: WebGLVertexArrayObject; fill: WebGLVertexArrayObject; n: number }
+  >();
   private readonly un = new Map<string, WebGLUniformLocation | null>();
   private readonly n: number;
   private readonly parent: Int16Array;
@@ -244,6 +267,7 @@ export class HeroModel {
     const { head } = f;
     this.scale = head.s;
     this.count = head.i;
+    this.bodyN = head.w ?? head.i;
     this.n = head.bones.length;
     this.parent = Int16Array.from(head.bones, (b) => b[1]);
     this.rest = head.bones.map((b) => new Vector3(b[2], b[3], b[4]));
@@ -314,6 +338,32 @@ export class HeroModel {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.enable(gl.DEPTH_TEST);
     gl.viewport(0, 0, c.width, c.height);
+  }
+
+  /** Silahın köşeleri: dolguda düz, çizgide yumuşak normaller. */
+  private forged(id: ArmId): { ink: WebGLVertexArrayObject; fill: WebGLVertexArrayObject; n: number } {
+    let a = this.arms.get(id);
+    if (a) return a;
+    const { gl } = this;
+    const mesh = armMesh(id);
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.STATIC_DRAW);
+    const vao = (normal: number): WebGLVertexArrayObject => {
+      const o = gl.createVertexArray()!;
+      gl.bindVertexArray(o);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      const w = ARM_FLOATS * 4;
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, w, 0);
+      gl.vertexAttribPointer(1, 3, gl.FLOAT, false, w, normal * 4);
+      gl.vertexAttribPointer(5, 4, gl.FLOAT, false, w, 9 * 4);
+      for (const i of [0, 1, 5]) gl.enableVertexAttribArray(i);
+      gl.bindVertexArray(null);
+      return o;
+    };
+    a = { ink: vao(6), fill: vao(3), n: mesh.length / ARM_FLOATS };
+    this.arms.set(id, a);
+    return a;
   }
 
   private link(vs: string, fs: string): WebGLProgram {
@@ -633,14 +683,33 @@ export class HeroModel {
     shared(this.body);
     gl.uniform4fv(this.u(this.body, 'uB'), mats.subarray(0, this.n * 12));
     gl.uniform1f(this.u(this.body, 'uS'), this.scale);
+    gl.uniform4f(this.u(this.body, 'uTurn'), 1, 0, 0, 0);
+    gl.uniform1f(this.u(this.body, 'uSlide'), 0);
     gl.bindVertexArray(this.va);
     gl.enable(gl.CULL_FACE);
     gl.cullFace(gl.FRONT);
     gl.uniform2f(this.u(this.body, 'uInk'), ink[0], ink[1]);
-    gl.drawElements(gl.TRIANGLES, this.count, gl.UNSIGNED_SHORT, 0);
+    const n = this.arm ? this.bodyN : this.count;
+    gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_SHORT, 0);
     gl.disable(gl.CULL_FACE);
     gl.uniform2f(this.u(this.body, 'uInk'), 0, 0);
-    gl.drawElements(gl.TRIANGLES, this.count, gl.UNSIGNED_SHORT, 0);
+    gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_SHORT, 0);
+    if (this.arm) {
+      const a = this.forged(this.arm);
+      gl.uniform1f(this.u(this.body, 'uS'), 1);
+      gl.uniform4f(this.u(this.body, 'uTurn'), Math.cos(this.roll), Math.sin(this.roll), ...ARM_AXIS);
+      gl.uniform1f(this.u(this.body, 'uSlide'), this.slide);
+      gl.vertexAttribI4ui(3, this.id.get(HAND)!, 0, 0, 0);
+      gl.vertexAttrib4f(4, 1, 0, 0, 0);
+      gl.enable(gl.CULL_FACE);
+      gl.uniform2f(this.u(this.body, 'uInk'), ink[0], ink[1]);
+      gl.bindVertexArray(a.ink);
+      gl.drawArrays(gl.TRIANGLES, 0, a.n);
+      gl.disable(gl.CULL_FACE);
+      gl.uniform2f(this.u(this.body, 'uInk'), 0, 0);
+      gl.bindVertexArray(a.fill);
+      gl.drawArrays(gl.TRIANGLES, 0, a.n);
+    }
     gl.useProgram(this.cloth);
     shared(this.cloth);
     gl.bindVertexArray(this.cva);

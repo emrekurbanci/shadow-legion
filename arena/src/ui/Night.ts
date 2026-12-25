@@ -5,6 +5,7 @@ import { VIEW } from '../config';
 import { save } from '../save';
 import { dye, type SuitId } from '../suits';
 import { VIGIL } from '../hero3d/act';
+import { armOf, holdOf, type ArmId, type Hold } from '../hero3d/arms';
 import { HeroModel, type HeroFile } from '../hero3d/Model';
 import { heroFile } from './Hero3D';
 import { icon } from './kit';
@@ -86,9 +87,10 @@ export class Stand {
     }
     const px = Math.min((1.5 * view.k) / view.s, view.k * 0.75);
     this.line = px;
-    const m = new HeroModel(f, px, upm, 0.07, { w: 2.5, up: 1.95, down: 0.32 });
+    const m = new HeroModel(f, px, upm, 0.07, { w: 2.6, up: 2.02, down: 0.32 });
     this.model = m;
     m.suit = dye(save.suit);
+    this.wield(armOf(save.gear.worn[0]));
     // Ay arkada: gövdenin yarısı gölgede, kenarları kızıl parlar
     m.light.set(-0.72, 0.5, 0.42).normalize();
     m.rim1.set(0.8, 0.35, -0.5).normalize();
@@ -139,6 +141,15 @@ export class Stand {
     im.src = still;
   }
 
+  private hold: Hold = 'sword';
+  /** Eldeki silah; null Ula. Tırpanın sapı yere dayanır, çekiç başına yakın tutulur. */
+  wield(id: ArmId | null): void {
+    const m = this.model;
+    if (!m) return;
+    m.arm = id;
+    this.hold = holdOf(id);
+    m.slide = this.hold === 'scythe' ? -0.36 : this.hold === 'hammer' ? -0.28 : 0;
+  }
   /** Kıyafet değiştirir; sahne ışığı `soft` ise kızıl ay yerine düz ışık kullanır. */
   dress(id: SuitId): void {
     if (this.model) this.model.suit = dye(id);
@@ -157,7 +168,7 @@ export class Stand {
     const m = this.model!;
     m.wind.set(8.5 + 3 * Math.sin(t * 0.8) + 2 * Math.sin(t * 2.3), 1.4 + Math.sin(t * 1.3), -1.2);
     m.glow = 0.45 + 0.3 * Math.sin(t * 1.7);
-    m.step(dt, VIGIL(t), this.yaw, 0, 0);
+    m.step(dt, VIGIL(t, this.hold), this.yaw, 0, 0);
   }
   private draw(): void {
     this.model!.draw(this.line);

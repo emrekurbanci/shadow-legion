@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
+import { ARMS, paintArm } from '../hero3d/arms';
 import { CARDS } from '../config';
-import { beam, cold, hook, link, MENU_ICONS, orb, rock, slit, web } from './hazards';
+import { beam, cold, crack, hook, link, MENU_ICONS, orb, rock, slit, web } from './hazards';
 import { bolt, chest, coin, crystal, healOrb, ICONS, shard, softDot, star } from './items';
 import { FRAMES, foreArm, heroine, poseOf, upperArm, type Mode } from './heroine';
 import { ula } from './ula';
@@ -86,6 +87,7 @@ function jobs(props: CanvasImageSource, lamps: CanvasImageSource, flat: boolean)
       c.fill();
     }),
     ...(flat ? [one('ula', [-28, -22, 76, 22], ula)] : []),
+    ...(flat ? ARMS : []).map((id) => one(`arm_${id}`, [-38, -42, 78, 58], (c) => paintArm(c, id, 56))),
     one('bolt_0', [-34, -336, 34, 10], (c) => bolt(c, 0), 1.5),
     one('bolt_1', [-34, -336, 34, 10], (c) => bolt(c, 1), 1.5),
     ...CARDS.map((k) => one(`ic_${k.id}`, square(33), (c) => ICONS[k.id](c))),
@@ -122,6 +124,7 @@ function jobs(props: CanvasImageSource, lamps: CanvasImageSource, flat: boolean)
       c.fill();
     }),
     one('web', square(102), web, 1),
+    one('crack', square(104), crack, 1),
     one('beam', [0, -26, 128, 26], beam, 0.75),
     one('slit', [-128, -19, 128, 19], slit, 1),
     // Beyaz efektler (tint ile renklenir)

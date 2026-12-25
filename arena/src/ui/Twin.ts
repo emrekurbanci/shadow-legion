@@ -5,6 +5,7 @@ import { BOSS, SLASH } from '../config';
 import { attackOf } from '../sim/bosses';
 import type { Enemy } from '../sim/entities';
 import type { World } from '../sim/World';
+import type { ArmId } from '../hero3d/arms';
 import { Hero3D } from './Hero3D';
 
 type Img = Phaser.GameObjects.Image;
@@ -35,8 +36,11 @@ export class Twin {
     scene: Phaser.Scene,
     private readonly d: { back: number; fore: number; shade: number; blade: number },
     px: number,
+    /** Aynadaki silah şövalyeninkidir */
+    arm: ArmId | null = null,
   ) {
     this.h = new Hero3D(scene, d.fore, px, 1, true);
+    this.h.wield(arm);
     this.h.setVisible(false);
     this.poses = this.h.poses();
     this.shade = scene.add.image(0, 0, ATLAS, 'shade').setDepth(d.shade).setVisible(false);

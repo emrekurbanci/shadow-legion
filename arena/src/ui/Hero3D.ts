@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import binUrl from '../assets/hero.bin?url';
 import texUrl from '../assets/hero.webp?url';
 import { cut, DASH, E } from '../hero3d/act';
+import { holdOf, type ArmId } from '../hero3d/arms';
 import { HeroModel, loadHero, type HeroFile } from '../hero3d/Model';
 import { breeze, Motion, UPM, type MotionInput } from '../hero3d/motion';
 import type { Pose } from '../hero3d/rig';
@@ -72,6 +73,14 @@ export class Hero3D {
       .setDepth(depth);
   }
 
+  /** Eldeki silahı değiştirir; null Ula'dır. Değiştiyse true. */
+  wield(id: ArmId | null): boolean {
+    if (this.model.arm === id) return false;
+    this.model.arm = id;
+    this.motion.hold = holdOf(id);
+    return true;
+  }
+
   /** Atılma gölgeleri için o anki görüntünün yarı boy kopyası. */
   ghost(i: number): string {
     const c = this.model.canvas;
@@ -97,17 +106,24 @@ export class Hero3D {
     const keys = list.map(([p, yaw], i) => {
       const key = `${this.key}p${i}`;
       m.reset();
+      m.roll = 0;
       m.wind.set(-14, 2, 0);
       for (let k = 0; k < 24; k++) m.step(1 / 60, p, yaw, 0, 0);
       m.draw(this.px * 0.52);
       const c = m.canvas;
-      const t = this.scene.textures.createCanvas(key, c.width >> 1, c.height >> 1)!;
-      t.getContext().drawImage(c, 0, 0, c.width >> 1, c.height >> 1);
+      // Silah değişince aynı doku yeniden boyanır
+      const { textures } = this.scene;
+      const t = textures.exists(key)
+        ? (textures.get(key) as Phaser.Textures.CanvasTexture)
+        : textures.createCanvas(key, c.width >> 1, c.height >> 1)!;
+      const x = t.getContext();
+      x.clearRect(0, 0, c.width, c.height);
+      x.drawImage(c, 0, 0, c.width >> 1, c.height >> 1);
       t.refresh();
       return key;
     });
     m.reset();
-    this.extra.push(...keys);
+    for (const k of keys) if (!this.extra.includes(k)) this.extra.push(k);
     return keys;
   }
   private readonly extra: string[] = [];
@@ -139,6 +155,7 @@ export class Hero3D {
     m.glow = s.glow + this.hot;
     breeze(m.wind, a.go, s.vx, s.vy, this.time);
     if (s.act === 'raise') m.wind.set(0, 15 * E.io(s.t), 0);
+    m.roll = a.roll;
     m.step(dt, a.pose, a.yaw, s.x / UPM, s.y / UPM);
     m.draw(Math.max(0.8, this.px * this.k * 0.52));
     this.src.update();

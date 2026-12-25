@@ -193,6 +193,51 @@ export function slit(c: Ctx): void {
   lens(3.4, 1);
 }
 
+/** Çekicin indiği yerde yarılan zemin: ortadan saçılan sivri çatlaklar (beyaz; oyunda renklenir). */
+export function crack(c: Ctx): void {
+  const r = (i: number): number => {
+    const x = Math.sin(i * 127.1) * 43758.5453;
+    return x - Math.floor(x);
+  };
+  c.fillStyle = '#fff';
+  const ray = (a: number, from: number, to: number, w: number, id: number): Pt[] => {
+    const mid: Pt[] = [];
+    let off = 0;
+    for (let k = 0; k <= 5; k++) {
+      const q = from + ((to - from) * k) / 5;
+      off += k ? (r(id * 7 + k) - 0.5) * 0.17 * to : 0;
+      mid.push([Math.cos(a) * q - Math.sin(a) * off, Math.sin(a) * q + Math.cos(a) * off]);
+    }
+    const side = (s: number): Pt[] =>
+      mid.map(([x, y], k): Pt => {
+        const h = s * w * (1 - k / 5);
+        return [x - Math.sin(a) * h, y + Math.cos(a) * h];
+      });
+    c.fill(poly([...side(1), ...side(-1).reverse()]));
+    return mid;
+  };
+  const n = 11;
+  for (let i = 0; i < n; i++) {
+    const a = ((i + 0.7 * (r(i) - 0.5)) / n) * TAU;
+    const L = 58 + 42 * r(i + 40);
+    const mid = ray(a, 6, L, 3.4 + 3.6 * r(i + 80), i);
+    if (i % 2) continue;
+    // Yan kol
+    c.save();
+    c.translate(mid[2][0], mid[2][1]);
+    ray(a + (r(i + 9) > 0.5 ? 0.75 : -0.75), 0, L * 0.42, 2.6, i + 30);
+    c.restore();
+  }
+  c.fill(
+    poly(
+      Array.from({ length: 14 }, (_, i): Pt => {
+        const q = 11 + 7 * r(i + 200);
+        return [Math.cos((i / 14) * TAU) * q, Math.sin((i / 14) * TAU) * q];
+      }),
+    ),
+  );
+}
+
 /** Kırmızısı ile mavisi yer değiştirmiş alev: oyuncunun ateş izi mavi yanar. */
 export function cold(im: CanvasImageSource, w: number, h: number): HTMLCanvasElement {
   const o = document.createElement('canvas');

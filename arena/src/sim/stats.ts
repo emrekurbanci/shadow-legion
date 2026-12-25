@@ -1,4 +1,4 @@
-import { NO_BONUS, type Bonus } from '../gear';
+import { FORMS, NO_BONUS, type Bonus, type FormId } from '../gear';
 import { CHAIN, HUNT } from '../lands';
 import {
   BOLT,
@@ -74,14 +74,19 @@ export class Stats {
   xp = 1;
   /** Kuşanılan eşyaların etkileri */
   g: Readonly<Bonus> = NO_BONUS;
+  /** Eldeki silahın savruluşu */
+  form: (typeof FORMS)[FormId] = FORMS.sword;
 
   /** Tek hedefe saniyede yaklaşık hasar: bekçinin canı ve yerin tehlike rengi buna bakar. */
   get dps(): number {
     const hit = this.slashDmg * (1 + Math.min(1, this.crit) * (this.critMul - 1));
     const n = this.crescents + this.shade + (this.evo.thousand ? EVO.flurryN * EVO.flurryDmg : 0);
-    const blade = (hit * n * (3 + this.finDmg)) / 4 / this.slashCd;
+    const m = this.form.combo;
+    // Çekicin yeri sarsan darbesi, katananın ikinci kesiği
+    const more = this.g.maul * 0.8 + this.g.petal * 0.8;
+    const blade = (hit * (n + more) * (m - 1 + this.finDmg)) / m / this.slashCd;
     const wind = this.evo.cyclone
-      ? (hit * EVO.cycloneDmg * EVO.cycloneSec) / EVO.cycloneTick / (4 * this.slashCd)
+      ? (hit * EVO.cycloneDmg * EVO.cycloneSec) / EVO.cycloneTick / (m * this.slashCd)
       : 0;
     const wave = (this.waveDmg * (this.waveN > 0 ? 1.6 : 0)) / WAVE.cd;
     const bolt = this.boltN > 0 ? (this.boltDmg * this.boltN) / this.boltCd : 0;
@@ -97,8 +102,10 @@ export class Stats {
     /** Açık Dünya: şövalyenin seviyesi ve yutulan güçler */
     grown?: { lv: number; sl: readonly number[] },
     g: Readonly<Bonus> = NO_BONUS,
+    form: FormId = 'sword',
   ): void {
     this.g = g;
+    const F = (this.form = FORMS[form]);
     for (const k in this.evo) this.evo[k as EvoId] = (picks[CARD_INDEX[k as EvoId]] ?? 0) > 0;
     const soul = (id: BossId, w = false): number => {
       const lv = souls[E[id]] ?? 0;
@@ -114,9 +121,9 @@ export class Stats {
     this.dmg = (1 + c('edge')) * (1 + f('dmg') / 100) * (1 + g.dmg) * dmg;
     this.crit = SLASH.crit + c('crit') + f('crit') / 100 + g.crit + 0.25 * (1 - Math.pow(0.96, keen));
     this.critMul = SLASH.critMul + HUNT.keen * keen;
-    this.slashDmg = SLASH.dmg * this.dmg;
-    this.slashCd = SLASH.cd / (1 + c('swift') + g.haste + 0.6 * (1 - Math.pow(0.975, swift)));
-    this.reach = SLASH.reach * (1 + c('reach') + g.reach);
+    this.slashDmg = SLASH.dmg * this.dmg * F.dmg;
+    this.slashCd = (SLASH.cd * F.cd) / (1 + c('swift') + g.haste + 0.6 * (1 - Math.pow(0.975, swift)));
+    this.reach = SLASH.reach * F.reach * (1 + c('reach') + g.reach);
     this.crescents = 1 + c('twin');
     this.finDmg = SLASH.finDmg * (1 + c('whirl') + soul('chainbreaker') / 100);
     this.finReach = SLASH.finReach + 0.06 * picks[CARD_INDEX.whirl];
@@ -153,7 +160,7 @@ export class Stats {
     this.shade = soul('twin') / 100;
     this.ultNeed = 1 - soul('king') / 100;
     this.ultDmg = (1 + soul('king') / 100) * (grown ? 0.55 : 1) * Math.sqrt(magic);
-    this.chainDmg = this.slashDmg * CHAIN.dmg * magic;
+    this.chainDmg = SLASH.dmg * this.dmg * CHAIN.dmg * magic;
     this.chainHaste = 1 + c('dash') * 0.5;
   }
 }
