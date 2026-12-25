@@ -272,5 +272,9 @@
   "res.back": "Volver a la caza",
   "goal.land": "Llega a la tierra {n} en Mundo abierto",
   "goal.eaten": "Devora {n} monstruos con la cadena",
-  "hunt.shop": "Tienda: poder por oro"
+  "hunt.shop": "Tienda: poder por oro",
+  "ad.rise": "Ver y revivir",
+  "ad.double": "Ver: oro ×2",
+  "ad.power": "Ver: +1 {name}",
+  "ad.none": "No hay video ahora. Prueba más tarde."
 }

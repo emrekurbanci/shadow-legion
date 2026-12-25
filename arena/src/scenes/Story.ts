@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { Score, setMood } from '../audio';
 import { CSS, VIEW } from '../config';
+import { playtime } from '../portal';
 import { t as tr } from '../i18n';
 import { persist, save } from '../save';
 import { style, text, wrap } from '../ui/kit';
@@ -95,6 +96,7 @@ export class StoryScene extends Phaser.Scene {
     this.finger = -1;
     this.phase = 'wait';
     setMood('off');
+    playtime(false);
     this.add.rectangle(cx, cy, 2400, 1240, 0x000000);
 
     const url = filmOf(d.kind);

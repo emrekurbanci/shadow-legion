@@ -15,6 +15,9 @@ import { EV } from './sim/events';
 type Mood = 'off' | 'menu' | 'run' | 'boss';
 
 let ctx: AudioContext | null = null;
+/** Her şeyin geçtiği son kapı: portal ya da reklam sustururken kapanır */
+let gate: GainNode;
+const mutes = new Set<string>();
 let fxBus: GainNode;
 let musBus: GainNode;
 /** Müziğin ortak süzgeci: kart ekranında, ultide ve can azalınca boğuklaşır */
@@ -713,6 +716,13 @@ export function setMix(heat: number, muffle: number, rate = 1): void {
   mix.rate = rate;
 }
 
+/** Portalın ayarı ve reklam: ikisi de bitmeden ses açılmaz. */
+export function silence(why: string, on: boolean): void {
+  if (on) mutes.add(why);
+  else mutes.delete(why);
+  if (ctx) gate.gain.setTargetAtTime(mutes.size ? 0 : 1, ctx.currentTime, 0.02);
+}
+
 export function setAudio(fx: boolean, music: boolean): void {
   fxOn = fx;
   musOn = music;
@@ -725,14 +735,17 @@ function unlock(): void {
     } catch {
       return; // ses desteklenmiyor: oyun sessiz sürer
     }
+    gate = ctx.createGain();
+    gate.gain.value = mutes.size ? 0 : 1;
+    gate.connect(ctx.destination);
     const comp = ctx.createDynamicsCompressor();
-    comp.connect(ctx.destination);
+    comp.connect(gate);
     fxBus = ctx.createGain();
     fxBus.gain.value = FX_VOL;
     fxBus.connect(comp);
     musBus = ctx.createGain();
     musBus.gain.value = MUS_VOL;
-    musBus.connect(ctx.destination);
+    musBus.connect(gate);
     veil = ctx.createBiquadFilter();
     veil.type = 'lowpass';
     veil.Q.value = 0.8;
@@ -809,7 +822,7 @@ export class Score {
     this.vol = ctx.createGain();
     this.vol.gain.setValueAtTime(0, now);
     this.vol.gain.linearRampToValueAtTime(FILM_VOL, now + 0.03);
-    this.vol.connect(ctx.destination);
+    this.vol.connect(gate);
     this.src = ctx.createBufferSource();
     this.src.buffer = this.buf;
     this.src.connect(this.vol);

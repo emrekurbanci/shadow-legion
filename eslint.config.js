@@ -7,6 +7,7 @@ export default tseslint.config(
   {
     ignores: [
       'dist-portal',
+      'dist-arena',
       'dist',
       'android',
       'node_modules',

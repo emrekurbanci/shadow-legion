@@ -11,6 +11,7 @@ import { loadSlash } from '../art/slash';
 import { CSS, VIEW } from '../config';
 import { biomeOf } from '../lands';
 import { params } from '../params';
+import { loaded } from '../portal';
 import { save } from '../save';
 import { text } from '../ui/kit';
 import { hero3dReady, preloadHero } from '../ui/Hero3D';
@@ -36,7 +37,10 @@ export class LoadScene extends Phaser.Scene {
     bar(0);
     // İlk kez gelen doğrudan dövüşe girer: dünya ilk dokunuşu bekler
     const first = params.bot || (save.runs === 0 && !params.menu);
-    void this.work(bar).then(() => this.scene.start(first ? 'Run' : 'Menu', { day: false }));
+    void this.work(bar).then(() => {
+      loaded();
+      this.scene.start(first ? 'Run' : 'Menu', { day: false });
+    });
   }
 
   private async work(bar: (k: number) => void): Promise<void> {

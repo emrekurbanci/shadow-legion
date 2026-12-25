@@ -18,11 +18,12 @@ import {
   HUNT,
   type EssId,
 } from '../lands';
+import { canReward } from '../portal';
 import { save } from '../save';
 import type { RunScene } from '../scenes/Run';
 import type { World } from '../sim/World';
 import { play } from '../audio';
-import { button, icon, meter, onTap, plate, text, titled } from './kit';
+import { button, icon, meter, onTap, plate, text, titled, videoButton } from './kit';
 import { isTouch } from './view';
 
 type G = Phaser.GameObjects.Graphics;
@@ -443,8 +444,23 @@ export class HuntHud {
       });
     };
     show();
-    put(
-      button(scene, cx, wide ? 462 : 700, 300, 66, t('pause.resume'), () => run.closeLands(), { size: 25 }),
+    // Portalda: videoyla en geride kalan güçten bir seviye
+    const ad = canReward();
+    const [bx, by] = [wide && ad ? cx + 168 : cx, wide ? 462 : ad ? 772 : 700];
+    put(button(scene, bx, by, 300, 66, t('pause.resume'), () => run.closeLands(), { size: 25 }));
+    if (!ad) return;
+    const label = t('ad.power', { name: t(`ess.${ESS[run.weakest()]}`) });
+    const v = put(
+      videoButton(scene, wide ? cx - 168 : cx, wide ? 462 : 694, 300, 66, label, () => {
+        void run.gift().then((ok) => {
+          if (!v.active) return;
+          if (ok) {
+            play('buy');
+            show();
+          } else purse.setText(t('ad.none')).setScale(0.7);
+          v.destroy();
+        });
+      }),
     );
   }
 

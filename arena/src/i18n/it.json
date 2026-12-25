@@ -272,5 +272,9 @@
   "res.back": "Torna a caccia",
   "goal.land": "Raggiungi la terra {n} in Mondo aperto",
   "goal.eaten": "Divora {n} mostri con la catena",
-  "hunt.shop": "Tenda: potere per oro"
+  "hunt.shop": "Tenda: potere per oro",
+  "ad.rise": "Guarda e risorgi",
+  "ad.double": "Guarda: oro ×2",
+  "ad.power": "Guarda: +1 {name}",
+  "ad.none": "Nessun video ora. Riprova tra poco."
 }

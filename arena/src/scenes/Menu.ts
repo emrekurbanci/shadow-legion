@@ -6,6 +6,7 @@ import { setMood } from '../audio';
 import { CSS, FORGE, forgeCost, VIEW } from '../config';
 import { t } from '../i18n';
 import { biomeOf } from '../lands';
+import { playtime, portal } from '../portal';
 import { save } from '../save';
 import { button, fade, icon, plate, text, tile } from '../ui/kit';
 import { Motes, Night, Stand } from '../ui/Night';
@@ -53,6 +54,7 @@ export class MenuScene extends Phaser.Scene {
 
   create(): void {
     setMood('menu');
+    playtime(false);
     if (!save.film && save.runs > 0) warmFilm('intro');
     this.cameras.main.fadeIn(260, 4, 5, 11);
     const size = view.w * view.h;
@@ -68,6 +70,7 @@ export class MenuScene extends Phaser.Scene {
     if (VIEW.wide) this.landscape(fight);
     else this.portrait(fight);
     purse(this);
+    this.guest();
     this.input.keyboard?.once('keydown-ENTER', fight);
     this.input.keyboard?.once('keydown-SPACE', fight);
   }
@@ -107,6 +110,36 @@ export class MenuScene extends Phaser.Scene {
     this.logo(x, 116, 66, 470);
     this.lines(x, 236, 460);
     this.buttons(x, 330, fight);
+  }
+
+  /** Portalda oturum açmış oyuncu: resmi ve adı sol üstte. */
+  private guest(): void {
+    const u = portal.user;
+    if (!u) return;
+    const x = (VIEW.wide ? view.left : 0) + 34;
+    const y = 34 + safeTop();
+    text(this, x + 26, y, u.name, 17, CSS.ink, { ox: 0, stroke: 5, max: 200 });
+    const ring = this.add.graphics();
+    ring.fillStyle(0x0b0f1e, 1).fillCircle(x, y, 19);
+    ring.lineStyle(2, 0x39cdf0, 1).strokeCircle(x, y, 19);
+    const show = (): void => void this.add.image(x, y, 'guest').setDisplaySize(35, 35);
+    if (this.textures.exists('guest')) {
+      show();
+      return;
+    }
+    if (!u.pic) return;
+    const im = new Image();
+    im.crossOrigin = 'anonymous';
+    im.onload = () => {
+      if (!this.scene.isActive() || this.textures.exists('guest')) return;
+      const c = this.textures.createCanvas('guest', 96, 96)!;
+      c.context.arc(48, 48, 48, 0, Math.PI * 2);
+      c.context.clip();
+      c.context.drawImage(im, 0, 0, 96, 96);
+      c.refresh();
+      show();
+    };
+    im.src = u.pic;
   }
 
   private logo(x: number, y: number, size: number, max: number): void {

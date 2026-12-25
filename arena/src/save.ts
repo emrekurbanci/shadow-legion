@@ -4,6 +4,7 @@ import { addDay, claimQuests, DAY_WAR, turnDay, type Quest } from './meta/daily'
 import { ESS, newHunt, type HuntSave } from './lands';
 import { claim, GOALS, pending, soulSlots, type Goal, type Metric, type Tally } from './meta/goals';
 import { MODE_IDS, type ModeId } from './modes';
+import { store } from './portal';
 import { NO_FORGE, type ForgeLevels } from './sim/stats';
 
 /** Ömür boyu sayaçlar (kombo ve seviye: bütün modlardaki en iyi) */
@@ -203,23 +204,9 @@ function older(s: Save): void {
 /** Seçilebilen en yüksek Kızıl Ay basamağı: Kral'dan sonra birincisi, her zaferde bir sonraki */
 export const moonMax = (s: Save): number => (s.champ < 1 ? 0 : Math.min(MOON.max, s.moon.won + 1));
 
-function read(): string | null {
-  try {
-    return localStorage.getItem(KEY);
-  } catch {
-    return null;
-  }
-}
+export const save: Save = parseSave(store.get(KEY));
 
-export const save: Save = parseSave(read());
-
-export function persist(): void {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(save));
-  } catch {
-    /* depolama kapalı: oyun kayıtsız sürer */
-  }
-}
+export const persist = (): void => store.set(KEY, JSON.stringify(save));
 
 export interface RunResult {
   t: number;

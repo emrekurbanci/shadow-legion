@@ -272,5 +272,9 @@
   "res.back": "Reprendre la chasse",
   "goal.land": "Atteins la contrée {n} en Monde ouvert",
   "goal.eaten": "Dévore {n} monstres avec la chaîne",
-  "hunt.shop": "Tente : force contre or"
+  "hunt.shop": "Tente : force contre or",
+  "ad.rise": "Voir et revivre",
+  "ad.double": "Vidéo : or ×2",
+  "ad.power": "Vidéo : +1 {name}",
+  "ad.none": "Pas de vidéo pour l’instant. Réessaie bientôt."
 }

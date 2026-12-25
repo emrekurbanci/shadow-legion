@@ -5,9 +5,10 @@ import { play, setMood } from '../audio';
 import { CARDS, CSS, soulLevel, VIEW } from '../config';
 import { t } from '../i18n';
 import { nearest } from '../meta/goals';
-import { save, type RunResult, type Spoils } from '../save';
+import { canReward, interlude, playtime, reward } from '../portal';
+import { persist, save, type RunResult, type Spoils } from '../save';
 import { backdrop, type Backdrop } from '../ui/backdrop';
-import { button, icon, meter, plate, text, tile } from '../ui/kit';
+import { button, icon, meter, plate, text, tile, videoButton } from '../ui/kit';
 import { rewardIcon, rewardName } from '../ui/reward';
 import { goalN } from '../ui/Toast';
 import { fmt } from '../ui/view';
@@ -20,6 +21,8 @@ export interface ResultData {
   picks: number[];
   spoils: Spoils | null;
   day: boolean;
+  /** Bu koşuda ödüllü video önerildi: ikinci bir reklam araya girmez */
+  ad?: boolean;
 }
 
 /** Koşu sonu: ne oldu, ne açıldı, sıradaki hedefe ne kaldı. */
@@ -36,6 +39,7 @@ export class ResultsScene extends Phaser.Scene {
   create(d: ResultData): void {
     const { run: r, spoils } = d;
     setMood('menu');
+    playtime(false);
     this.bg = backdrop(this, 0.66);
     this.cameras.main.fadeIn(300, 4, 5, 11);
     if (r.champion) this.time.delayedCall(250, () => play('champion'));
@@ -95,7 +99,7 @@ export class ResultsScene extends Phaser.Scene {
       text(this, x, y + 22, v, 26, CSS.ink, { title: true });
       text(this, x, y + 49, t(k), 13.5, CSS.dim, { max: 140 });
     });
-    this.purse(r.gold, spoils?.bonus ?? 0);
+    this.purse(r.gold, spoils?.bonus ?? 0, spoils !== null && r.mode !== 'hunt' && !d.ad);
     const y = this.opened(d);
     this.next(y);
 
@@ -103,8 +107,13 @@ export class ResultsScene extends Phaser.Scene {
     const again = (): void => {
       if (busy) return;
       busy = true;
-      if (d.day) this.scene.start('Run', { day: true });
-      else void prepare(this).then(() => this.scene.isActive() && startRun(this));
+      // Sıradaki koşu inerken portalın reklamı oynar; yoksa beklenmez
+      const ready = Promise.all([d.day ? null : prepare(this), d.ad ? null : interlude()]);
+      void ready.then(() => {
+        if (!this.scene.isActive()) return;
+        if (d.day) this.scene.start('Run', { day: true });
+        else startRun(this);
+      });
     };
     button(
       this,
@@ -148,7 +157,7 @@ export class ResultsScene extends Phaser.Scene {
   }
 
   /** Altın sayacı; hedef ve görev ödülleri ayrıca yazılır. */
-  private purse(gold: number, bonus: number): void {
+  private purse(gold: number, bonus: number, twice: boolean): void {
     const { cx } = this;
     const y = 290 - this.up * 1.3;
     const g = this.add.graphics();
@@ -157,19 +166,41 @@ export class ResultsScene extends Phaser.Scene {
     const ic = icon(this, cx - 30, y + 27, 'gem_3', 1.5);
     const place = (): void => void ic.setX(cx - num.width / 2 - 10);
     const n = { v: 0 };
-    this.tweens.add({
-      targets: n,
-      v: gold,
-      delay: 300,
-      duration: 650,
-      ease: 'Cubic.out',
-      onUpdate: () => {
-        num.setText(String(Math.round(n.v)));
-        place();
-        play('coin');
-      },
-    });
+    const roll = (v: number, delay: number): void =>
+      void this.tweens.add({
+        targets: n,
+        v,
+        delay,
+        duration: 650,
+        ease: 'Cubic.out',
+        onUpdate: () => {
+          num.setText(String(Math.round(n.v)));
+          place();
+          play('coin');
+        },
+      });
+    roll(gold, 300);
     place();
+    // Portalda: videoyla koşunun altını ikiye katlanır
+    if (twice && gold >= 20 && canReward()) {
+      const [vx, vy, vw] = VIEW.wide ? [cx, y + 76, 320] : [cx, 738, 400];
+      const v = videoButton(this, vx, vy, vw, VIEW.wide ? 40 : 50, t('ad.double'), () => {
+        void reward().then((ok) => {
+          if (!this.scene.isActive()) return;
+          v.destroy();
+          if (!ok) {
+            text(this, vx, vy, t('ad.none'), 15, CSS.gold, { stroke: 5, max: 460 });
+            return;
+          }
+          save.gold += gold;
+          persist();
+          play('chest');
+          num.setColor('#fff3c4');
+          roll(gold * 2, 100);
+        });
+      });
+      return;
+    }
     if (!bonus) return;
     const b = text(this, cx + 150, y + 66, `${t('res.bonus')} +${bonus}`, 15, CSS.gold, { ox: 1, stroke: 5 });
     b.setAlpha(0);

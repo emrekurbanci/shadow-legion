@@ -19,3 +19,5 @@ android/capacitor-cordova-android-plugins
 *.jks
 
 dist-portal
+dist-arena
+dist-arena.zip

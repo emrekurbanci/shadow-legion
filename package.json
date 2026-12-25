@@ -17,7 +17,8 @@
     "check": "npm run lint && npm run typecheck && npm run test",
     "cap:sync": "npm run build && cap sync android",
     "resources": "node scripts/gen-resources.mjs && capacitor-assets generate --android --iconBackgroundColor '#1a1424' --splashBackgroundColor '#0d0a14'",
-    "build:portal": "GAME=main vite build --base ./ --outDir dist-portal"
+    "build:portal": "GAME=main vite build --base ./ --outDir dist-portal",
+    "build:arena": "tsc --noEmit && node scripts/pack-arena.mjs"
   },
   "dependencies": {
     "@capacitor/app": "~8.1.2",

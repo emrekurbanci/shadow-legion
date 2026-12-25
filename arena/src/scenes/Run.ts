@@ -32,6 +32,7 @@ import {
 import { biomeOf, CHAIN, ESS, ESS_LOOK, essPrice, packsOf } from '../lands';
 import { FURY, MODE_IDS } from '../modes';
 import { params } from '../params';
+import { canReward, cheer, interlude, playtime, reward } from '../portal';
 import { dayId, dayOf, modsOf, type Day } from '../meta/daily';
 import { lockedCards, pending, since, tallyOf, type Tally } from '../meta/goals';
 import { moonMax, persist, reckon, save, type RunResult, type Spoils } from '../save';
@@ -209,6 +210,8 @@ export class RunScene extends Phaser.Scene {
   /** Kampta açık olan pencere ve düşünce sunulan bedel (HUD ekran dönünce yeniden kurulur) */
   shown: 'lands' | 'shop' = 'lands';
   offer = 0;
+  /** Düşünce ödüllü video da önerildi mi */
+  offerAd = false;
 
   init(d: { day?: boolean }): void {
     this.day = d.day ? dayOf(dayId()) : null;
@@ -297,6 +300,8 @@ export class RunScene extends Phaser.Scene {
     setMood('run');
     this.world.ev.clear();
     this.render(0);
+    this.offerAd = false;
+    playtime(true);
   }
 
   /** Kayıttan koşu kurulumu: ruhlar, açık kartlar, Kızıl Ay, günün kuralları. */
@@ -609,8 +614,11 @@ export class RunScene extends Phaser.Scene {
       this.state = 'paused';
       this.joy.enable(false);
       this.events.emit('pause');
+      // Sekme arkaya geçtiyse molayı portal kendisi sayar
+      if (!document.hidden) playtime(false);
     } else if (this.state === 'paused') {
       this.state = 'play';
+      playtime(true);
       this.joy.enable(true);
       this.events.emit('close');
     }
@@ -693,8 +701,20 @@ export class RunScene extends Phaser.Scene {
     this.shown = kind;
     this.state = 'lands';
     this.joy.enable(false);
+    playtime(false);
     this.events.emit(kind);
     if (this.bot) this.closeLands();
+  }
+  /** En geride kalan güç: çadırdaki ödüllü video onu yükseltir */
+  weakest(): number {
+    const { sl } = this.world.hunt!;
+    return sl.indexOf(Math.min(...sl));
+  }
+  async gift(): Promise<boolean> {
+    if (this.state !== 'lands' || !(await reward())) return false;
+    this.world.raise(this.weakest());
+    this.keep();
+    return true;
   }
   /** Çadırda altınla güç alınır; altını yetmezse false. */
   buy(i: number): boolean {
@@ -710,6 +730,7 @@ export class RunScene extends Phaser.Scene {
     if (this.state !== 'lands') return;
     this.events.emit('close');
     this.state = 'play';
+    playtime(true);
     this.joy.enable(true);
   }
   /** Kapıdan geçiş: ekran kararır, yeni diyarın resimleri iner, şövalye onun kampında belirir. */
@@ -719,11 +740,13 @@ export class RunScene extends Phaser.Scene {
     this.state = 'travel';
     this.joy.enable(false);
     play('portal');
+    playtime(false);
     const cam = this.cameras.main;
     cam.fadeOut(420, 4, 5, 11);
     const go = async (): Promise<void> => {
       const id = biomeOf(tier);
-      await loadLand(this, id).catch(() => undefined);
+      // Yeni diyarın kapısı doğal bir moladır
+      await Promise.all([loadLand(this, id).catch(() => undefined), interlude()]);
       if (!this.scene.isActive()) return;
       this.world.travel(tier);
       dropLands(this, id);
@@ -748,6 +771,7 @@ export class RunScene extends Phaser.Scene {
     this.state = 'play';
     this.deadT = 0;
     this.joy.enable(true);
+    playtime(true);
     setMood('run');
     this.cameras.main.fadeIn(420, 4, 5, 11);
     this.events.emit('land');
@@ -796,7 +820,7 @@ export class RunScene extends Phaser.Scene {
       eaten: w.tally.eaten,
     };
   }
-  private result(): { run: RunResult; picks: number[]; spoils: Spoils | null; day: boolean } {
+  private result(): { run: RunResult; picks: number[]; spoils: Spoils | null; day: boolean; ad: boolean } {
     const w = this.world;
     const run = this.tab(tallyOf(w));
     // Botun ve geliştirme linklerinin sonucu kayda yazılmaz
@@ -811,7 +835,7 @@ export class RunScene extends Phaser.Scene {
       }
     }
     this.settled = true;
-    return { run, picks: [...w.picks], spoils, day: this.day !== null };
+    return { run, picks: [...w.picks], spoils, day: this.day !== null, ad: this.offerAd };
   }
 
   /** Dövüş sürerken ulaşılan hedef hemen duyurulur; açılan kart sıradaki seçimde gelir. */
@@ -974,14 +998,21 @@ export class RunScene extends Phaser.Scene {
     return save.gold + Math.floor(w.gold) >= cost ? cost : 0;
   }
 
-  /** Can bitti: bedeli varsa kalkmak ister mi diye sorulur, yoksa koşu biter. */
+  /** Ödüllü video önerilir mi: koşuda bir kez, ilk dakikalarda değil. */
+  private video(): boolean {
+    const w = this.world;
+    return !this.wild && !w.second && !this.bot && !this.day && w.t >= SECOND.from && canReward();
+  }
+
+  /** Can bitti: altınla ya da videoyla kalkabiliyorsa sorulur, yoksa koşu biter. */
   private fall(): void {
     if (this.wild) {
       if (this.state !== 'dead') this.faint(900);
       return;
     }
     const cost = this.price();
-    if (cost === 0) {
+    this.offerAd = this.video();
+    if (cost === 0 && !this.offerAd) {
       this.die();
       return;
     }
@@ -990,6 +1021,7 @@ export class RunScene extends Phaser.Scene {
     this.joy.enable(false);
     this.shake(420, 0.014);
     play('fall');
+    playtime(false);
     this.offer = cost;
     this.events.emit('down', cost);
   }
@@ -1011,10 +1043,21 @@ export class RunScene extends Phaser.Scene {
       save.gold -= cost - now;
       persist();
     }
-    w.second = true;
-    w.rise(RISE.hit - 0.45);
+    this.stand();
+  }
+  /** Videoyla kalkmak: izlenmediyse teklif açık kalır. */
+  async answerAd(): Promise<boolean> {
+    if (this.state !== 'down' || !(await reward())) return false;
+    this.events.emit('close');
+    this.stand();
+    return true;
+  }
+  private stand(): void {
+    this.world.second = true;
+    this.world.rise(RISE.hit - 0.45);
     this.state = 'play';
     this.joy.enable(true);
+    playtime(true);
   }
 
   private die(): void {
@@ -1222,6 +1265,7 @@ export class RunScene extends Phaser.Scene {
           break;
         case EV.LAND:
           this.events.emit('say', 'gateOpen');
+          cheer();
           this.keep();
           break;
         case EV.GATE:
@@ -1230,6 +1274,7 @@ export class RunScene extends Phaser.Scene {
           break;
         case EV.CHAMPION:
           this.events.emit('say', 'champion');
+          cheer();
           if (!this.bot) this.finale = 1.9;
           break;
         case EV.FALL:

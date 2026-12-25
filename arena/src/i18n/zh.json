@@ -272,5 +272,9 @@
   "res.back": "继续狩猎",
   "goal.land": "在开放世界到达第 {n} 境",
   "goal.eaten": "用锁链吞噬 {n} 只怪物",
-  "hunt.shop": "帐篷：以金换力"
+  "hunt.shop": "帐篷：以金换力",
+  "ad.rise": "看视频复活",
+  "ad.double": "看视频：金币×2",
+  "ad.power": "看视频：{name}+1",
+  "ad.none": "暂无视频，请稍后再试。"
 }

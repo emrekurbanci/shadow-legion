@@ -105,11 +105,12 @@ export function plate(
   g.strokePoints(p, true, true);
 }
 
-export type Tone = 'cyan' | 'gold' | 'dim';
+export type Tone = 'cyan' | 'gold' | 'dim' | 'video';
 const TONES: Record<Tone, [fill: number, edge: number, ink: string]> = {
   cyan: [0x0d2a3c, 0x39cdf0, '#c8f8ff'],
   gold: [0x33230f, 0xe9b64f, '#ffe6a8'],
   dim: [0x12162a, 0x4a5482, '#c3cbea'],
+  video: [0x10291f, 0x4fd08a, '#c8ffdf'],
 };
 
 /** Basılıp bırakılabilen nesne */
@@ -186,6 +187,28 @@ export function button(
     onClick();
   };
   onTap(c, tap, { wait: o.wait });
+  return c;
+}
+
+/** Ödüllü video düğmesi: başında oynat işareti, ne olacağı baştan belli. */
+export function videoButton(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  label: string,
+  onClick: () => void,
+  size = 20,
+): Phaser.GameObjects.Container {
+  const c = button(scene, x, y, w, h, '', onClick, { tone: 'video' });
+  const tx = text(scene, 0, 0, label, size, TONES.video[2], { title: true, max: w - 74 });
+  const left = -(tx.displayWidth + 40) / 2;
+  const g = scene.add.graphics();
+  g.fillStyle(TONES.video[1], 1).fillRoundedRect(left, -11, 30, 22, 5);
+  g.fillStyle(TONES.video[0], 1).fillTriangle(left + 11, -6.5, left + 11, 6.5, left + 22, 0);
+  tx.setX(left + 40 + tx.displayWidth / 2);
+  c.add([g, tx]);
   return c;
 }
 

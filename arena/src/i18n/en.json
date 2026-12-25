@@ -272,5 +272,9 @@
   "res.back": "Back to the hunt",
   "goal.land": "Reach realm {n} in Open World",
   "goal.eaten": "Devour {n} monsters with the chain",
-  "hunt.shop": "Tent: power for gold"
+  "hunt.shop": "Tent: power for gold",
+  "ad.rise": "Watch & revive",
+  "ad.double": "Watch: gold ×2",
+  "ad.power": "Watch: +1 {name}",
+  "ad.none": "No video right now. Try again soon."
 }

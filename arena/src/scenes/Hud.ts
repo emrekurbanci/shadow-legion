@@ -25,7 +25,7 @@ import { evoHint, HEAL } from '../sim/cards';
 import { nextBossId } from '../sim/enemies';
 import { CutIn } from '../ui/CutIn';
 import { GOAL_TINT, HuntHud } from '../ui/HuntHud';
-import { button, icon, onTap, plate, style, text, titled, wrap } from '../ui/kit';
+import { button, icon, onTap, plate, style, text, titled, videoButton, wrap } from '../ui/kit';
 import { Prize } from '../ui/Prize';
 import { Toast } from '../ui/Toast';
 import { stick } from '../ui/Joystick';
@@ -928,16 +928,17 @@ export class HudScene extends Phaser.Scene {
     return this.arm(c, i, W, H);
   }
 
-  /** Düştü: altınla kalkmak ister mi? Süre dolarsa koşu biter. */
+  /** Düştü: altınla ya da videoyla kalkmak ister mi? Süre dolarsa koşu biter. */
   private openDown(cost: number): void {
     this.close();
     this.hush();
     const run = this.run;
     const { cx, cy, wide } = VIEW;
+    const ad = run.offerAd;
     // Yatayda şövalye ortada görünür kalsın: yazı üstte, düğmeler altta
     const Y = wide
-      ? { title: 78, sub: 128, bar: 352, rise: 404, quit: 486, once: 526 }
-      : { title: 226, sub: 288, bar: 594, rise: 664, quit: 806, once: 858 };
+      ? { title: 78, sub: 128, bar: 352, rise: ad ? 396 : 404, row: cost ? 470 : 412, once: 524 }
+      : { title: 226, sub: 288, bar: 594, rise: 664, row: cost ? 800 : 670, once: cost ? 918 : 790 };
     const shade = this.put(this.add.rectangle(cx, cy, 2400, 1240, 0x04050b, 0).setInteractive());
     this.tweens.add({ targets: shade, fillAlpha: 0.25, duration: 500 });
     const show = <
@@ -953,39 +954,70 @@ export class HudScene extends Phaser.Scene {
       return o;
     };
     show(text(this, cx, Y.title, t('res.dead'), 58, CSS.blood, { title: true, stroke: 9, max: 480 }), 260);
-    show(text(this, cx, Y.sub, t('down.sub'), 20, CSS.ink, { stroke: 6, wrap: wide ? 700 : 440 }), 380);
-    const go = show(
-      button(this, cx, Y.rise, 400, wide ? 76 : 104, t('down.rise'), () => run.answer(true), {
-        size: wide ? 32 : 38,
-        tone: 'gold',
-        icon: 'ic_oath',
-        iconScale: wide ? 0.95 : 1.15,
-        wait: 0.9,
-      }),
+    const sub = show(
+      text(this, cx, Y.sub, t('down.sub'), 20, CSS.ink, { stroke: 6, wrap: wide ? 700 : 440 }),
+      380,
+    );
+    if (cost > 0) {
+      const go = show(
+        button(this, cx, Y.rise, 400, wide ? (ad ? 66 : 76) : 104, t('down.rise'), () => run.answer(true), {
+          size: wide ? 32 : 38,
+          tone: 'gold',
+          icon: 'ic_oath',
+          iconScale: wide ? 0.95 : 1.15,
+          wait: 0.9,
+        }),
+        520,
+      );
+      go.add([
+        icon(this, wide ? 224 : -28, wide ? 0 : 74, 'gem_3', 1.2),
+        text(this, wide ? 242 : -10, wide ? 0 : 74, String(cost), 22, CSS.gold, { stroke: 5, ox: 0 }),
+      ]);
+      this.tweens.add({ targets: go, scale: 1.04, duration: 520, yoyo: true, repeat: -1, delay: 900 });
+    }
+    const bar = this.put(this.add.rectangle(cx, Y.bar, 380, 5, 0xe9b64f));
+    // Süre kalan yerden sürer: video açılırken durur
+    const count = (delay: number): void =>
+      void this.tweens.add({
+        targets: bar,
+        scaleX: 0,
+        delay,
+        duration: Math.max(1.2, SECOND.wait * bar.scaleX) * 1000,
+        onComplete: () => run.answer(false),
+      });
+    if (!ad)
+      show(
+        button(this, cx, wide ? 486 : 806, 260, wide ? 48 : 58, t('pause.quit'), () => run.answer(false), {
+          tone: 'dim',
+          size: 19,
+          wait: 0.9,
+        }),
+        520,
+      );
+    else {
+      // İzlemek de vazgeçmek de aynı boyda ve aynı anda belirir
+      const [w, h] = wide ? [320, 62] : [400, 66];
+      const at = (n: number): [number, number] =>
+        wide ? [cx + (n - 0.5) * 336, Y.row] : [cx, Y.row + n * 74];
+      const watch = (): void => {
+        this.tweens.killTweensOf(bar);
+        void run.answerAd().then((ok) => {
+          if (ok || run.state !== 'down') return;
+          sub.setText(t('ad.none')).setColor(CSS.gold);
+          count(600);
+        });
+      };
+      show(videoButton(this, ...at(0), w, h, t('ad.rise'), watch), 520);
+      show(
+        button(this, ...at(1), w, h, t('pause.quit'), () => run.answer(false), { tone: 'dim', size: 20 }),
+        520,
+      );
+    }
+    show(
+      text(this, cx, ad ? Y.once : wide ? 526 : 858, t('down.once'), 14, CSS.dim, { stroke: 4, max: 480 }),
       520,
     );
-    go.add([
-      icon(this, wide ? 224 : -28, wide ? 0 : 74, 'gem_3', 1.2),
-      text(this, wide ? 242 : -10, wide ? 0 : 74, String(cost), 22, CSS.gold, { stroke: 5, ox: 0 }),
-    ]);
-    this.tweens.add({ targets: go, scale: 1.04, duration: 520, yoyo: true, repeat: -1, delay: 900 });
-    show(
-      button(this, cx, Y.quit, 260, wide ? 48 : 58, t('pause.quit'), () => run.answer(false), {
-        tone: 'dim',
-        size: 19,
-        wait: 0.9,
-      }),
-      700,
-    );
-    show(text(this, cx, Y.once, t('down.once'), 14, CSS.dim, { stroke: 4, max: 480 }), 700);
-    const bar = this.put(this.add.rectangle(cx, Y.bar, 380, 5, 0xe9b64f));
-    this.tweens.add({
-      targets: bar,
-      scaleX: 0,
-      delay: 900,
-      duration: SECOND.wait * 1000,
-      onComplete: () => run.answer(false),
-    });
+    count(900);
   }
 
   /** Duraklatma: eldeki kartlar ve düğmeler. Yatayda kartlar solda, düğmeler sağda. */

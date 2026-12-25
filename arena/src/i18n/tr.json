@@ -272,5 +272,9 @@
   "res.back": "Ava dön",
   "goal.land": "Açık Dünya’da {n}. diyara ulaş",
   "goal.eaten": "Zincirle {n} canavar yut",
-  "hunt.shop": "Çadır: altınla güçlen"
+  "hunt.shop": "Çadır: altınla güçlen",
+  "ad.rise": "İzle ve diril",
+  "ad.double": "İzle: altın ×2",
+  "ad.power": "İzle: +1 {name}",
+  "ad.none": "Şu an video yok. Birazdan yine dene."
 }
