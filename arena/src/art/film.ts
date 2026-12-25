@@ -102,6 +102,30 @@ function make(
   return tex;
 }
 
+/** Ekranı boydan boya geçen kesik: kor beyaz çekirdek, neon hale. `tones` dıştan içe üç renk. */
+export function slashLine(scene: Phaser.Scene, key: string, tones: readonly [string, string, string]): void {
+  if (scene.textures.exists(key)) return;
+  make(scene, key, 512, 40, 1, (c) => {
+    const lens = (h: number, v: string, a: number): void => {
+      const g = c.createLinearGradient(0, 0, 512, 0);
+      g.addColorStop(0, `rgba(${v},0)`);
+      g.addColorStop(0.2, `rgba(${v},${a})`);
+      g.addColorStop(0.8, `rgba(${v},${a})`);
+      g.addColorStop(1, `rgba(${v},0)`);
+      c.fillStyle = g;
+      c.beginPath();
+      c.moveTo(0, 20);
+      c.quadraticCurveTo(256, 20 - h, 512, 20);
+      c.quadraticCurveTo(256, 20 + h, 0, 20);
+      c.fill();
+    };
+    lens(36, tones[0], 0.28);
+    lens(22, tones[1], 0.5);
+    lens(11, tones[2], 0.9);
+    lens(5, '255,255,255', 1);
+  });
+}
+
 export function buildFilm(scene: Phaser.Scene): (() => void)[] {
   return [
     // Merkeze akan odak çizgileri (beyaz; tint ile renklenir)
@@ -167,29 +191,6 @@ export function buildFilm(scene: Phaser.Scene): (() => void)[] {
         c.fillStyle = r;
         c.fillRect(-60, -60, 120, 120);
       }),
-    // Ekranı boydan boya geçen kesik: kor beyaz çekirdek, neon hale
-    () =>
-      make(scene, FILM.slash, 512, 40, 1, (c) => {
-        const lens = (h: number, stops: [number, string][]): void => {
-          const g = c.createLinearGradient(0, 0, 512, 0);
-          for (const [o, v] of stops) g.addColorStop(o, v);
-          c.fillStyle = g;
-          c.beginPath();
-          c.moveTo(0, 20);
-          c.quadraticCurveTo(256, 20 - h, 512, 20);
-          c.quadraticCurveTo(256, 20 + h, 0, 20);
-          c.fill();
-        };
-        const side = (v: string, a: number): [number, string][] => [
-          [0, `rgba(${v},0)`],
-          [0.2, `rgba(${v},${a})`],
-          [0.8, `rgba(${v},${a})`],
-          [1, `rgba(${v},0)`],
-        ];
-        lens(36, side('20,120,220', 0.28));
-        lens(22, side('50,205,255', 0.5));
-        lens(11, side('170,248,255', 0.9));
-        lens(5, side('255,255,255', 1));
-      }),
+    () => slashLine(scene, FILM.slash, ['20,120,220', '50,205,255', '170,248,255']),
   ];
 }

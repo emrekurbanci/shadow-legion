@@ -103,7 +103,10 @@ export const EV = {
   /** Gölge yoldaş (v: 0 yükseldi, 1 ilk kez yükseldi, 2 ve sonrası saldırı: ALLY_HITS sırası) */
   ALLY: 72,
   // Silahlar
-  /** Çekiç yere indi (v = yarıçap); tırpan biçti; katana hemen ikinci kesiği atıyor */
+  /**
+   * Çekiç yere indi (v = yarıçap); tırpan biçti; katana hemen ikinci kesiği atıyor. `ULT` ve `ULT_HIT` de
+   * silahın duruşunu taşır (v = FORM_IDS sırası).
+   */
   POUND: 73,
   REAP: 74,
   PETAL: 75,

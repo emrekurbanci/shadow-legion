@@ -19,7 +19,7 @@ import {
   type CardDef,
 } from '../config';
 import { getLang, t } from '../i18n';
-import { slotOf, type Item } from '../gear';
+import { slotOf, type FormId, type Item } from '../gear';
 import { FURY } from '../modes';
 import { params } from '../params';
 import { canReward } from '../portal';
@@ -28,6 +28,7 @@ import type { Goal } from '../meta/goals';
 import { evoHint, HEAL } from '../sim/cards';
 import { nextBossId } from '../sim/enemies';
 import { CutIn } from '../ui/CutIn';
+import { ultName } from '../ui/Gear';
 import { GOAL_TINT, HuntHud } from '../ui/HuntHud';
 import { button, icon, onTap, plate, style, text, titled, videoButton, wrap } from '../ui/kit';
 import { Prize } from '../ui/Prize';
@@ -38,6 +39,8 @@ import { css, fmt, isTouch, safeSide, safeTop, uiCamera, view } from '../ui/view
 import { INTRO_SEC, type RunScene } from './Run';
 
 const BOSS_W = 380;
+/** Ulti kesmesinin kenarları silahın ışığında yanar */
+const ULT_TONE: Partial<Record<FormId, number>> = { katana: 0xff86ba, scythe: 0x5cf0a4, hammer: 0xffb040 };
 /** Göstergelerin yeri (y: üst kenardan). Dikte üstte tam en, yatayda köşelerde durur. */
 interface Spots {
   /** Seviye mührünün kayması, can çubuğu */
@@ -432,12 +435,12 @@ export class HudScene extends Phaser.Scene {
       ],
       [
         'ult',
-        () => {
+        (form: FormId) => {
           this.hush();
           // Alt satırda eldeki silahın adı
           const it = this.run.world.worn[0];
           const arm = it ? t(`gear.${it.id}`).toLocaleUpperCase(getLang()) : t('ult.sub');
-          this.cut.start('ult', '', t('ult.name'), arm);
+          this.cut.start('ult', '', ultName(form), arm, ULT_TONE[form]);
         },
       ],
       [

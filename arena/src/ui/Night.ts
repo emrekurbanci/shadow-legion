@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
 import { SCALE } from '../art/atlas';
-import still from '../assets/stand.webp?url';
 import { VIEW } from '../config';
 import { save } from '../save';
 import { dye, type SuitId } from '../suits';
@@ -12,6 +11,13 @@ import { icon } from './kit';
 import { view } from './view';
 
 type Img = Phaser.GameObjects.Image;
+
+/** WebGL2'siz aygıtta duran şövalyenin hazır resimleri; yalnız gerekince iner */
+const STILL = import.meta.glob<string>('../assets/stand/*.webp', {
+  query: '?url',
+  import: 'default',
+  eager: true,
+});
 
 /** Kızıl aylı gök, gotik şehir ve kayan bulutlar (boyalı resimler: forge3d/arena/sky.c). */
 export class Night {
@@ -82,7 +88,14 @@ export class Stand {
   ) {
     const f: HeroFile | null = heroFile();
     if (!f) {
-      this.picture(x, y, upm, depth);
+      // Yüklenene dek boş kare; metresi 593 piksel
+      this.im = scene.add
+        .image(x, y, '__DEFAULT')
+        .setOrigin(0.46, 0.9235)
+        .setScale(upm / 593)
+        .setDepth(depth)
+        .setVisible(false);
+      this.wield(armOf(save.gear.worn[0]));
       return;
     }
     const px = Math.min((1.5 * view.k) / view.s, view.k * 0.75);
@@ -118,34 +131,38 @@ export class Stand {
     scene.events.once('shutdown', () => this.destroy());
   }
 
-  /** WebGL2 yoksa aynı duruşun hazır resmi (metresi 593 piksel). */
-  private picture(x: number, y: number, upm: number, depth: number): void {
+  private want = '';
+  /** WebGL2 yoksa aynı duruşun hazır resmi: silah başına bir tane. */
+  private picture(id: ArmId | null): void {
     const { scene } = this;
-    const show = (): void =>
-      void scene.add
-        .image(x, y, 'stand2d')
-        .setOrigin(0.228, 0.916)
-        .setScale(upm / 593)
-        .setDepth(depth);
-    if (scene.textures.exists('stand2d')) {
+    const name = id ?? 'ula';
+    const key = `stand_${name}`;
+    this.want = key;
+    // Ekran kapandıysa ya da bu arada başka silah seçildiyse gösterme
+    const show = (): void => {
+      if (this.want === key && this.im?.scene) this.im.setTexture(key).setVisible(true);
+    };
+    if (scene.textures.exists(key)) {
       show();
       return;
     }
-    let open = true;
-    scene.events.once('shutdown', () => (open = false));
+    const { textures } = scene;
     const im = new Image();
     im.onload = () => {
-      if (!scene.textures.exists('stand2d')) scene.textures.addImage('stand2d', im);
-      if (open) show();
+      if (!textures.exists(key)) textures.addImage(key, im);
+      show();
     };
-    im.src = still;
+    im.src = STILL[`../assets/stand/${name}.webp`];
   }
 
   private hold: Hold = 'sword';
   /** Eldeki silah; null Ula. Tırpanın sapı yere dayanır, çekiç başına yakın tutulur. */
   wield(id: ArmId | null): void {
     const m = this.model;
-    if (!m) return;
+    if (!m) {
+      this.picture(id);
+      return;
+    }
     m.arm = id;
     this.hold = holdOf(id);
     m.slide = this.hold === 'scythe' ? -0.36 : this.hold === 'hammer' ? -0.28 : 0;

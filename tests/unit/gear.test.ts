@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { E } from '../../arena/src/config';
+import { E, ULT, ULT_ARM } from '../../arena/src/config';
 import {
   AFFIXES,
   arm,
@@ -8,6 +8,7 @@ import {
   bonusOf,
   chestCost,
   EXTRA,
+  FORM_IDS,
   FORMS,
   fuse,
   fuseAll,
@@ -542,6 +543,54 @@ describe('Silahlar: her biri başka savrulur', () => {
     expect(hit(E.brute, 0.5)).toBeGreaterThan(400);
     expect(hit(E.brute, 0.15)).toBe(0);
     expect(hit(E.king, 0.05)).toBeGreaterThan(0);
+  });
+
+  it('her silahın ultisi başka işe yarar: tırpan can toplar, çekiç sersemletir, katana hızlanır', () => {
+    const cast = (id?: GearId): { w: World; tank: NonNullable<ReturnType<typeof spawnAt>>; got: number } => {
+      const w = field(id ? [it0(id)] : []);
+      for (let i = 0; i < 12; i++) spawnAt(w, E.imp, w.p.x + 70 + i * 9, w.p.y + 60);
+      const tank = spawnAt(w, E.brute, w.p.x - 120, w.p.y)!;
+      tank.hp = tank.maxHp = 1e7;
+      w.p.hp = w.p.maxHp * 0.3;
+      w.ult = 1;
+      expect(w.castUlt()).toBe(true);
+      const hp = w.p.hp;
+      let v = -1;
+      for (let t = 0; t < ULT.total + 0.05; t += DT) {
+        w.ev.clear();
+        w.step(DT, 0, 0);
+        for (let i = 0; i < w.ev.count; i++) if (w.ev.kind[i] === EV.ULT_HIT) v = w.ev.v[i];
+      }
+      expect(FORM_IDS[v]).toBe(w.form);
+      expect(w.byType[E.imp]).toBe(12);
+      return { w, tank, got: (w.p.hp - hp) / w.p.maxHp };
+    };
+    const sword = cast();
+    const katana = cast('petal');
+    const scythe = cast('reap');
+    const hammer = cast('maul');
+    // Kılıç daha derin keser
+    const cut = (o: { tank: { hp: number } }): number => 1e7 - o.tank.hp;
+    expect(cut(sword)).toBeGreaterThan(cut(scythe) * 1.15);
+    // Tırpan: biçtiği on üç ruh kadar can
+    expect(scythe.got).toBeCloseTo(13 * ULT_ARM.soul, 1);
+    expect(scythe.w.reaped.length).toBe(26);
+    for (const o of [sword, katana, hammer]) expect(o.got).toBeLessThan(0.02);
+    // Çekiç: sağ kalan yerinde donar, sonra yine yürür
+    expect(sword.tank.daze).toBe(0);
+    expect(hammer.tank.daze).toBeGreaterThan(ULT_ARM.daze - 0.6);
+    const { w, tank } = hammer;
+    w.p.x = tank.x + 400;
+    // Önce savrulması biter
+    for (let t = 0; t < 0.3; t += DT) w.step(DT, 0, 0);
+    const at = tank.x;
+    for (let t = 0; t < 1; t += DT) w.step(DT, 0, 0);
+    expect(tank.x).toBe(at);
+    for (let t = 0; t < ULT_ARM.daze + 1; t += DT) w.step(DT, 0, 0);
+    expect(tank.x).not.toBe(at);
+    // Katana: bir süre çok hızlı savurur
+    expect(katana.w.rageT).toBeGreaterThan(ULT_ARM.rage - 0.6);
+    expect(sword.w.rageT).toBe(0);
   });
 
   it('Dağ Çekici inerken çevresini sarsar', () => {

@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { HOME, SCALE } from '../art/atlas';
 import { picture } from '../art/pictures';
 import { play } from '../audio';
-import { CSS, VIEW } from '../config';
+import { CSS, ULT_ARM, VIEW } from '../config';
 import {
   AFFIX,
   GEAR,
@@ -13,6 +13,7 @@ import {
   scoreOf,
   SLOTS,
   slotOf,
+  type FormId,
   type Item,
   formOf,
 } from '../gear';
@@ -118,6 +119,10 @@ export const linesOf = (it: Item, lv: number): { main: string; own: string; more
   more: it.a.map((a) => t(AFFIX[a].text, { v: AFFIX[a].v[it.r] })),
 });
 export const rareName = (r: number): string => t(`rare.${RARE[r].id}`);
+/** Silahın ultisi: adı ve ne işe yaradığı */
+export const ultName = (f: FormId): string => t(f === 'sword' ? 'ult.name' : `ult.${f}`);
+export const ultLine = (f: FormId): string =>
+  `${t('ult.of', { name: ultName(f) })}  ·  ${t(`ult.${f}.d`, { v: f === 'katana' ? ULT_ARM.rage : ULT_ARM.daze })}`;
 
 /** Eşyanın adı ve bütün özellikleri; dönen değer kapladığı boy. Üst kenarı `y`. */
 export function gearSheet(
@@ -176,6 +181,10 @@ export function gearSheet(
   const own$ = scene.add.text(x, yy, L.own, { ...style(16.5, CSS.cyan), wordWrap: wrap(w) }).setOrigin(0, 0);
   put(own$);
   yy += own$.height + 9;
+  if (!s) {
+    put(text(scene, x, yy + 7, ultLine(formOf(it)), 14.5, '#ffd9a0', { ox: 0, max: w }));
+    yy += 24;
+  }
   L.more.forEach((m, i) => {
     // İki sütun: dört özellik iki satıra sığar
     put(

@@ -5,9 +5,26 @@ import { fit, style, text, titled } from './kit';
 
 const H = 226;
 const WIDE = 2100;
+const hex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
 const out = (k: number): number => 1 - Math.pow(1 - Math.max(0, Math.min(1, k)), 3);
 
 type Kind = 'ult' | 'boss' | 'ally';
+
+/** Soldan sağa sönen beyaz şerit */
+function veil(scene: Phaser.Scene): string {
+  const key = 'cut_veil';
+  if (scene.textures.exists(key)) return key;
+  const tex = scene.textures.createCanvas(key, 128, 4)!;
+  const c = tex.getContext();
+  const g = c.createLinearGradient(0, 0, 128, 0);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.12, 'rgba(255,255,255,0.96)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = g;
+  c.fillRect(0, 0, 128, 4);
+  tex.refresh();
+  return key;
+}
 
 /** Anime kesmesi: ekranı eğik yaran bant. İçinde yakın plan yüz, akan hız çizgileri ve isim. */
 export class CutIn {
@@ -15,6 +32,8 @@ export class CutIn {
   private readonly bg: Phaser.GameObjects.Rectangle;
   private readonly pic: Phaser.GameObjects.Image;
   private readonly wind: Phaser.GameObjects.TileSprite;
+  /** Yatayda resim bandı doldurmaz: kenarları zemine karışır */
+  private readonly veil: Phaser.GameObjects.Image[];
   private readonly white: Phaser.GameObjects.Rectangle;
   private readonly edges: Phaser.GameObjects.Rectangle[];
   private readonly flare: Phaser.GameObjects.Image;
@@ -31,6 +50,7 @@ export class CutIn {
       scene.add.rectangle(0, 0, WIDE, h, c);
     this.bg = rect(H, 0x050a1c);
     this.pic = scene.add.image(0, 0, FILM.bands, 'e0');
+    this.veil = VIEW.wide ? [0, 1].map(() => scene.add.image(0, 0, veil(scene)).setOrigin(0, 0.5)) : [];
     this.wind = scene.add
       .tileSprite(0, 0, WIDE, H, FILM.streaks)
       .setBlendMode(Phaser.BlendModes.ADD)
@@ -46,6 +66,7 @@ export class CutIn {
       .container(VIEW.cx, VIEW.wide ? 232 : 404, [
         this.bg,
         this.pic,
+        ...this.veil,
         this.wind,
         this.white,
         ...this.edges,
@@ -58,23 +79,27 @@ export class CutIn {
       .setVisible(false);
   }
 
-  start(kind: Kind, frame: string, name: string, sub: string): void {
+  /** `tone`: ultide eldeki silahın ışığı; verilmezse şövalyenin mavisi. */
+  start(kind: Kind, frame: string, name: string, sub: string, tone?: number): void {
     this.kind = kind;
     const ult = kind === 'ult';
     // Gölge yoldaş: boss'un yüzü, şövalyenin mavisinde
     const cool = kind !== 'boss';
-    const tint = cool ? 0x39cdf0 : 0xff3a2a;
-    this.bg.setFillStyle(cool ? 0x050f26 : 0x16040a);
+    const tint = tone ?? (cool ? 0x39cdf0 : 0xff3a2a);
+    const floor = cool ? 0x050f26 : 0x16040a;
+    this.bg.setFillStyle(floor);
+    for (const v of this.veil) v.setTint(floor);
     this.pic.setTexture(ult ? this.eyes : FILM.bands, ult ? 'e0' : frame);
     this.pic.setTint(kind === 'ally' ? 0x5a9cff : 0xffffff);
-    this.wind.setTint(cool ? 0x5fdcff : 0xff7a3a);
+    this.wind.setTint(tone ?? (cool ? 0x5fdcff : 0xff7a3a));
+    this.flare.setTint(tone ?? 0xffffff);
     this.edges.forEach((e, i) => e.setFillStyle(i < 2 ? tint : 0xffffff));
     this.name
       .setText(titled(name))
       .setColor(cool ? '#eafcff' : '#ffe3d2')
-      .setShadow(0, 0, cool ? '#1fc8ff' : '#ff3a1a', 20, true, true);
+      .setShadow(0, 0, tone ? hex(tone) : cool ? '#1fc8ff' : '#ff3a1a', 20, true, true);
     fit(this.name, VIEW.wide ? 900 : VIEW.w - 50);
-    this.sub.setText(sub).setColor(cool ? '#9beeff' : '#ffb08a');
+    this.sub.setText(sub).setColor(tone ? hex(tone) : cool ? '#9beeff' : '#ffb08a');
   }
 
   /** `t` geçen süre, `len` toplam; negatifse gizlenir. */
@@ -95,11 +120,18 @@ export class CutIn {
     const p = this.pic;
     if (ult) p.setFrame(t < beat ? 'e0' : 'e1');
     const K = p.frame.width / BAND.w;
-    const z = ult ? 1.02 + 0.07 * out((t - beat) / 0.5) * (t > beat ? 1 : 0) : 1.2 - 0.18 * out(t / 0.9);
+    const near = ult ? 1.02 + 0.07 * out((t - beat) / 0.5) * (t > beat ? 1 : 0) : 1.2 - 0.18 * out(t / 0.9);
+    const z = near * (VIEW.wide && ult ? 1.55 : 1);
     const ch = Math.min(p.frame.height, (h / z) * K);
     p.setCrop(0, (p.frame.height - ch) / 2, p.frame.width, ch)
       .setScale(z / K)
       .setPosition(130 * (1 - out(t / 0.24)) - t * 14, 0);
+
+    const half = (p.frame.width * z) / K / 2;
+    this.veil.forEach((v, i) => {
+      const s = i ? -1 : 1;
+      v.setPosition(p.x - s * (half + 2), 0).setScale((s * half * 0.5) / v.width, (h + 2) / v.height);
+    });
 
     const pop = t < beat ? Math.max(0, 1 - t / 0.1) : Math.max(0, 0.9 - (t - beat) / 0.15);
     this.white.setAlpha(pop);

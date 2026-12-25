@@ -59,7 +59,7 @@ export function spawnAt(
   e.spd = def.spd * (boss ? 1 : 0.92 + w.rng.next() * 0.16);
   e.dmg = def.dmg * (elite ? 1.3 : 1);
   e.elite = elite;
-  e.hit = e.kb = e.kx = e.ky = 0;
+  e.hit = e.kb = e.kx = e.ky = e.daze = 0;
   e.waveCd = e.orbitCd = e.dashCd = e.burnCd = 0;
   e.ph = w.rng.next();
   e.face = 1;
@@ -582,6 +582,11 @@ export function updateEnemies(w: World, dt: number): void {
     e.age += dt;
     // Zincire takılı: yerini zincir belirler
     if (e.hook) continue;
+    // Sersem iblis kımıldamaz; savruluyor, kapıdan giriyor ya da hamlesinin ortasındaysa önce o biter
+    if (e.daze > 0 && e.z <= 0 && e.act !== 2 && e.kb <= 0 && e.enter <= 0) {
+      e.daze -= dt;
+      continue;
+    }
     if (e.act !== 2 && Math.abs(dx) > 0.12) e.face = dx > 0 ? 1 : -1;
     // Coşan hızlanır, ağ ruhunun yanındaki ağırlaşır: ikisi de hareketin saatini değiştirir
     let k = e.fury > 0 ? AI.totemHaste : 1;

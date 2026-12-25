@@ -434,6 +434,45 @@ export const RAISE: Pose = pose(
   SALUTE,
 );
 
+/** Çekicin ultisi: havada, çekiç başının ardına gerili; dizler çekik. */
+export const LEAP: Pose = pose({
+  hip: [0, 0.96, 0.02],
+  hipR: [-0.12, 0.12, 0],
+  chest: [-0.34, 0.1, 0],
+  head: [0.3, 0, 0],
+  RH: [-0.1, 1.72, -0.02],
+  blade: [-0.1, 0.42, -0.9],
+  edge: [0, 0.9, 0.42],
+  elR: [-0.95, 0.35, 0.2],
+  LH: [-0.06, 1.66, 0.04],
+  elL: [0.95, 0.35, 0.2],
+  grip: [1, 0.05, 1],
+  RF: [-0.16, 0.42, -0.34],
+  RFr: [1.0, -0.2, 0],
+  LF: [0.15, 0.56, 0.12],
+  LFr: [0.5, 0.1, 0],
+  toe: [0.5, 0.4],
+});
+/** İniş: çekiç önünde yere gömülü, gövde üstüne kapanmış. */
+export const SLAM: Pose = pose({
+  hip: [0, 0.55, -0.12],
+  hipR: [0.5, 0.08, 0],
+  chest: [0.46, 0, 0],
+  head: [-0.34, 0.04, 0],
+  RH: [-0.05, 0.56, 0.4],
+  blade: [0.02, -0.26, 0.96],
+  edge: [0, -0.96, -0.26],
+  elR: [-0.95, 0.15, -0.2],
+  LH: [-0.03, 0.6, 0.32],
+  elL: [0.95, 0.15, -0.2],
+  grip: [1, 0.06, 1],
+  RF: [-0.26, 0.16, -0.36],
+  RFr: [0.8, -0.5, 0],
+  LF: [0.22, 0.141, 0.24],
+  LFr: [0, 0.3, 0],
+  toe: [0.7, 0],
+});
+
 /** Ayakları ve kalçayı `d` kadar döndürür: yana ve çapraz koşu. */
 export function turn(p: Pose, d: number): Pose {
   if (Math.abs(d) < 0.01) return p;

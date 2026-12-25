@@ -34,7 +34,7 @@ import {
   type BossId,
   type EnemyId,
 } from '../config';
-import { better, makeItem, RARE, SELL, stash, TOP } from '../gear';
+import { better, FORM_IDS, makeItem, RARE, SELL, stash, TOP, type FormId } from '../gear';
 import { biomeOf, CHAIN, ESS, ESS_LOOK, essPrice, packsOf } from '../lands';
 import { FURY, MODE_IDS } from '../modes';
 import { params } from '../params';
@@ -65,6 +65,7 @@ import { Hero3D, hero3dReady } from '../ui/Hero3D';
 import { HeroView } from '../ui/HeroView';
 import { Joystick } from '../ui/Joystick';
 import { keyOf } from '../ui/keys';
+import { leapUp, reapTurns, Rite } from '../ui/Rite';
 import { Twin } from '../ui/Twin';
 import { applySize, short, view } from '../ui/view';
 import { shadeOf, Wild, type Piece } from '../ui/Wild';
@@ -206,6 +207,7 @@ export class RunScene extends Phaser.Scene {
   private sconces: Img[] = [];
   private dark: Img[] = [];
   private film!: Film;
+  private rite!: Rite;
   /** Açık Dünya'nın zemini ve eşyaları; öteki modlarda yoktur */
   private wild: Wild | null = null;
   /** Yaralı canavarların can çubukları; şampiyonların seviyesi */
@@ -687,6 +689,12 @@ export class RunScene extends Phaser.Scene {
     this.fx = many(LIMITS.fx, 'puff', D.fx);
     this.air = new Air(this, this.place, D.fx + 0.4, D.light, low ? 0.4 : 1);
     this.film = new Film(this, { body: D.blade - 0.1, night: D.front + 0.5, top: D.text + 0.5 });
+    this.rite = new Rite(this, {
+      ground: D.decal + 0.3,
+      floor: D.front + 0.56,
+      back: D.front + 0.62,
+      over: D.fx + 0.3,
+    });
     if (this.hero instanceof Hero3D) {
       this.hero.model.suit = dye(save.suit);
       this.hero.wield(this.arm);
@@ -1351,9 +1359,9 @@ export class RunScene extends Phaser.Scene {
   /** Kiraz Katanası'nın ikinci kesiğinde savrulan yapraklar */
   private leaves: Img[] = [];
   private leafN = 0;
-  private petals(x: number, y: number, a: number): void {
-    for (let i = 0; i < 9; i++) {
-      const j = this.leafN++ % 27;
+  private petals(x: number, y: number, a: number, n = 9): void {
+    for (let i = 0; i < n; i++) {
+      const j = this.leafN++ % 64;
       const im = (this.leaves[j] ??= this.add.image(0, 0, ATLAS, 'petal').setDepth(D.fx));
       const q = a + (Math.random() - 0.5) * 2.2;
       const r = 40 + Math.random() * 40;
@@ -1381,6 +1389,20 @@ export class RunScene extends Phaser.Scene {
         onComplete: () => im.setVisible(false),
       });
     }
+  }
+
+  /** Ultinin darbesi: ağırlığı ve rengi silaha göre */
+  private burst(form: FormId, x: number, y: number): void {
+    this.stop = 0.12;
+    this.ink(0.12, 0);
+    this.film.rush(0.5, 0.9, { sword: 0xc8f8ff, katana: 0xffcfe2, scythe: 0xc6ffdd, hammer: 0xffe2b0 }[form]);
+    this.punch = -0.07;
+    this.shake(420, 0.014);
+    if (form === 'katana') for (let i = 0; i < 6; i++) this.petals(x, y, (i * TAU) / 6, 9);
+    if (form !== 'hammer') return;
+    this.stop = 0.16;
+    this.punch = -0.11;
+    this.shake(760, 0.021);
   }
 
   /** Darbe karesi; sarsıntıyı kapatan oyuncuda çakma da olmaz. */
@@ -1514,14 +1536,10 @@ export class RunScene extends Phaser.Scene {
           break;
         case EV.ULT:
           this.punch = 0.05;
-          this.events.emit('ult');
+          this.events.emit('ult', FORM_IDS[v]);
           break;
         case EV.ULT_HIT:
-          this.stop = 0.12;
-          this.ink(0.12, 0);
-          this.film.rush(0.5, 0.9, 0xc8f8ff);
-          this.punch = -0.07;
-          this.shake(420, 0.014);
+          this.burst(FORM_IDS[v], ev.x[i], ev.y[i]);
           break;
         case EV.ULT_READY:
           this.events.emit('say', 'ultReady');
@@ -1669,9 +1687,11 @@ export class RunScene extends Phaser.Scene {
       hh,
       w.ultT,
       w.ultUses,
+      w.form,
       this.intro.t >= 0 ? Math.min(0.62, this.intro.t * 5, (INTRO_SEC - this.intro.t) * 4) : 0,
     );
     this.drawHero(t, real, seen);
+    this.drawRite(this.frozenUi() ? 0 : real, hw, hh);
     this.drawRise(cx, cy, hw, hh);
     this.drawBlade(real);
     this.drawLoot(t);
@@ -1680,6 +1700,22 @@ export class RunScene extends Phaser.Scene {
       this.gateGlow[i].setAlpha(0.22 + 0.1 * Math.sin(t * 3 + i * 1.9));
     for (let i = 0; i < this.sconces.length; i++)
       this.sconces[i].setFrame(FLAME[Math.floor(t * 15 + i * 1.7) % FLAME_FRAMES]);
+  }
+
+  private leafT = 0;
+  /** Silahın kendi ultisi: tırpanın hilalleri, çekicin inişi, katananın yaprakları. */
+  private drawRite(real: number, hw: number, hh: number): void {
+    const w = this.world;
+    const { p, form, ultT: U } = w;
+    if (w.reaped.length) this.rite.gather(w.reaped);
+    this.rite.update(real, p.x, p.y, hw, hh, U, form, this.arcs[0].texture.key);
+    this.rite.dizzy(this.order);
+    if (form !== 'katana' || U < ULT.cutIn || U > ULT.hit) return;
+    this.leafT -= real;
+    if (this.leafT > 0) return;
+    this.leafT = 0.055;
+    const a = Math.random() * TAU;
+    this.petals(p.x + (Math.random() * 1.4 - 0.7) * hw, p.y + (Math.random() * 1.2 - 0.6) * hh, a, 4);
   }
 
   /** Düşüş ve diriliş: dünya kararır, altın ışık iner, rün döner. */
@@ -2066,6 +2102,11 @@ export class RunScene extends Phaser.Scene {
     sh.setScale((e.r / 20) * (e.type === E.terror ? 1.5 : 1) * high).setAlpha(s.alpha * high);
   }
 
+  /** Çekiçle sıçrayınca çıkılan yükseklik: ekranın üstü */
+  private get sky(): number {
+    return this.world.viewHH * 2 + 160;
+  }
+
   /** 3B şövalye: simülasyonun durumunu harekete çevirir. */
   private drawHero3D(h: Hero3D, t: number, real: number, seen: boolean): void {
     const w = this.world;
@@ -2079,13 +2120,20 @@ export class RunScene extends Phaser.Scene {
     const play = this.state === 'play' || this.state === 'slow' || won;
     h.setDepth(U >= 0 || T >= 0 || this.state === 'down' ? D.front + 0.7 : D.hero);
     h.setVisible(seen);
+    // Ultide silahın kendi hareketi: tırpan döner, çekiç göğe sıçrayıp iner, ötekiler kesiklerin ucunda belirir
+    const { form } = w;
+    const cast = U > ULT.cutIn;
+    const hit = U >= ULT.hit;
+    const fly = form === 'hammer' ? leapUp(U) : 0;
+    const move =
+      form === 'scythe' ? (hit ? 'raise' : 'reap') : form === 'hammer' ? (hit ? 'slam' : 'leap') : 'iai';
     const dt = play || dead ? real * (this.state === 'slow' ? 0.35 : this.stop > 0 ? 0.12 : 1) : 0;
     if (this.hurtT > 0) this.hurtT -= real;
     const aim = p.slashA + (p.slashDir * (p.slashFin ? Math.PI : p.slashArc)) / 2;
     const foe = play && U < 0 ? nearest(w, p.x, p.y, w.st.reach + SLASH.seek + 60) : null;
     h.update(dt, {
       x: p.x,
-      y: p.y,
+      y: p.y - fly * this.sky,
       vx: U >= 0 || dead || won ? 0 : p.vx,
       vy: U >= 0 || dead || won ? 0 : p.vy,
       slash:
@@ -2114,13 +2162,15 @@ export class RunScene extends Phaser.Scene {
               pull: w.chain.act === 2 ? Math.min(1, 1 - w.chain.len / (CHAIN.range * 0.9)) : 0,
             }
           : null,
-      act: dead ? 'dead' : won ? 'raise' : U < 0 ? 'free' : U > ULT.cutIn ? 'iai' : 'raise',
+      act: dead ? 'dead' : won ? 'raise' : U < 0 ? 'free' : cast ? move : 'raise',
       t:
         dead || won
           ? Math.min(1, (T >= 0 ? (up ? T - RISE.hit + 0.12 : T) : this.deadT) / 0.5)
-          : U > ULT.cutIn
-            ? Math.max(0, (U - ULT.hit - 0.1) / 0.3)
-            : Math.min(1, Math.max(0, U) / 0.3),
+          : move === 'reap' && cast
+            ? reapTurns(U)
+            : cast
+              ? Math.max(0, (U - ULT.hit - 0.1) / 0.3)
+              : Math.min(1, Math.max(0, U) / 0.3),
       glow: 0.2 + 0.65 * w.ult,
       hurt: Math.max(0, this.hurtT / 0.2),
       foe: foe && Math.atan2(foe.y - p.y, foe.x - p.x),
@@ -2129,7 +2179,10 @@ export class RunScene extends Phaser.Scene {
     im.setAlpha(p.inv > 0 && p.safe <= 0 && Math.floor(t * 18) % 2 ? 0.5 : 1);
     if (p.dashT > 0) im.setTint(0x2a7088).setTintMode(Phaser.TintModes.ADD);
     else im.setTint(0xffffff).setTintMode(Phaser.TintModes.MULTIPLY);
-    this.heroShade.setVisible(seen).setPosition(p.x, p.y).setScale(0.86);
+    this.heroShade
+      .setVisible(seen)
+      .setPosition(p.x, p.y)
+      .setScale(0.86 * (1 - 0.6 * fly));
     this.lifeBar(dead || U >= 0 || T >= 0);
   }
 
@@ -2226,9 +2279,10 @@ export class RunScene extends Phaser.Scene {
     const end = Math.max(0, (U - ULT.hit - 0.1) / 0.3);
     const raise = f > 0 ? 0.5 - up * 2.07 : Math.PI - 0.5 + up * 2.07;
     const low = f > 0 ? 2.7 : 0.44;
+    const fly = this.world.form === 'hammer' ? leapUp(U) * this.sky : 0;
     this.hero.update(real, {
       x: p.x,
-      y: p.y,
+      y: p.y - fly,
       face: f,
       mode: back ? 'kneel' : 'rise',
       t: back ? 0.62 * (1 - Math.min(1, end)) : up,

@@ -15,6 +15,7 @@ import {
   SLASH,
   SOUL,
   SPAWN,
+  ULT_ARM,
   WAVE,
 } from '../config';
 import { dropAt, dropGem } from './drops';
@@ -510,7 +511,7 @@ function pound(w: World): void {
 /** Ula: kılıç yayı geçerken değdiği düşmanı vurur. */
 function updateSlash(w: World, dt: number): void {
   const p = w.p;
-  p.slashCd -= dt * (w.galeT > 0 ? 1 + w.st.g.gale : 1);
+  p.slashCd -= dt * (w.galeT > 0 ? 1 + w.st.g.gale : 1) * (w.rageT > 0 ? ULT_ARM.haste : 1);
   if (p.slashCd <= 0) {
     const tg = nearest(w, p.x, p.y, w.st.reach + SLASH.seek);
     if (tg) startSlash(w, tg);

@@ -19,6 +19,8 @@ export class Enemy implements Poolable {
   kb = 0;
   kx = 0;
   ky = 0;
+  /** Sersem: yerinde donar, saldırmaz (kalan sn) */
+  daze = 0;
   /** Döngü fazı */
   ph = 0;
   face = 1;

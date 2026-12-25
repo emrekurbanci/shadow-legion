@@ -93,6 +93,21 @@ export const ULT = {
   /** Boss'un canına oranla ek hasar */
   boss: 0.06,
 } as const;
+/** Silahın ultiye kattığı; kılıçta ultinin kendisi daha sert keser. */
+export const ULT_ARM = {
+  /** Kılıç: hasar çarpanı */
+  sword: 1.25,
+  /** Katana: ardından kaç saniye, ne kadar hızlı savurur */
+  rage: 5,
+  haste: 1.6,
+  /** Tırpan: biçilen ruh başına canın payı ve sınırı; boss bir kerede çok verir */
+  soul: 0.01,
+  boss: 0.08,
+  feast: 0.3,
+  /** Çekiç: sağ kalan iblis ve boss kaç saniye sersemler */
+  daze: 3,
+  bossDaze: 1.6,
+} as const;
 
 export const XP = { base: 5, per: 3.6, quad: 0.42, fly: 430, big: 5 } as const;
 

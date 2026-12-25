@@ -95,7 +95,7 @@ export function act(w: World, e: Enemy, t: number): Look {
   const v = (e.view = viewOf(dx, dy, e.view));
   const [stride, min] = PACE[id];
   const pace = Math.max(min, e.spd / stride / e.scale) * (e.fury > 0 ? AI.totemHaste : 1);
-  const loop = (t * pace + e.ph) % 1;
+  const loop = e.daze > 0 ? e.ph : (t * pace + e.ph) % 1;
   look.left = dx < 0;
   look.up = e.z;
   let c: Cel;

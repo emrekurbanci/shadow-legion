@@ -6,6 +6,7 @@ import {
   bonusOf,
   GEARED,
   bladeBit,
+  FORM_IDS,
   formOf,
   makeItem,
   newBonus,
@@ -13,6 +14,7 @@ import {
   rollRarity,
   slotOf,
   type Item,
+  type FormId,
   type Source,
   SUIT_GIFT,
 } from '../gear';
@@ -39,6 +41,7 @@ import {
   SOUL,
   SPAWN,
   ULT,
+  ULT_ARM,
   soulLevel,
   type AllyId,
   type BossId,
@@ -134,6 +137,14 @@ export interface Setup {
   allyReady?: (id: AllyId) => boolean;
 }
 
+/** Ultinin darbesinde yayılan halka: silahın ışığında */
+const ULT_RING: Record<FormId, number> = {
+  sword: 0x7df3ff,
+  katana: 0xff8fc0,
+  scythe: 0x58f0a0,
+  hammer: 0xffb040,
+};
+
 /** Saf (Phaser'sız) simülasyon. Çizim, ses ve his yalnızca bunu okur. */
 export class World {
   readonly rng: Rng;
@@ -166,6 +177,10 @@ export class World {
   ult = 0;
   ultT = -1;
   ultUses = 0;
+  /** Katananın ultisinden kalan hız (sn) */
+  rageT = 0;
+  /** Tırpanın ultisinde biçilenlerin yeri [x, y, …]: ruhları şövalyeye uçar, çizim boşaltır */
+  readonly reaped: number[] = [];
 
   boss: Enemy | null = null;
   bossIdx = 0;
@@ -457,6 +472,7 @@ export class World {
     const { p, st } = this;
     if (this.guardT > 0) this.guardT -= dt;
     if (this.galeT > 0) this.galeT -= dt;
+    if (this.rageT > 0) this.rageT -= dt;
     if (this.stormT > 0) this.stormT -= dt;
     if (this.mendT > 0) this.mendT -= dt;
     else if (st.g.spirit > 0 && p.hp > 0 && p.hp < p.maxHp * GEARED.spiritAt) {
@@ -734,8 +750,13 @@ export class World {
     this.ultT = 0;
     this.ultUses++;
     this.p.safe = ULT.total + 0.8;
-    this.ev.push(EV.ULT, this.p.x, this.p.y);
+    this.ev.push(EV.ULT, this.p.x, this.p.y, FORM_IDS.indexOf(this.form));
     return true;
+  }
+
+  /** Eldeki silahın duruşu */
+  get form(): FormId {
+    return formOf(this.worn[0]);
   }
 
   /** Dünya donmuşken ilerler; bütün hasar kesiklerin sonunda bir anda gelir. */
@@ -743,25 +764,35 @@ export class World {
     const before = this.ultT;
     this.ultT += dt;
     updateFx(this, dt);
-    if (before < ULT.hit && this.ultT >= ULT.hit) {
-      const p = this.p;
-      this.ev.push(EV.ULT_HIT, p.x, p.y);
-      ring(this, p.x, p.y, 620, 0x7df3ff, 0.6);
-      const dmg = (ULT.dmg + ULT.perLv * this.lvl) * this.st.dmg * this.st.ultDmg;
-      this.hush();
-      const en = this.enemies;
-      for (let i = en.count - 1; i >= 0; i--) {
-        const e = en.items[i];
-        if (!e || Math.abs(e.x - p.x) > this.viewHW + 60 || Math.abs(e.y - p.y) > this.viewHH + 60) continue;
-        const dx = e.x - p.x;
-        const dy = e.y - p.y;
-        const d = Math.hypot(dx, dy) || 1;
-        const boss = ENEMIES[e.type].ai === 'boss';
-        const more = boss ? e.maxHp * ULT.boss * this.st.ultDmg : 0;
-        strike(this, e, dmg + more, dx / d, dy / d, 0.2);
-      }
-    }
+    if (before < ULT.hit && this.ultT >= ULT.hit) this.ultHit();
     if (this.ultT >= ULT.total) this.ultT = -1;
+  }
+
+  private ultHit(): void {
+    const { p, st, form } = this;
+    this.ev.push(EV.ULT_HIT, p.x, p.y, FORM_IDS.indexOf(form));
+    ring(this, p.x, p.y, 620, ULT_RING[form], 0.6);
+    const dmg =
+      (ULT.dmg + ULT.perLv * this.lvl) * st.dmg * st.ultDmg * (form === 'sword' ? ULT_ARM.sword : 1);
+    this.hush();
+    const en = this.enemies;
+    let feast = 0;
+    for (let i = en.count - 1; i >= 0; i--) {
+      const e = en.items[i];
+      if (!e || Math.abs(e.x - p.x) > this.viewHW + 60 || Math.abs(e.y - p.y) > this.viewHH + 60) continue;
+      const dx = e.x - p.x;
+      const dy = e.y - p.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const boss = ENEMIES[e.type].ai === 'boss';
+      const more = boss ? e.maxHp * ULT.boss * st.ultDmg : 0;
+      strike(this, e, dmg + more, dx / d, dy / d, 0.2);
+      if (form === 'scythe') {
+        feast += boss ? ULT_ARM.boss : ULT_ARM.soul;
+        if (this.reaped.length < 80) this.reaped.push(e.x, e.y);
+      } else if (form === 'hammer' && e.active) e.daze = boss ? ULT_ARM.bossDaze : ULT_ARM.daze;
+    }
+    if (form === 'katana') this.rageT = ULT_ARM.rage;
+    if (feast > 0) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * Math.min(ULT_ARM.feast, feast) * this.healMul);
   }
 
   step(dt: number, ix: number, iy: number): void {

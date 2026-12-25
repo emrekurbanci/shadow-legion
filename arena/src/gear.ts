@@ -75,7 +75,7 @@ export const GEAR_AT = Object.fromEntries(GEAR.map((g, i) => [g.id, i])) as Reco
 export const FORMS = {
   sword: { dmg: 1, cd: 1, dur: 1, arc: 1, reach: 1, knock: 1, combo: 4 },
   katana: { dmg: 0.86, cd: 0.62, dur: 0.8, arc: 1.04, reach: 1.05, knock: 0.6, combo: 5 },
-  scythe: { dmg: 1.08, cd: 1.34, dur: 1.45, arc: 1.6, reach: 1.2, knock: 1, combo: 3 },
+  scythe: { dmg: 0.98, cd: 1.36, dur: 1.45, arc: 1.6, reach: 1.2, knock: 1, combo: 3 },
   hammer: { dmg: 1.85, cd: 1.52, dur: 1.35, arc: 0.92, reach: 1.06, knock: 2.2, combo: 4 },
 } as const;
 export type FormId = keyof typeof FORMS;

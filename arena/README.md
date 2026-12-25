@@ -12,6 +12,7 @@ Kılıcı kendi savrulan bir şövalye, dört yandan gelen iblis sürüsü. Dikt
 | `src/config.ts`, `lands.ts`           | Canavarlar, kartlar, kalıcı güçler; diyarlar ve avın dengesi                                                                    |
 | `src/gear.ts`                         | Eşyalar: dört yuva, on beş eşya, altı nadirlik; düşme, birleştirme, sandık, etki toplamı; silahların savruluşu (`FORMS`)        |
 | `src/hero3d/arms.ts`                  | Elde görünen silahlar: kodla kurulan ağlar, tutuluşları, ışıkları                                                               |
+| `src/ui/Film.ts`, `src/ui/Rite.ts`    | Ultinin görüntüsü: kılıç ve katananın kesikleri; tırpanın hilalleri, çekicin inişi (güçleri `config.ts` içinde `ULT_ARM`)       |
 | `src/suits.ts`                        | Kıyafetler: renk aralıkları, bedeli ya da koşulu; şövalye gölgelendiricisi bunları okur                                         |
 | `src/scenes`, `src/ui`                | Ekranlar ve göstergeler. Koşu `scenes/Run.ts`, göstergeler `scenes/Hud.ts`                                                      |
 | `src/art`, `src/hero3d`, `src/assets` | Kodla çizilen atlas, gerçek zamanlı üç boyutlu şövalye, önceden basılmış resimler                                               |

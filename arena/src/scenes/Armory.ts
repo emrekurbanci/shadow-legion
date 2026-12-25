@@ -7,7 +7,7 @@ import { t } from '../i18n';
 import { playtime } from '../portal';
 import { persist, save } from '../save';
 import { backdrop, type Backdrop } from '../ui/backdrop';
-import { gearTile } from '../ui/Gear';
+import { gearTile, ultLine } from '../ui/Gear';
 import { button, icon, onTap, text } from '../ui/kit';
 import { Motes, Stand } from '../ui/Night';
 import { safeTop, uiCamera, view } from '../ui/view';
@@ -124,10 +124,11 @@ export class ArmoryScene extends Phaser.Scene {
       onTap(c, () => this.show(i), { press: 0.95 });
     });
     const it = { id, r, a: [] };
-    text(this, x, y + 92, t(`gear.${id}`), 33, '#ffffff', { title: true, stroke: 8, max: W });
-    text(this, x, y + 126, t(`form.${formOf(it)}`), 17.5, RARE[r].ink, { stroke: 5, max: W });
-    text(this, x, y + 153, t(`gear.${id}.d`, { v: powerOf(it) }), 17, CSS.cyan, { stroke: 5, max: W });
-    const b = button(this, x, y + 216, 360, 74, t('pick.take'), () => this.take(), {
+    text(this, x, y + 90, t(`gear.${id}`), 33, '#ffffff', { title: true, stroke: 8, max: W });
+    text(this, x, y + 122, t(`form.${formOf(it)}`), 17.5, RARE[r].ink, { stroke: 5, max: W });
+    text(this, x, y + 147, t(`gear.${id}.d`, { v: powerOf(it) }), 17, CSS.cyan, { stroke: 5, max: W });
+    text(this, x, y + 172, ultLine(formOf(it)), 15.5, '#ffd9a0', { stroke: 5, max: W });
+    const b = button(this, x, y + 232, 360, 72, t('pick.take'), () => this.take(), {
       size: 28,
       tone: 'gold',
       wait: 0.5,

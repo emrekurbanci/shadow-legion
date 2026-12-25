@@ -7,10 +7,12 @@ import {
   IAI,
   idle,
   KNEEL,
+  LEAP,
   RAISE,
   run,
   runArms,
   skid,
+  SLAM,
   STAGGER,
   stand,
   STRIDE,
@@ -54,7 +56,8 @@ export interface MotionInput {
   dash: { k: number; a: number } | null;
   /** Gölge zinciri: açısı, atılışı ve çekişi (0..1) */
   hook?: { a: number; k: number; pull: number } | null;
-  act: 'free' | 'dead' | 'raise' | 'iai';
+  /** `reap` durmadan döner (`t` tur sayısı), `leap` havada çekici gerer, `slam` yere gömer */
+  act: 'free' | 'dead' | 'raise' | 'iai' | 'reap' | 'leap' | 'slam';
   /** Özel hareketin ilerlemesi 0..1 */
   t: number;
   hurt?: number;
@@ -396,6 +399,13 @@ export class Motion {
         : { pose: copy(KNEEL), key: 'kneel', yaw: this.yaw, stiff: 0.62 };
     if (s.act === 'raise') return { pose: copy(RAISE), key: 'raise', yaw: s.yaw ?? 0.3, stiff: 1.1 };
     if (s.act === 'iai' && s.t < 0.3) return { pose: copy(IAI), key: 'iai', yaw: s.yaw ?? 0.95, stiff: 3 };
+    if (s.act === 'reap') {
+      this.live = true;
+      const g = this.spin(this.yaw, s.t * TAU);
+      return { pose: whirl(0.45, -64), key: 'whirl', yaw: g, stiff: 1.6, turnW: 60 };
+    }
+    if (s.act === 'leap') return { pose: copy(LEAP), key: 'leap', yaw: s.yaw ?? 0.55, stiff: 1.6 };
+    if (s.act === 'slam') return { pose: copy(SLAM), key: 'slam', yaw: s.yaw ?? 0.55, stiff: 5 };
     if (s.dash) this.flip = 1;
     if (s.dash) return { pose: dive(this.hip), key: 'dash', yaw: yawOf(s.dash.a), stiff: 2.6, turnW: 60 };
 

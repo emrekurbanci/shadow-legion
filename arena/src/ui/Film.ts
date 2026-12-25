@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
 import { ATLAS, SCALE } from '../art/atlas';
 import { cel, mobScale } from '../art/mobs';
-import { FILM } from '../art/film';
+import { FILM, slashLine } from '../art/film';
 import { ULT } from '../config';
+import type { FormId } from '../gear';
 import type { Fx } from '../sim/entities';
 import { noTint } from './view';
 
@@ -12,6 +13,18 @@ type Img = Phaser.GameObjects.Image;
 const BODIES = 30;
 /** Elle çizilmiş gibi dursun: efektler saniyede 24 kez değişir */
 const TWOS = 1 / 24;
+
+/**
+ * Silahın ultide attığı kesikler: sayısı, kalınlığı, çizgisinin dokusu, gövdenin ve rüzgârın rengi. Tırpan ve
+ * çekiç kesik atmaz, onların gösterisi `Rite` içinde.
+ */
+const SHOW: Record<FormId, { cuts: number; w: number; line: string; body: number; wind: number }> = {
+  sword: { cuts: ULT.cuts, w: 1, line: FILM.slash, body: 0xb8f6ff, wind: 0x2aa8e0 },
+  katana: { cuts: 22, w: 0.62, line: 'slash_petal', body: 0xffd0e4, wind: 0xe0488c },
+  scythe: { cuts: 0, w: 0, line: FILM.slash, body: 0, wind: 0x1c9c5e },
+  hammer: { cuts: 0, w: 0, line: FILM.slash, body: 0, wind: 0xc87818 },
+};
+const MOST = Math.max(...Object.values(SHOW).map((s) => s.cuts));
 
 /** Darbe karesi: görüntü bir anlığına siyah-beyaz mürekkebe düşer. WebGL yoksa hiçbir şey yapmaz. */
 export class Impact {
@@ -88,7 +101,8 @@ export class Film {
       .setVisible(false)
       .setDepth(depth.night + 0.01);
     this.ghosts = mk(3, ATLAS, 'puff', depth.night + 0.15);
-    this.lines = mk(ULT.cuts, FILM.slash, undefined, depth.top);
+    slashLine(scene, SHOW.katana.line, ['210,40,110', '255,110,170', '255,206,226']);
+    this.lines = mk(MOST, FILM.slash, undefined, depth.top);
     for (const l of this.lines) l.setBlendMode(Phaser.BlendModes.ADD);
     this.focus = mk(1, FILM.focus, undefined, depth.top + 0.1)[0];
   }
@@ -144,8 +158,8 @@ export class Film {
   }
 
   /**
-   * `ult`: ultinin geçen süresi (yoksa -1). Kesikler `seed`e göre her kullanımda başka açılarda.
-   * Şövalyenin görünüp görünmeyeceğini döner.
+   * `ult`: ultinin geçen süresi (yoksa -1). Kesikler `seed`e göre her kullanımda başka açılarda, `form`a göre
+   * başka sıklıkta. Şövalyenin görünüp görünmeyeceğini döner.
    */
   update(
     real: number,
@@ -155,6 +169,7 @@ export class Film {
     hh: number,
     ult: number,
     seed: number,
+    form: FormId,
     dark = 0,
   ): boolean {
     this.impact.update(real);
@@ -177,6 +192,7 @@ export class Film {
     }
 
     // ---- ulti ----
+    const S = SHOW[form];
     const on = ult >= 0;
     const after = ult - ULT.hit;
     const shade = !on ? 0 : after > 0 ? Math.max(0, 0.7 - after * 3) : Math.min(0.8, ult * 7);
@@ -184,16 +200,17 @@ export class Film {
     const cutting = on && ult > ULT.cutIn && after < 0;
     this.wind.setVisible(cutting);
     if (cutting) {
-      this.wind.setPosition(x, y).setAlpha(0.42);
+      this.wind.setPosition(x, y).setTint(S.wind).setAlpha(0.42);
       this.wind.tilePositionX -= real * 2600;
     }
-    const gap = (ULT.hit - ULT.cutIn - 0.32) / ULT.cuts;
+    const gap = (ULT.hit - ULT.cutIn - 0.32) / Math.max(1, S.cuts);
     for (let i = 0; i < this.lines.length; i++) {
       const l = this.lines[i];
       const age = ult - ULT.cutIn - i * gap;
-      const live = on && age > 0;
+      const live = on && i < S.cuts && age > 0;
       l.setVisible(live);
       if (!live) continue;
+      if (l.texture.key !== S.line) l.setTexture(S.line);
       const q = this.slashOf(i, seed, hh);
       const grow = Math.min(1, age / 0.07);
       const len = (hh * 2.4) / 512;
@@ -203,12 +220,12 @@ export class Film {
       if (after >= 0) {
         // Darbe karesinde ince: siluetler okunsun; ardından patlayıp söner
         const u = Math.max(0, (after - 0.05) / 0.33);
-        w = after < 0.05 ? 0.7 : 1.9 * Math.max(0, 1 - u);
+        w = after < 0.05 ? 0.7 : (S.cuts > ULT.cuts ? 1.15 : 1.9) * Math.max(0, 1 - u);
         a = Math.max(0, 1 - u);
       }
       l.setPosition(x + q.ox, y + q.oy)
         .setRotation(q.a)
-        .setScale(len * grow, w)
+        .setScale(len * grow, w * S.w)
         .setAlpha(a);
     }
     // Kesik uçlarında bir görünüp bir kaybolan gövde
@@ -216,7 +233,7 @@ export class Film {
       const g = this.ghosts[j];
       const i = Math.floor((ult - ULT.cutIn) / gap) - j;
       const age = ult - ULT.cutIn - i * gap;
-      const show = cutting && i >= 0 && i < ULT.cuts && age < 0.17;
+      const show = cutting && i >= 0 && i < S.cuts && age < 0.17;
       g.setVisible(show);
       if (!show) continue;
       const q = this.slashOf(i, seed, hh);
@@ -227,11 +244,11 @@ export class Film {
       else g.setTexture(ATLAS, i % 2 ? 'dash_1' : 'dash_0');
       g.setPosition(x + q.ox + Math.cos(q.a) * r, y + q.oy + Math.sin(q.a) * r + 24)
         .setScale(Math.cos(q.a) < 0 ? -s : s, s)
-        .setTint(0xb8f6ff)
+        .setTint(S.body)
         .setTintMode(Phaser.TintModes.FILL)
         .setAlpha(1 - age / 0.17);
     }
-    return !cutting || after > -0.24;
+    return S.cuts === 0 || !cutting || after > -0.24;
   }
 
   private slashOf(i: number, seed: number, hh: number): { a: number; ox: number; oy: number } {

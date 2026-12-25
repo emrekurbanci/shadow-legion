@@ -94,6 +94,25 @@ let gemStep = 0;
 let gemAt = 0;
 let side = 0;
 
+/** Ultinin açılışı: kalp atışı, uğultu, gözün açılışı */
+function omen(): void {
+  tone('sine', 70, 34, 0.5, 0.55);
+  tone('sine', 66, 32, 0.4, 0.4, 0.2);
+  noise(0.9, 0.16, 200, 5200, 'bandpass', 0, undefined, 0.8);
+  for (const f of [147, 220, 294, 349]) tone('sawtooth', f, f * 1.5, 0.95, 0.03);
+  tone('sine', 1760, 2349, 0.6, 0.12, 0.4);
+  tone('triangle', 3520, 3480, 0.5, 0.05, 0.4);
+}
+/** Art arda `n` kesik; sonunda kılıç kınına girer, bir an sessizlik. */
+function cuts(n: number, pitch: number): void {
+  for (let i = 0; i < n; i++) {
+    const at = ULT.cutIn + (i * (ULT.hit - ULT.cutIn - 0.32)) / n;
+    noise(0.09, 0.24, (i % 2 ? 2600 : 3800) * pitch, 9000, 'bandpass', at, undefined, 1.2);
+    tone('triangle', vary(i % 2 ? 1500 : 2100) * pitch, 700 * pitch, 0.06, 0.06, at);
+  }
+  tone('sine', 2637, 2637, 0.3, 0.07, ULT.hit - 0.26);
+}
+
 /** [en az aralık (sn), çal] — kalabalıkta kulak tırmalamasın */
 const FX = {
   slash: [
@@ -324,20 +343,54 @@ const FX = {
   ult: [
     1,
     () => {
-      // Kalp atışı, uğultu, gözün açılışı; sonra art arda kesikler
-      tone('sine', 70, 34, 0.5, 0.55);
-      tone('sine', 66, 32, 0.4, 0.4, 0.2);
-      noise(0.9, 0.16, 200, 5200, 'bandpass', 0, undefined, 0.8);
-      for (const f of [147, 220, 294, 349]) tone('sawtooth', f, f * 1.5, 0.95, 0.03);
-      tone('sine', 1760, 2349, 0.6, 0.12, 0.4);
-      tone('triangle', 3520, 3480, 0.5, 0.05, 0.4);
-      for (let i = 0; i < ULT.cuts; i++) {
-        const at = ULT.cutIn + (i * (ULT.hit - ULT.cutIn - 0.32)) / ULT.cuts;
-        noise(0.09, 0.24, i % 2 ? 2600 : 3800, 9000, 'bandpass', at, undefined, 1.2);
-        tone('triangle', vary(i % 2 ? 1500 : 2100), 700, 0.06, 0.06, at);
+      omen();
+      cuts(ULT.cuts, 1);
+    },
+  ],
+  // Bin Yaprak: iki kat sık, ince kesikler ve çınlayan yapraklar
+  ultSwift: [
+    1,
+    () => {
+      omen();
+      cuts(22, 1.35);
+      for (let i = 0; i < 9; i++) tone('sine', vary(2400, 0.4), 1900, 0.26, 0.03, ULT.cutIn + i * 0.075);
+    },
+  ],
+  // Ruh Hasadı: giderek hızlanan üç tur, altında uğuldayan koro
+  ultReap: [
+    1,
+    () => {
+      omen();
+      const len = ULT.hit - ULT.cutIn;
+      [0.34, 0.56, 0.71, 0.83, 0.92].forEach((k, i) => {
+        noise(
+          0.34 - i * 0.04,
+          0.26 + i * 0.03,
+          320 + i * 90,
+          3200,
+          'bandpass',
+          ULT.cutIn + k * len - 0.2,
+          undefined,
+          1.1,
+        );
+        tone('sine', 300 + i * 40, 130, 0.26, 0.09, ULT.cutIn + k * len - 0.14);
+      });
+      for (const f of [220, 261.6, 329.6]) {
+        tone('triangle', f, f * 1.03, 1.25, 0.05, ULT.cutIn);
+        tone('sine', f * 2, f * 2.05, 1.2, 0.03, ULT.cutIn + 0.05);
       }
-      // Kılıç kınına girer, bir an sessizlik
-      tone('sine', 2637, 2637, 0.3, 0.07, ULT.hit - 0.26);
+    },
+  ],
+  // Dağ Yıkan: sıçrayış, bir an sessizlik, üstüne inen ıslık
+  ultHeave: [
+    1,
+    () => {
+      omen();
+      noise(0.42, 0.34, 240, 3600, 'bandpass', ULT.cutIn, undefined, 0.8);
+      tone('sine', 110, 520, 0.36, 0.2, ULT.cutIn);
+      noise(0.5, 0.2, 6200, 500, 'bandpass', ULT.hit - 0.5, undefined, 1.6);
+      tone('sine', 1900, 240, 0.48, 0.12, ULT.hit - 0.48);
+      tone('sine', 46, 40, 0.8, 0.3, ULT.cutIn + 0.2);
     },
   ],
   ultHit: [
@@ -349,6 +402,30 @@ const FX = {
       tone('sawtooth', 98, 30, 0.8, 0.16);
       for (const f of [294, 440, 587, 880]) tone('triangle', f, f, 1.3, 0.07, 0.05);
       for (let i = 0; i < 7; i++) tone('sine', vary(2600, 0.3), 1800, 0.12, 0.035, 0.08 + i * 0.05);
+    },
+  ],
+  // Biçilen ruhlar yükselir
+  ultHitReap: [
+    0.5,
+    () => {
+      FX.ultHit[1]();
+      [440, 523, 659, 880, 1047, 1319].forEach((f, i) =>
+        tone('sine', f, f * 1.04, 0.6, 0.06, 0.12 + i * 0.08),
+      );
+      noise(0.8, 0.12, 1200, 6800, 'bandpass', 0.1, undefined, 2);
+    },
+  ],
+  // Dağ çöker: dipten gelen gümbürtü, ardından yuvarlanan taşlar
+  ultHitHeave: [
+    0.5,
+    () => {
+      noise(1.7, 0.7, 1300, 28);
+      noise(0.3, 0.34, 5200, 900, 'highpass');
+      tone('sine', 104, 19, 1.7, 0.85);
+      tone('sawtooth', 72, 24, 1, 0.2);
+      tone('triangle', 196, 60, 0.5, 0.2);
+      for (let i = 0; i < 9; i++)
+        noise(0.12, 0.2 - i * 0.015, vary(700, 0.4), 120, 'lowpass', 0.22 + i * 0.085 + Math.random() * 0.04);
     },
   ],
   // ---- yeni canavarlar, ruhlar, evrimler ----
@@ -639,8 +716,6 @@ const MAP: Partial<Record<number, Sfx>> = {
   [EV.FALL]: 'fall',
   [EV.DEATH]: 'death',
   [EV.WALL]: 'wall',
-  [EV.ULT]: 'ult',
-  [EV.ULT_HIT]: 'ultHit',
   [EV.ULT_READY]: 'ultReady',
   [EV.CLEAVE]: 'cleave',
   [EV.BEAM]: 'beam',
@@ -664,13 +739,16 @@ const MAP: Partial<Record<number, Sfx>> = {
 
 /** `FORM_IDS` sırasıyla */
 const SWING: readonly Sfx[] = ['slash', 'swift', 'scythe', 'heave'];
+const CAST: readonly Sfx[] = ['ult', 'ultSwift', 'ultReap', 'ultHeave'];
+const BLOW: readonly Sfx[] = ['ultHit', 'ultHit', 'ultHitReap', 'ultHitHeave'];
+/** Sesi silaha göre değişen olaylar (v = duruş) */
+const BY_ARM: Record<number, readonly Sfx[]> = { [EV.SLASH]: SWING, [EV.ULT]: CAST, [EV.ULT_HIT]: BLOW };
 
 export function playEvents(ev: EventBuf): void {
   if (!ctx || !fxOn) return;
   for (let i = 0; i < ev.count; i++) {
     const k = ev.kind[i];
-    // Savuruşun sesi silaha göre (v = duruş)
-    const s = k === EV.SLASH ? SWING[ev.v[i]] : MAP[k];
+    const s = BY_ARM[k]?.[ev.v[i]] ?? MAP[k];
     if (s) play(s);
   }
 }
