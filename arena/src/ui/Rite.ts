@@ -27,10 +27,12 @@ export const reapTurns = (U: number): number => {
   const k = cutting(U);
   return 0.6 * k + 2.4 * k * k;
 };
+/** Çekiç göğe sıçramadan önce bu kadar güç toplar (sn): çevresindeki taşlar yerden kalkar */
+const CHARGE = 0.42;
 /** Çekicin sıçrayışı: 0 yerde, 1 ekranın üstünde */
 export function leapUp(U: number): number {
-  if (U < ULT.cutIn || U >= ULT.hit) return 0;
-  const up = clamp((U - ULT.cutIn) / 0.24);
+  if (U < ULT.cutIn + CHARGE || U >= ULT.hit) return 0;
+  const up = clamp((U - ULT.cutIn - CHARGE) / 0.2);
   const down = clamp((U - ULT.hit + 0.17) / 0.17);
   return (1 - (1 - up) ** 2) * (1 - down ** 1.7);
 }
@@ -242,7 +244,10 @@ export class Rite {
       this.fall = 0;
       [this.fx, this.fy] = [x, y];
     }
-    if (this.fall < 0) return;
+    if (this.fall < 0) {
+      this.lift(x, y, air ? U - ULT.cutIn : -1);
+      return;
+    }
     this.fall += real;
     const t = this.fall;
     // Yarık bir anda açılır; kor çabuk söner, izi biraz daha kalır
@@ -274,6 +279,25 @@ export class Rite {
     }
     // Sonraki ultiye dek beklemede
     if (!live && U < 0) this.fall = -1;
+  }
+
+  /** Güç toplarken taşlar ağır ağır yükselir; sıçrayınca yere dökülür. `t` geçen süre, yoksa -1. */
+  private lift(x: number, y: number, t: number): void {
+    const on = t >= 0 && t < CHARGE + 0.24;
+    const up = clamp(t / CHARGE);
+    const drop = clamp((t - CHARGE) / 0.24);
+    this.rocks.forEach((r, i) => {
+      const live = on && i % 2 === 0;
+      r.im.setVisible(live);
+      if (!live) return;
+      const d = 64 + r.v * 0.26;
+      const z = (26 + r.up * 0.16) * up * (2 - up) * (1 - drop * drop) + 4 * Math.sin(this.clock * 9 + i);
+      r.im
+        .setPosition(x + Math.cos(r.a) * d, y + Math.sin(r.a) * d * 0.8 - Math.max(0, z))
+        .setRotation(r.spin * 0.12 * t * 8)
+        .setScale(SCALE.rock * r.k * 0.72)
+        .setAlpha(clamp(t / 0.1) * (1 - drop));
+    });
   }
 
   /** Biçilenlerin ruhları yola çıkar; liste boşalır. */

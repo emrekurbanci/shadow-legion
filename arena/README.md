@@ -17,7 +17,7 @@ Kılıcı kendi savrulan bir şövalye, dört yandan gelen iblis sürüsü. Dikt
 | `src/scenes`, `src/ui`                | Ekranlar ve göstergeler. Koşu `scenes/Run.ts`, göstergeler `scenes/Hud.ts`                                                      |
 | `src/art`, `src/hero3d`, `src/assets` | Kodla çizilen atlas, gerçek zamanlı üç boyutlu şövalye, önceden basılmış resimler                                               |
 | `src/portal.ts`                       | CrazyGames: reklam, bulut kaydı, oyuncu adı (ortak kod: `src/portal.ts`, ilk oyunla paylaşılır). Yalnız portal paketinde açılır |
-| `src/save.ts`, `src/meta`             | Kayıt, hedefler, günlük görevler                                                                                                |
+| `src/save.ts`, `src/meta`             | Kayıt, hedefler, günlük görevler, oyuncu yokken gölgenin avı (`away.ts`)                                                        |
 
 ## Ekran
 

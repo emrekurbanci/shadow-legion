@@ -395,5 +395,12 @@
   "ally.joined": "{name}将与你并肩作战",
   "set.buzz": "振动",
   "ad.try": "试用一局",
-  "souls.trial": "本局归你"
+  "souls.trial": "本局归你",
+  "away.title": "你不在的时候",
+  "away.hunt": "你的影子狩猎了 {t}",
+  "away.h": "{h} 小时",
+  "away.hm": "{h} 小时 {m} 分",
+  "away.m": "{m} 分钟",
+  "away.full": "狩猎 {h} 小时后满额，然后等你回来",
+  "away.take": "收取"
 }

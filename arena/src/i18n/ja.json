@@ -395,5 +395,12 @@
   "ally.joined": "{name}が共に戦う",
   "set.buzz": "振動",
   "ad.try": "1回だけ試す",
-  "souls.trial": "この一戦だけ"
+  "souls.trial": "この一戦だけ",
+  "away.title": "留守の間に",
+  "away.hunt": "影が {t} 狩りをした",
+  "away.h": "{h}時間",
+  "away.hm": "{h}時間{m}分",
+  "away.m": "{m}分間",
+  "away.full": "狩りは {h} 時間で満杯になり、君を待つ",
+  "away.take": "受け取る"
 }

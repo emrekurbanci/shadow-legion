@@ -17,6 +17,23 @@ const FIT: Record<AllyId, readonly [size: number, side: number, up: number]> = {
   king: [1.1, 1, 0],
 };
 
+/** Gölgenin büyük resmi inince `show` çağrılır; ekran kapandıysa çağrılmaz. */
+export function allyPicture(scene: Phaser.Scene, id: AllyId, show: (key: string) => void): void {
+  const key = `loom_${id}`;
+  if (scene.textures.exists(key)) {
+    show(key);
+    return;
+  }
+  let open = true;
+  scene.events.once('shutdown', () => (open = false));
+  const im = new Image();
+  im.onload = () => {
+    if (!scene.textures.exists(key)) scene.textures.addImage(key, im);
+    if (open) show(key);
+  };
+  im.src = URL[`../assets/allies/big_${id}.webp`];
+}
+
 /** Seçili gölge yoldaş, şövalyenin arkasında: ayakları sise karışır, ağır ağır soluk alır. */
 export class Loom {
   private im: Phaser.GameObjects.Image | null = null;
@@ -36,8 +53,7 @@ export class Loom {
   ) {
     const [size, side, up] = FIT[id];
     this.y = bottom - up * h;
-    const key = `loom_${id}`;
-    const show = (): void => {
+    allyPicture(scene, id, (key) => {
       const im = scene.add
         .image(x + aside * side, this.y, key)
         .setOrigin(0.5, 1)
@@ -45,19 +61,7 @@ export class Loom {
         .setDepth(depth);
       this.k = (h * size) / im.height;
       this.im = im;
-    };
-    if (scene.textures.exists(key)) {
-      show();
-      return;
-    }
-    let open = true;
-    scene.events.once('shutdown', () => (open = false));
-    const im = new Image();
-    im.onload = () => {
-      if (!scene.textures.exists(key)) scene.textures.addImage(key, im);
-      if (open) show();
-    };
-    im.src = URL[`../assets/allies/big_${id}.webp`];
+    });
   }
 
   update(t: number, dt: number): void {

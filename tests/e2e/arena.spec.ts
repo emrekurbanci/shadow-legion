@@ -236,3 +236,35 @@ test('Shadowfall Arena: ilk koşudan sonra silah seçilir, seçilen kuşanılır
   expect(await page.evaluate('__SFA.run.hero.model.arm')).toBe('reap');
   expect(errors).toEqual([]);
 });
+
+test('Shadowfall Arena: yokken gölgenin avladığı altın ve eşya bir kez alınır', async ({ page }) => {
+  test.setTimeout(200_000);
+  const errors = watch(page);
+  const left = Date.now() - 9 * 3_600_000;
+  await keep(page, { film: true, runs: 6, best: { t: 300 }, gold: 100, souls: { witch: 1 }, left });
+  await page.goto('./arena/?debug=1&lang=tr');
+  await active(page, 'Menu');
+  await page.waitForTimeout(1500);
+  expect(await page.evaluate('__GAME.scene.getScene("Menu").back !== null')).toBe(true);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(
+    () => (JSON.parse(localStorage.getItem('sfa_save') ?? '{}') as { gold: number }).gold > 100,
+    undefined,
+    { timeout: 60_000 },
+  );
+  const s = await page.evaluate(
+    () =>
+      JSON.parse(localStorage.getItem('sfa_save') ?? '{}') as {
+        gold: number;
+        gear: { worn: unknown[]; list: unknown[] };
+      },
+  );
+  // Sekiz saat × saatlik altın (taban 12 + rekor 300 sn + bir ruh seviyesi)
+  expect(s.gold).toBe(100 + 8 * 75);
+  expect(s.gear.worn.filter(Boolean).length + s.gear.list.length).toBe(1);
+  await page.reload();
+  await active(page, 'Menu');
+  await page.waitForTimeout(800);
+  expect(await page.evaluate('__GAME.scene.getScene("Menu").back')).toBeNull();
+  expect(errors).toEqual([]);
+});

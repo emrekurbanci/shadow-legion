@@ -395,5 +395,12 @@
   "ally.joined": "{name} combat désormais à tes côtés",
   "set.buzz": "Vibration",
   "ad.try": "Essayer une partie",
-  "souls.trial": "À toi cette partie"
+  "souls.trial": "À toi cette partie",
+  "away.title": "En ton absence",
+  "away.hunt": "Ton ombre a chassé pendant {t}",
+  "away.h": "{h} heures",
+  "away.hm": "{h} h {m} min",
+  "away.m": "{m} min",
+  "away.full": "La chasse est pleine en {h} heures, puis elle t’attend",
+  "away.take": "Récolter"
 }

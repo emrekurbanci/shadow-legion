@@ -395,5 +395,12 @@
   "ally.joined": "{name} now fights by your side",
   "set.buzz": "Vibration",
   "ad.try": "Try for one run",
-  "souls.trial": "Yours this run"
+  "souls.trial": "Yours this run",
+  "away.title": "While you were away",
+  "away.hunt": "Your shadow hunted for {t}",
+  "away.h": "{h} hours",
+  "away.hm": "{h} h {m} min",
+  "away.m": "{m} min",
+  "away.full": "The hunt fills up in {h} hours, then waits for you",
+  "away.take": "Collect"
 }

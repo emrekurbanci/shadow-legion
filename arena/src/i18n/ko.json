@@ -395,5 +395,12 @@
   "ally.joined": "{name} 이제 곁에서 함께 싸운다",
   "set.buzz": "진동",
   "ad.try": "한 판 체험",
-  "souls.trial": "이번 판 동안"
+  "souls.trial": "이번 판 동안",
+  "away.title": "자리를 비운 사이",
+  "away.hunt": "그림자가 {t} 동안 사냥했다",
+  "away.h": "{h}시간",
+  "away.hm": "{h}시간 {m}분",
+  "away.m": "{m}분",
+  "away.full": "사냥은 {h}시간이면 가득 차고 너를 기다린다",
+  "away.take": "받기"
 }

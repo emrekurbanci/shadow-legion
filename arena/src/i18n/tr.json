@@ -395,5 +395,12 @@
   "ally.joined": "{name} artık yanında dövüşüyor",
   "set.buzz": "Titreşim",
   "ad.try": "Bir koşu dene",
-  "souls.trial": "Bu koşu senin"
+  "souls.trial": "Bu koşu senin",
+  "away.title": "Sen yokken",
+  "away.hunt": "Gölgen {t} avlandı",
+  "away.h": "{h} saat",
+  "away.hm": "{h} sa {m} dk",
+  "away.m": "{m} dk",
+  "away.full": "Avı {h} saatte dolar, sonra seni bekler",
+  "away.take": "Topla"
 }

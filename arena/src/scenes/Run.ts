@@ -41,7 +41,7 @@ import { params } from '../params';
 import { canReward, cheer, interlude, playtime, reward } from '../portal';
 import { dayId, dayOf, modsOf, type Day } from '../meta/daily';
 import { allyOf, lockedCards, pending, since, tallyOf, trial, type Tally } from '../meta/goals';
-import { moonMax, persist, reckon, save, type RunResult, type Spoils } from '../save';
+import { moonMax, persist, reckon, save, touch, type RunResult, type Spoils } from '../save';
 import { HIT, RISING, SINK, WALK, WIND } from '../sim/ally';
 import { Bot } from '../sim/Bot';
 import { rageOf } from '../sim/bosses';
@@ -208,6 +208,7 @@ export class RunScene extends Phaser.Scene {
   private dark: Img[] = [];
   private film!: Film;
   private rite!: Rite;
+  private beat = 0;
   /** Açık Dünya'nın zemini ve eşyaları; öteki modlarda yoktur */
   private wild: Wild | null = null;
   /** Yaralı canavarların can çubukları; şampiyonların seviyesi */
@@ -1093,6 +1094,11 @@ export class RunScene extends Phaser.Scene {
     const real = Math.min(delta, 100) / 1000;
     const w = this.world;
     this.joy.update();
+    // Uzun koşu yokluk sayılmasın
+    if ((this.beat += real) > 20) {
+      this.beat = 0;
+      touch();
+    }
     if (this.state === 'play' || this.state === 'slow') {
       this.measure(this.game.loop.rawDelta);
       if (this.hold) {
@@ -2126,7 +2132,17 @@ export class RunScene extends Phaser.Scene {
     const hit = U >= ULT.hit;
     const fly = form === 'hammer' ? leapUp(U) : 0;
     const move =
-      form === 'scythe' ? (hit ? 'raise' : 'reap') : form === 'hammer' ? (hit ? 'slam' : 'leap') : 'iai';
+      form === 'scythe'
+        ? hit
+          ? 'raise'
+          : 'reap'
+        : form === 'hammer'
+          ? hit
+            ? 'slam'
+            : fly > 0
+              ? 'leap'
+              : 'raise'
+          : 'iai';
     const dt = play || dead ? real * (this.state === 'slow' ? 0.35 : this.stop > 0 ? 0.12 : 1) : 0;
     if (this.hurtT > 0) this.hurtT -= real;
     const aim = p.slashA + (p.slashDir * (p.slashFin ? Math.PI : p.slashArc)) / 2;

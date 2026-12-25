@@ -29,7 +29,20 @@ import {
   tallyOf,
 } from '../../arena/src/meta/goals';
 import { DUEL, FURY, type ModeId } from '../../arena/src/modes';
-import { moonMax, newSave, parseSave, reckon, settle, type RunResult } from '../../arena/src/save';
+import { awayRate, haulOf } from '../../arena/src/meta/away';
+import {
+  awayHaul,
+  moonMax,
+  newSave,
+  parseSave,
+  reckon,
+  save,
+  settle,
+  tookHaul,
+  touch,
+  type RunResult,
+  type Save,
+} from '../../arena/src/save';
 import { Bot } from '../../arena/src/sim/Bot';
 import { evoReady, roll, take } from '../../arena/src/sim/cards';
 import { duelOrder, pickBosses, pickCast } from '../../arena/src/sim/cast';
@@ -501,6 +514,49 @@ describe('Hedefler, günlük ve kayıt', () => {
     turnDay(s, '2027-01-06');
     expect(s.day.stat).toEqual({});
     expect(takeGift(s)).toBe(GIFTS[1]);
+  });
+});
+
+describe('Sen yokken', () => {
+  const H = 3_600_000;
+  const NOW = 1_800_000_000_000;
+  const known = (over: Partial<Save> = {}): Save => ({ ...newSave(), runs: 5, ...over });
+
+  it('altın saatle birikir, sekiz saatte dolar; yeni oyuncuya ve erken dönene bir şey yok', () => {
+    const s = known();
+    expect(haulOf(s, NOW - 0.4 * H, NOW)).toBeNull();
+    expect(haulOf(s, NOW + 5 * H, NOW)).toBeNull();
+    expect(haulOf(s, 0, NOW)).toBeNull();
+    expect(haulOf(known({ runs: 1 }), NOW - 5 * H, NOW)).toBeNull();
+    const two = haulOf(s, NOW - 2 * H, NOW)!;
+    expect(two.gold).toBe(Math.round(2 * awayRate(s)));
+    expect(two.full).toBe(false);
+    const full = haulOf(s, NOW - 8 * H, NOW)!;
+    const late = haulOf(s, NOW - 300 * H, NOW)!;
+    expect(full.full).toBe(true);
+    expect(late).toEqual(full);
+    // İlerledikçe gölge daha çok getirir
+    const strong = known({ souls: { golem: 9 }, hunt: { ...newSave().hunt, top: 6 } });
+    strong.best.t = 600;
+    expect(awayRate(strong)).toBeGreaterThan(awayRate(s) * 3);
+  });
+
+  it('kayda son etkinlik yazılır; ödül alınana dek aynı kalır, sonra sayaç baştan başlar', () => {
+    const was = { ...save, best: { ...save.best } };
+    Object.assign(save, { runs: 5, left: NOW });
+    expect(parseSave(JSON.stringify(save)).left).toBe(NOW);
+    touch(NOW);
+    awayHaul(NOW);
+    tookHaul();
+    const q = awayHaul(NOW + 3 * H);
+    expect(q?.hours).toBeCloseTo(3);
+    expect(awayHaul(NOW + 9 * H)).toBe(q);
+    tookHaul();
+    expect(awayHaul(NOW + 3 * H + 60_000)).toBeNull();
+    // Koşarken geçen süre yokluk değildir
+    touch(NOW + 5 * H);
+    expect(awayHaul(NOW + 5 * H + 60_000)).toBeNull();
+    Object.assign(save, was);
   });
 });
 

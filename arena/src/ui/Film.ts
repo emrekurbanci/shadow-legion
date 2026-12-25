@@ -213,7 +213,7 @@ export class Film {
       if (l.texture.key !== S.line) l.setTexture(S.line);
       const q = this.slashOf(i, seed, hh);
       const grow = Math.min(1, age / 0.07);
-      const len = (hh * 2.4) / 512;
+      const len = (Math.max(hw, hh) * 2.4) / 512;
       // Çekildiği an kalın, bekleyişte ince, darbede parlar ve söner
       let w = 0.35 + 0.9 * Math.max(0, 1 - age / 0.16);
       let a = 0.9;

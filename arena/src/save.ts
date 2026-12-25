@@ -10,6 +10,7 @@ import {
   type BossId,
   type ForgeId,
 } from './config';
+import { haulOf, type Haul } from './meta/away';
 import { addDay, claimQuests, DAY_WAR, turnDay, type Quest } from './meta/daily';
 import { newBag, parseBag, type Bag, type Item } from './gear';
 import { ESS, newHunt, type HuntSave } from './lands';
@@ -83,6 +84,8 @@ export interface Save {
   moon: { on: number; won: number };
   /** Hediye alınan gün sayısı */
   days: number;
+  /** Son etkinliğin anı (ms): yokken gölgenin avı buradan sayılır */
+  left: number;
   day: {
     id: string;
     stat: Partial<Record<Metric, number>>;
@@ -127,6 +130,7 @@ export const newSave = (): Save => ({
   seen: [],
   moon: { on: 0, won: 0 },
   days: 0,
+  left: 0,
   day: { id: '', stat: {}, done: [false, false, false], gift: false, best: 0, war: false, chests: 0 },
 });
 
@@ -204,6 +208,7 @@ export function parseSave(txt: string | null): Save {
   s.moon.won = Math.min(MOON.max, Math.floor(num(m.won, 0)));
   s.moon.on = Math.min(moonMax(s), Math.floor(num(m.on, 0)));
   s.days = Math.floor(num(raw.days, 0));
+  s.left = num(raw.left, 0);
   const d = obj(raw.day);
   if (typeof d.id === 'string' && /^\d{4}-\d\d-\d\d$/.test(d.id)) {
     const ds = obj(d.stat);
@@ -240,7 +245,28 @@ export const moonMax = (s: Save): number => (s.champ < 1 ? 0 : Math.min(MOON.max
 
 export const save: Save = parseSave(store.get(KEY));
 
-export const persist = (): void => store.set(KEY, JSON.stringify(save));
+/** Menüde sorulana dek açılışta okunan an kalır; sonrasında son etkinlik */
+let mark = save.left;
+let asked = false;
+let haul: Haul | null = null;
+/** Oyuncu burada: yokluk sayacı baştan başlar. */
+export function touch(now = Date.now()): void {
+  if (asked) mark = now;
+  save.left = now;
+}
+export const persist = (): void => {
+  touch();
+  store.set(KEY, JSON.stringify(save));
+};
+/** Yokken biriken; alınana (`null` verilene) dek aynı kalır. */
+export function awayHaul(now = Date.now()): Haul | null {
+  if (haul) return haul;
+  haul = haulOf(save, mark, now);
+  asked = true;
+  mark = now;
+  return haul;
+}
+export const tookHaul = (): void => void (haul = null);
 
 export interface RunResult {
   t: number;

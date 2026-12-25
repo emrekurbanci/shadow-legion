@@ -5,14 +5,19 @@ import { arenaNow } from '../arenas';
 import { setMood } from '../audio';
 import { CSS, FORGE, forgeCost, VIEW } from '../config';
 import { t } from '../i18n';
+import { makeItem, pickGear, rollRarity, SELL, stash, type Item } from '../gear';
 import { biomeOf } from '../lands';
 import { allyOf, trial } from '../meta/goals';
+import { params } from '../params';
 import { playtime, portal } from '../portal';
-import { save } from '../save';
+import { awayHaul, persist, save, tookHaul } from '../save';
 import { suitNews } from '../suits';
+import { Away } from '../ui/Away';
+import { reveal } from '../ui/Gear';
 import { button, fade, icon, plate, text, tile } from '../ui/kit';
 import { Loom } from '../ui/Loom';
 import { Motes, Night, Stand } from '../ui/Night';
+import { Rng } from '../../../src/systems/Rng';
 import { unarmed } from './Armory';
 import { bagNews } from './Bag';
 import { giftReady } from './Goals';
@@ -55,6 +60,8 @@ export class MenuScene extends Phaser.Scene {
   private loom: Loom | null = null;
   private fire!: Motes;
   private away = false;
+  /** Açık olan "sen yokken" kartı */
+  private back: Away | null = null;
 
   constructor() {
     super('Menu');
@@ -78,15 +85,48 @@ export class MenuScene extends Phaser.Scene {
     });
     // İlk koşu doğrudan başlar; sonrasında yer ve mod seçilir
     const fight = (): void => {
-      if (save.runs === 0) startRun(this);
+      if (this.back) this.back.take();
+      else if (save.runs === 0) startRun(this);
       else this.scene.start('Modes');
     };
     if (VIEW.wide) this.landscape(fight);
     else this.portrait(fight);
-    purse(this);
+    const gold = purse(this);
     this.guest();
-    this.input.keyboard?.once('keydown-ENTER', fight);
-    this.input.keyboard?.once('keydown-SPACE', fight);
+    this.welcome(gold);
+    this.input.keyboard?.on('keydown-ENTER', fight);
+    this.input.keyboard?.on('keydown-SPACE', fight);
+  }
+
+  /** Yokken gölgenin avladığı: altın keseye uçar, süre dolduysa bulduğu eşya açılır. */
+  private welcome(purse: Phaser.GameObjects.Text): void {
+    this.back = null;
+    const haul = params.bot ? null : awayHaul();
+    if (!haul) return;
+    this.back = new Away(this, haul, allyOf(save)?.id, { x: purse.x, y: purse.y }, (gold) => {
+      tookHaul();
+      const was = save.gold;
+      save.gold += gold;
+      const it = haul.full ? this.trophy() : null;
+      persist();
+      const n = { v: was };
+      this.tweens.add({
+        targets: n,
+        v: was + gold,
+        duration: 500,
+        onUpdate: () => purse.setText(String(Math.round(n.v))),
+        onComplete: () => purse.setText(String(save.gold)),
+      });
+      if (it) reveal(this, 'chest', [it], save.gear.lv, () => void (this.back = null));
+      else this.back = null;
+    });
+  }
+  /** Gölgenin bulduğu eşya hemen çantaya girer. */
+  private trophy(): Item {
+    const rng = new Rng(Date.now() >>> 0);
+    const it = makeItem(rng, rollRarity(rng, 'foe'), pickGear(rng, save.gear.seen));
+    if (stash(save.gear, it) === 'sold') save.gold += SELL[it.r];
+    return it;
   }
 
   /** Dikte: başlık üstte, şövalye ortada, düğmeler altta. */

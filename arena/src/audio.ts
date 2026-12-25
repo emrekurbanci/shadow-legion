@@ -386,8 +386,11 @@ const FX = {
     1,
     () => {
       omen();
-      noise(0.42, 0.34, 240, 3600, 'bandpass', ULT.cutIn, undefined, 0.8);
-      tone('sine', 110, 520, 0.36, 0.2, ULT.cutIn);
+      // Güç toplar, sonra sıçrar
+      noise(0.42, 0.2, 90, 420, 'lowpass', ULT.cutIn);
+      tone('sawtooth', 48, 96, 0.42, 0.1, ULT.cutIn);
+      noise(0.34, 0.34, 240, 3600, 'bandpass', ULT.cutIn + 0.42, undefined, 0.8);
+      tone('sine', 110, 520, 0.3, 0.2, ULT.cutIn + 0.42);
       noise(0.5, 0.2, 6200, 500, 'bandpass', ULT.hit - 0.5, undefined, 1.6);
       tone('sine', 1900, 240, 0.48, 0.12, ULT.hit - 0.48);
       tone('sine', 46, 40, 0.8, 0.3, ULT.cutIn + 0.2);

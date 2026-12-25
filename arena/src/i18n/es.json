@@ -395,5 +395,12 @@
   "ally.joined": "{name} ahora lucha a tu lado",
   "set.buzz": "Vibración",
   "ad.try": "Probar una partida",
-  "souls.trial": "Tuya esta partida"
+  "souls.trial": "Tuya esta partida",
+  "away.title": "En tu ausencia",
+  "away.hunt": "Tu sombra cazó durante {t}",
+  "away.h": "{h} horas",
+  "away.hm": "{h} h {m} min",
+  "away.m": "{m} min",
+  "away.full": "La caza se llena en {h} horas y te espera",
+  "away.take": "Recoger"
 }
