@@ -4,38 +4,65 @@ import { params } from '../params';
 import { save } from '../save';
 
 /**
- * Oyun 540x960 birimle düşünülür; tuval ekranın gerçek piksellerine göre `k` kat büyük çizilir (en fazla 2).
- * Kameralar aynı oranda yakınlaşır, böylece çizgiler telefonda da keskin kalır.
+ * Tuval ekranın gerçek piksellerine göre `k` kat büyük çizilir; kameralar aynı oranda yakınlaşır, böylece
+ * çizgiler telefonda da keskin kalır.
  */
 export const view = {
+  /** Oyun birimi başına tuval pikseli */
   k: 1,
-  w: VIEW.w as number,
-  /** Uzun telefonlarda 960'tan yüksektir; pay üste ve alta eşit bölünür: ekran `top`tan `bottom`a uzanır */
-  h: VIEW.h as number,
+  w: VIEW.w,
+  /** Uzun telefonlarda sahneden yüksektir; pay üste ve alta eşit bölünür: ekran `top`tan `bottom`a uzanır */
+  h: VIEW.h,
   top: 0,
-  bottom: VIEW.h as number,
+  bottom: VIEW.h,
+  left: 0,
+  right: VIEW.w,
+  /** Ekran yüksekliği 960 sayılınca ölçek (en fazla 2) ve en: dünya kamerası yöne bakmadan aynı yeri gösterir */
+  s: 1,
+  span: VIEW.w,
 };
 const TALL = 1210;
 /** Yan tutulan uzun telefon (20:9) ve geniş tablet ekranı tam doldurur */
-const WIDE = 2200;
+const LONG = 1240;
+/** Bundan geniş pencerede yatay sahne kullanılır */
+const SPLIT = 1.15;
+const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
 
 /** Pencere oranına göre oyun birimiyle en ve boy. */
-export function logicalSize(w: number, h: number): { w: number; h: number } {
+export function logicalSize(w: number, h: number): { w: number; h: number; wide: boolean } {
   const r = Math.max(1, w) / Math.max(1, h);
+  if (r > SPLIT)
+    return {
+      w: Math.round(clamp(540 * r, 960, LONG)),
+      h: 2 * Math.round(clamp(960 / r, 540, 840) / 2),
+      wide: true,
+    };
   return {
-    w: Math.round(Math.max(VIEW.w, Math.min(WIDE, VIEW.h * r))),
-    h: 2 * Math.round(Math.max(VIEW.h, Math.min(TALL, VIEW.w / r)) / 2),
+    w: Math.round(Math.max(540, 960 * r)),
+    h: 2 * Math.round(clamp(540 / r, 960, TALL) / 2),
+    wide: false,
   };
 }
 
 export function measure(): void {
-  Object.assign(view, logicalSize(innerWidth, innerHeight));
-  view.top = (VIEW.h - view.h) / 2;
+  const { w, h, wide } = logicalSize(innerWidth, innerHeight);
+  Object.assign(VIEW, wide ? { w: 960, h: 540 } : { w: 540, h: 960 }, { wide });
+  VIEW.cx = VIEW.w / 2;
+  VIEW.cy = VIEW.h / 2;
+  view.w = w;
+  view.h = h;
+  view.top = (VIEW.h - h) / 2;
   view.bottom = VIEW.h - view.top;
-  const px = ((innerWidth * VIEW.h) / view.w) * (devicePixelRatio || 1);
+  view.left = VIEW.cx - w / 2;
+  view.right = VIEW.cx + w / 2;
+  // Yatayda ekranın boyu, dikte 960 birim ölçüdür
+  const base = wide ? h : 960;
+  const px = ((innerWidth * base) / w) * (devicePixelRatio || 1);
   const weak = ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 3;
   const cap = Math.min(save.maxK || 2, weak ? 1.5 : 2);
-  view.k = params.k || Math.max(1, Math.min(cap, Math.round((px / VIEW.h) * 8) / 8));
+  view.s = params.k || clamp(Math.round((px / 960) * 8) / 8, 1, cap);
+  view.k = (view.s * 960) / base;
+  view.span = (w * 960) / base;
 }
 
 export function applySize(game: Phaser.Game): void {
@@ -45,13 +72,21 @@ export function applySize(game: Phaser.Game): void {
   if (game.scale.gameSize.width !== w || game.scale.gameSize.height !== h) game.scale.setGameSize(w, h);
 }
 
-/** Arayüz sahneleri: 540x960 birimlik ortalanmış alan. `onSize` ekranın kenarına tutunan parçalar içindir. */
+/**
+ * Arayüz sahneleri: ortalanmış sahne. `onSize` ekranın kenarına tutunan parçalar içindir. Ekran dönünce yerleşim
+ * değişir: sahne aynı bilgilerle baştan kurulur.
+ */
 export function uiCamera(scene: Phaser.Scene, onSize?: (w: number, h: number) => void): void {
+  const { wide } = VIEW;
   const apply = (): void => {
+    if (VIEW.wide !== wide) {
+      scene.scene.restart(scene.scene.settings.data);
+      return;
+    }
     const cam = scene.cameras.main;
     cam.setSize(scene.scale.gameSize.width, scene.scale.gameSize.height);
     cam.setZoom(view.k);
-    cam.centerOn(VIEW.w / 2, VIEW.h / 2);
+    cam.centerOn(VIEW.cx, VIEW.cy);
     onSize?.(view.w, view.h);
   };
   apply();
@@ -76,6 +111,22 @@ export function safeTop(): number {
   const s = Math.min(innerWidth / view.w, innerHeight / view.h);
   return view.top + Math.max(0, (px - (innerHeight - view.h * s) / 2) / s);
 }
+
+/** Yan tutulan telefonda çentiğin payı (oyun birimi): iki yanda da aynı bırakılır */
+export function safeSide(): number {
+  if (!VIEW.wide) return 0;
+  const d = document.createElement('div');
+  d.style.cssText =
+    'position:fixed;top:0;padding:0 env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px);visibility:hidden';
+  document.body.appendChild(d);
+  const st = getComputedStyle(d);
+  const px = Math.max(parseFloat(st.paddingLeft) || 0, parseFloat(st.paddingRight) || 0);
+  d.remove();
+  return Math.min(60, px * 0.8 * (view.h / Math.max(1, innerHeight)));
+}
+
+/** Parmağa göre ölçüler: ekrandaki piksel cinsinden boyun oyun birimi karşılığı */
+export const css = (px: number): number => (px * view.h) / Math.max(1, innerHeight);
 
 /** Büyük sayılar kısalır: 12.4K, 3.1M */
 export function short(v: number): string {

@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { ATLAS, SCALE } from '../art/atlas';
 import { play } from '../audio';
-import { CSS } from '../config';
+import { CSS, VIEW } from '../config';
 import { getLang, latin, noSpaces } from '../i18n';
 import { view } from './view';
 
@@ -15,7 +15,7 @@ export function style(size: number, color: string = CSS.ink, title = false): Sty
     fontSize: `${size}px`,
     fontStyle: title ? '800' : '700',
     color,
-    resolution: 2,
+    resolution: Math.max(2, Math.ceil(view.k)),
     // Latin dışı yazılarda işaretler kesilmesin
     ...(latin() ? {} : { padding: { top: 4, bottom: 4 } }),
   } as Style;
@@ -187,6 +187,25 @@ export function button(
   };
   onTap(c, tap, { wait: o.wait });
   return c;
+}
+
+/** Menüden çıkış: dikte altta ortada, yatayda sol üst köşede. */
+export function backButton(
+  scene: Phaser.Scene,
+  label: string,
+  y: number,
+  onClick: () => void,
+  o: { w?: number; h?: number; size?: number; tone?: Tone } = {},
+): Phaser.GameObjects.Container {
+  if (VIEW.wide)
+    return button(scene, view.left + 84, view.top + 40, 132, 44, `‹  ${label}`, onClick, {
+      tone: 'dim',
+      size: 17,
+    });
+  return button(scene, VIEW.cx, y, o.w ?? 300, o.h ?? 62, label, onClick, {
+    tone: o.tone ?? 'dim',
+    size: o.size ?? 22,
+  });
 }
 
 /** Atlas resmi, dünya biriminde boyutla. */

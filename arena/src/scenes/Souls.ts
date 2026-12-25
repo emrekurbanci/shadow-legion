@@ -6,10 +6,8 @@ import { t } from '../i18n';
 import { soulSlots } from '../meta/goals';
 import { persist, save } from '../save';
 import { backdrop, type Backdrop } from '../ui/backdrop';
-import { button, onTap, plate, style, text, wrap } from '../ui/kit';
+import { backButton, onTap, plate, style, text, wrap } from '../ui/kit';
 
-const cx = VIEW.w / 2;
-const W = 252;
 const H = 170;
 
 /** Boss ruhları: devrilen her boss'un gücü kuşanılır. */
@@ -23,25 +21,33 @@ export class SoulsScene extends Phaser.Scene {
   create(): void {
     this.bg = backdrop(this, 0.72);
     const slots = soulSlots(save);
-    text(this, cx, 62, t('souls.title'), 40, CSS.violet, { title: true, stroke: 7, max: 470 });
-    text(this, cx, 104, t('souls.sub'), 16, CSS.ink, { stroke: 4, max: 500 });
+    const { cx, wide } = VIEW;
+    text(this, cx, wide ? 40 : 62, t('souls.title'), wide ? 36 : 40, CSS.violet, {
+      title: true,
+      stroke: 7,
+      max: 470,
+    });
+    text(this, cx, wide ? 76 : 104, t('souls.sub'), 16, CSS.ink, { stroke: 4, max: 500 });
     text(
       this,
       cx,
-      128,
+      wide ? 100 : 128,
       slots < 2 ? t('souls.slot2') : t('souls.slots', { a: save.worn.length, b: slots }),
       14.5,
       CSS.gold,
       { stroke: 4, max: 500 },
     );
     BOSS_IDS.forEach((id, i) => this.cell(id, i));
-    button(this, cx, 896, 300, 58, t('set.back'), () => this.scene.start('Menu'), { tone: 'dim', size: 22 });
+    backButton(this, t('set.back'), 896, () => this.scene.start('Menu'), { h: 58 });
     this.input.keyboard?.once('keydown-ESC', () => this.scene.start('Menu'));
   }
 
   private cell(id: BossId, i: number): void {
-    const x = cx + (i % 2 ? 1 : -1) * (W / 2 + 5);
-    const y = 236 + Math.floor(i / 2) * (H + 9);
+    const { cx, wide } = VIEW;
+    const cols = wide ? 4 : 2;
+    const W = wide ? 230 : 252;
+    const x = cx + ((i % cols) - (cols - 1) / 2) * (W + 9);
+    const y = (wide ? 222 : 236) + Math.floor(i / cols) * (H + (wide ? 16 : 9));
     const kills = save.souls[id] ?? 0;
     const lv = soulLevel(kills);
     const on = save.worn.includes(id);

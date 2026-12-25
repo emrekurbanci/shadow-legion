@@ -7,7 +7,6 @@ import type { Goal } from '../meta/goals';
 import { plate, text } from './kit';
 import { rewardIcon, rewardName } from './reward';
 
-const cx = VIEW.w / 2;
 const W = 452;
 const H = 74;
 
@@ -34,7 +33,7 @@ export class Toast {
     const g = s.add.graphics();
     plate(g, -W / 2, -H / 2, W, H, 0x0a0d1c, edge, { cut: 14, alpha: 0.93, line: 2.5 });
     const x = -W / 2 + 82;
-    return s.add.container(cx, 0, [
+    return s.add.container(VIEW.cx, 0, [
       g,
       im.setPosition(-W / 2 + 40, 0),
       text(s, x, -22, over, 12.5, ink, { ox: 0, max: W - 100 }),
@@ -79,7 +78,7 @@ export class Toast {
     const k = Math.min(1, this.t / 0.22);
     const out = Math.max(0, (this.t - hold) / 0.3);
     const e = 1 - (1 - k) ** 3;
-    this.cur.setPosition(cx, this.y() - 60 * (1 - e) - 40 * out).setAlpha(Math.max(0, e * (1 - out)));
+    this.cur.setPosition(VIEW.cx, this.y() - 60 * (1 - e) - 40 * out).setAlpha(Math.max(0, e * (1 - out)));
     if (out >= 1) {
       this.cur.destroy();
       this.cur = null;

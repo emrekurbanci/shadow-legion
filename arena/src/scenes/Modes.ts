@@ -12,15 +12,26 @@ import { dayId, dayOf, turnDay, type Day } from '../meta/daily';
 import { modeLock } from '../meta/goals';
 import { moonMax, persist, save } from '../save';
 import { backdrop, type Backdrop } from '../ui/backdrop';
-import { button, fade, icon, onTap, plate, text, titled } from '../ui/kit';
+import { backButton, button, fade, icon, onTap, plate, text, titled } from '../ui/kit';
 import { goalN } from '../ui/Toast';
 import { fmt, safeTop, view } from '../ui/view';
 import { startRun } from './Menu';
 
-const cx = VIEW.w / 2;
-/** Arena resmi */
-const PIC = { y: 168, w: 484, h: 178 } as const;
-const CARD = { y: 312, h: 84, gap: 7, w: 500 } as const;
+/** Arena resmi ve mod satırları: dikte alt alta, yatayda satırlar solda, resim ve düğmeler sağda. */
+const place = (): {
+  px: number;
+  py: number;
+  pw: number;
+  ph: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  gap: number;
+} =>
+  VIEW.wide
+    ? { px: VIEW.cx + 246, py: 190, pw: 440, ph: 162, x: VIEW.cx - 232, y: 130, w: 470, h: 80, gap: 6 }
+    : { px: VIEW.cx, py: 168, pw: 484, ph: 178, x: VIEW.cx, y: 312, w: 500, h: 84, gap: 7 };
 /** Satırlar: dört mod ve Günün Savaşı */
 type Row = ModeId | 'day';
 const ROWS: readonly Row[] = ['hunt', 'war', 'day', 'boss', 'fury'];
@@ -59,6 +70,7 @@ export class ModesScene extends Phaser.Scene {
   private busy = false;
   /** Yer değiştiren oklar */
   private steps: Phaser.GameObjects.Container[] = [];
+  private at$ = place();
 
   constructor() {
     super('Modes');
@@ -77,24 +89,27 @@ export class ModesScene extends Phaser.Scene {
     this.at = ARENA_IDS.indexOf(save.arena === '' && !params.arena ? 'garden' : arenaNow(save));
     this.bg = backdrop(this, 0.6);
     this.cameras.main.fadeIn(180, 4, 5, 11);
-    const top = Math.max(0, safeTop() + 14);
+    const L = (this.at$ = place());
+    const { cx, wide } = VIEW;
+    const PIC = { x: L.px, y: L.py, w: L.pw, h: L.ph };
+    const top = wide ? 0 : Math.max(0, safeTop() + 14);
     text(this, cx, 38 + top * 0.4, t('modes.title'), 36, CSS.cyan, { title: true, stroke: 7, max: 480 });
 
     // Yer
     const f = this.add.graphics();
-    plate(f, cx - PIC.w / 2 - 6, PIC.y - PIC.h / 2 - 6, PIC.w + 12, PIC.h + 12, 0x0b0f1e, 0x4a5482, {
+    plate(f, PIC.x - PIC.w / 2 - 6, PIC.y - PIC.h / 2 - 6, PIC.w + 12, PIC.h + 12, 0x0b0f1e, 0x4a5482, {
       cut: 14,
     });
-    this.pic = this.add.image(cx, PIC.y, '__DEFAULT').setVisible(false);
-    this.shade = this.add.rectangle(cx, PIC.y, PIC.w, PIC.h, 0x04050b, 0.66);
+    this.pic = this.add.image(PIC.x, PIC.y, '__DEFAULT').setVisible(false);
+    this.shade = this.add.rectangle(PIC.x, PIC.y, PIC.w, PIC.h, 0x04050b, 0.66);
     const band = this.add.graphics();
-    fade(band, cx - PIC.w / 2, PIC.y + PIC.h / 2 - 84, PIC.w, 84, 0x04050b, 0, 0.9);
-    this.name$ = text(this, cx, PIC.y + PIC.h / 2 - 34, '', 27, '#ffffff', {
+    fade(band, PIC.x - PIC.w / 2, PIC.y + PIC.h / 2 - 84, PIC.w, 84, 0x04050b, 0, 0.9);
+    this.name$ = text(this, PIC.x, PIC.y + PIC.h / 2 - 34, '', 27, '#ffffff', {
       title: true,
       stroke: 6,
       max: 400,
     });
-    this.lock$ = text(this, cx, PIC.y - 14, '', 19, CSS.gold, { stroke: 6, max: 440 });
+    this.lock$ = text(this, PIC.x, PIC.y - 14, '', 19, CSS.gold, { stroke: 6, max: 440 });
     this.dots = this.add.graphics();
     const step = (d: number): void => {
       // Günün yeri ve avın diyarı değişmez
@@ -103,20 +118,20 @@ export class ModesScene extends Phaser.Scene {
       this.show();
     };
     this.steps = [
-      button(this, cx - PIC.w / 2 + 28, PIC.y, 54, 66, '‹', () => step(-1), { size: 36 }),
-      button(this, cx + PIC.w / 2 - 28, PIC.y, 54, 66, '›', () => step(1), { size: 36 }),
+      button(this, PIC.x - PIC.w / 2 + 28, PIC.y, 54, 66, '‹', () => step(-1), { size: 36 }),
+      button(this, PIC.x + PIC.w / 2 - 28, PIC.y, 54, 66, '›', () => step(1), { size: 36 }),
     ];
     // Resmin üstünde kaydırmak da değiştirir
-    const z = this.add.zone(cx, PIC.y, PIC.w - 130, PIC.h).setInteractive();
+    const z = this.add.zone(PIC.x, PIC.y, PIC.w - 130, PIC.h).setInteractive();
     z.on('pointerup', (p: Phaser.Input.Pointer) => {
       const dx = (p.upX - p.downX) / view.k;
       if (Math.abs(dx) > 40) step(dx < 0 ? 1 : -1);
     });
 
     // Mod
-    ROWS.forEach((m, i) => this.row(m, CARD.y + i * (CARD.h + CARD.gap)));
+    ROWS.forEach((m, i) => this.row(m, L.y + i * (L.h + L.gap)));
 
-    this.go = button(this, cx, 780, 380, 78, t('modes.go'), () => this.start(), { size: 33 });
+    this.go = button(this, L.px, wide ? 358 : 780, 380, 78, t('modes.go'), () => this.start(), { size: 33 });
     this.tweens.add({
       targets: this.go,
       scale: 1.03,
@@ -125,7 +140,7 @@ export class ModesScene extends Phaser.Scene {
       repeat: -1,
       ease: 'Sine.inOut',
     });
-    button(this, cx, 868, 220, 50, t('set.back'), () => this.scene.start('Menu'), { tone: 'dim', size: 20 });
+    backButton(this, t('set.back'), 868, () => this.scene.start('Menu'), { w: 220, h: 50, size: 20 });
     const kb = this.input.keyboard;
     kb?.on('keydown-LEFT', () => step(-1));
     kb?.on('keydown-RIGHT', () => step(1));
@@ -144,7 +159,7 @@ export class ModesScene extends Phaser.Scene {
 
   private row(m: Row, y: number): void {
     const [ic, , , ink] = LOOK[m];
-    const W = CARD.w;
+    const { x: at, w: W, h: H } = this.at$;
     const g = this.add.graphics();
     const x = -W / 2 + 104;
     const lock = m === 'day' ? null : modeLock(m, save);
@@ -156,7 +171,7 @@ export class ModesScene extends Phaser.Scene {
         : m === 'hunt' && save.hunt.t > 0
           ? `${t(`land.${biomeOf(save.hunt.at)}`)}  ·  ${t('hunt.lv', { n: baseLevel(save.hunt.at) })}\n${t('hunt.hero', { n: save.hunt.lv, k: save.hunt.kills })}`
           : t(`mode.${m}.d`);
-    const c = this.add.container(cx, y, [
+    const c = this.add.container(at, y, [
       g,
       icon(this, -W / 2 + 50, 0, ic, 0.92),
       text(this, x, moon ? -27 : -24, t(`mode.${m}`), 21, ink, {
@@ -172,7 +187,7 @@ export class ModesScene extends Phaser.Scene {
     if (lock) c.each((o: Phaser.GameObjects.Components.Alpha) => o.setAlpha(0.6));
     const r = record(m);
     if (r) c.add(text(this, W / 2 - 16, -25, r, 16, CSS.gold, { ox: 1, max: 130 }));
-    c.setSize(W, CARD.h).setInteractive({ useHandCursor: true });
+    c.setSize(W, H).setInteractive({ useHandCursor: true });
     onTap(
       c,
       () => {
@@ -187,7 +202,7 @@ export class ModesScene extends Phaser.Scene {
 
   /** Kızıl Ay basamağı: Kral'ı deviren zorluğu kendi seçer. */
   private moonRow(x: number, y: number): void {
-    const at = cx + x + 148;
+    const at = this.at$.x + x + 148;
     const n = text(this, at, y, '', 15, '#ff9a8a', { title: true, max: 190 });
     const show = (): void => {
       const { on } = save.moon;
@@ -221,7 +236,7 @@ export class ModesScene extends Phaser.Scene {
     for (const r of this.rows) {
       const on = r.m === m;
       const [, edge, fill] = LOOK[r.m];
-      const [W, H] = [CARD.w, CARD.h];
+      const { w: W, h: H } = this.at$;
       r.g.clear();
       plate(r.g, -W / 2, -H / 2, W, H, on ? fill : 0x0b0f1e, on ? edge : 0x39406a, {
         cut: 13,
@@ -245,13 +260,14 @@ export class ModesScene extends Phaser.Scene {
 
   private show(): void {
     const a = ARENAS[this.id];
+    const { px, py, pw, ph } = this.at$;
     const hunt = this.mode === 'hunt';
     const lock = this.fixed ? null : lockOf(a.id, save);
     const land = biomeOf(save.hunt.at);
     const mini = hunt ? `hunt_${land}` : a.mini;
     const ok = this.textures.exists(mini);
     this.pic.setVisible(ok);
-    if (ok) this.pic.setTexture(mini).setDisplaySize(PIC.w, PIC.h);
+    if (ok) this.pic.setTexture(mini).setDisplaySize(pw, ph);
     this.shade.setVisible(lock !== null || !ok);
     this.name$.setText(titled(t(hunt ? `land.${land}` : `arena.${a.id}`)));
     this.name$.setScale(Math.min(1, 400 / this.name$.width));
@@ -266,11 +282,7 @@ export class ModesScene extends Phaser.Scene {
     ARENA_IDS.forEach((_, i) =>
       this.dots
         .fillStyle(i === this.at ? 0x7df3ff : 0x4a5482, 1)
-        .fillCircle(
-          cx + (i - (ARENA_IDS.length - 1) / 2) * 20,
-          PIC.y + PIC.h / 2 - 10,
-          i === this.at ? 5 : 3.5,
-        ),
+        .fillCircle(px + (i - (ARENA_IDS.length - 1) / 2) * 20, py + ph / 2 - 10, i === this.at ? 5 : 3.5),
     );
   }
 
@@ -281,11 +293,11 @@ export class ModesScene extends Phaser.Scene {
     const shake = (o: Phaser.GameObjects.Components.Transform, x: number): void =>
       void this.tweens.add({ targets: o, x: x + 8, duration: 50, yoyo: true, repeat: 3 });
     if (this.mode !== 'day' && modeLock(this.mode, save)) {
-      shake(this.rows.find((r) => r.m === this.mode)!.c, cx);
+      shake(this.rows.find((r) => r.m === this.mode)!.c, this.at$.x);
       return;
     }
     if (!this.fixed && lockOf(this.id, save)) {
-      shake(this.lock$, cx);
+      shake(this.lock$, this.at$.px);
       return;
     }
     this.busy = true;

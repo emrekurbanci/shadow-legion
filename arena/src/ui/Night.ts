@@ -9,7 +9,6 @@ import { icon } from './kit';
 import { view } from './view';
 
 type Img = Phaser.GameObjects.Image;
-const cx = VIEW.w / 2;
 
 /** Kızıl aylı gök, gotik şehir ve kayan bulutlar (boyalı resimler: forge3d/arena/sky.c). */
 export class Night {
@@ -18,36 +17,42 @@ export class Night {
   private readonly far: Phaser.GameObjects.TileSprite;
   private readonly near: Phaser.GameObjects.TileSprite;
 
-  constructor(scene: Phaser.Scene, depth: number) {
+  constructor(
+    scene: Phaser.Scene,
+    depth: number,
+    /** Ay ekranın ortasından bu kadar sağda durur */
+    private readonly shift = 0,
+  ) {
     // Resimler 1600x1000 birimlik ekrana göre; daha geniş ya da uzun ekranda büyütülür
-    const z = view.h / VIEW.h;
-    const k = Math.max(z, (view.w + 40) / 1600);
-    const mid = VIEW.h / 2;
+    const { cx, cy: mid, wide } = VIEW;
+    const z = view.h / (wide ? 960 : VIEW.h);
+    const k = Math.max(z, (view.w + 40 + shift * 2) / 1600);
     this.sky = scene.add
       .image(cx, 0, 'sky')
       .setOrigin(0.5, 0.33)
       .setScale(k / 1.2)
-      .setPosition(cx, view.top + 330 * z)
+      .setPosition(cx + shift, view.top + 330 * z * (wide ? 1.32 : 1))
       .setDepth(depth);
+    const u = wide ? z : 1;
     const strip = (y: number, a: number, d: number, s: number): Phaser.GameObjects.TileSprite =>
       scene.add
-        .tileSprite(cx, mid + (y - mid) * z, view.w + 40, 300, 'cloud')
+        .tileSprite(cx, wide ? view.top + y * z : mid + (y - mid) * z, view.w + 40, 300 * u, 'cloud')
         .setAlpha(a)
-        .setTileScale(s, 1)
+        .setTileScale(s * u, u)
         .setDepth(depth + d);
     this.far = strip(610, 0.75, 0.1, 1);
     this.city = scene.add
-      .image(cx, view.bottom + 50, 'city')
+      .image(cx, view.bottom + 50 * u, 'city')
       .setOrigin(0.5, 1)
-      .setScale(k / 1.2)
+      .setScale(Math.max(z, (view.w + 40) / 1600) / 1.2)
       .setDepth(depth + 0.2);
     this.near = strip(800, 0.8, 0.3, 1.25);
   }
 
   /** `drift`: ağır kamera salınımı (birim). */
   update(t: number, drift = 0): void {
-    this.sky.x = cx + drift * 0.15;
-    this.city.x = cx + drift * 0.5;
+    this.sky.x = VIEW.cx + this.shift + drift * 0.15;
+    this.city.x = VIEW.cx + drift * 0.5;
     this.far.tilePositionX = t * 7 - drift * 0.3;
     this.near.tilePositionX = t * 19 - drift;
   }
@@ -76,7 +81,7 @@ export class Stand {
       this.picture(x, y, upm, depth);
       return;
     }
-    const px = Math.min(1.5, view.k * 0.75);
+    const px = Math.min((1.5 * view.k) / view.s, view.k * 0.75);
     this.line = px;
     const m = new HeroModel(f, px, upm, 0.07, { w: 2.5, up: 1.95, down: 0.32 });
     this.model = m;
@@ -146,7 +151,7 @@ export class Stand {
     if (!this.model) return;
     this.step(Math.min(dt, 1 / 30));
     // Büyük tuval: zayıf cihazda iki karede bir
-    if (view.k < 1.6 && this.skip++ % 2) return;
+    if (view.s < 1.6 && this.skip++ % 2) return;
     this.draw();
   }
   destroy(): void {
@@ -167,7 +172,7 @@ export class Motes {
     private readonly up: number,
     size = 1,
   ) {
-    this.list = Array.from({ length: Math.round(n * Math.min(2, view.w / VIEW.w)) }, () => ({
+    this.list = Array.from({ length: Math.round(n * Math.min(2, view.span / 540)) }, () => ({
       im: icon(scene, 0, 0, 'light', 0.03).setTint(tint).setBlendMode(Phaser.BlendModes.ADD).setDepth(depth),
       x: (Math.random() - 0.5) * (view.w + 80),
       y: view.top + Math.random() * view.h,
@@ -186,7 +191,7 @@ export class Motes {
         p.x = (Math.random() - 0.5) * (view.w + 80);
       }
       p.im
-        .setPosition(cx + p.x, p.y)
+        .setPosition(VIEW.cx + p.x, p.y)
         .setScale(SCALE.light * 0.075 * p.s)
         .setAlpha(0.55 + 0.45 * Math.sin(t * 5 + p.ph * 3));
     }

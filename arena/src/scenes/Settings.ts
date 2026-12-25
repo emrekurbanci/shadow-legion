@@ -5,9 +5,7 @@ import { getLang, LANG_NAMES, LANGS, setLang, t } from '../i18n';
 import { persist, save } from '../save';
 import { backdrop, type Backdrop } from '../ui/backdrop';
 import { hasFilm } from './Story';
-import { button, text } from '../ui/kit';
-
-const cx = VIEW.w / 2;
+import { backButton, button, text } from '../ui/kit';
 
 export class SettingsScene extends Phaser.Scene {
   private bg!: Backdrop;
@@ -18,13 +16,21 @@ export class SettingsScene extends Phaser.Scene {
 
   create(): void {
     this.bg = backdrop(this, 0.74);
-    text(this, cx, 100, t('menu.settings'), 44, CSS.cyan, { title: true, stroke: 7, max: 480 });
+    const { cx, wide } = VIEW;
+    // Yatayda iki sütun: solda ayarlar, sağda diller
+    const a = wide ? cx - 232 : cx;
+    const b = wide ? cx + 232 : cx;
+    text(this, cx, wide ? 44 : 100, t('menu.settings'), wide ? 38 : 44, CSS.cyan, {
+      title: true,
+      stroke: 7,
+      max: 480,
+    });
     (['sfx', 'music', 'shake'] as const).forEach((k, i) => {
       const label = t(k === 'sfx' ? 'set.sound' : k === 'music' ? 'set.music' : 'set.shake');
       button(
         this,
-        cx,
-        200 + i * 74,
+        a,
+        (wide ? 150 : 200) + i * 74,
         380,
         62,
         `${label}   ${save[k] ? '✓' : '✕'}`,
@@ -37,13 +43,14 @@ export class SettingsScene extends Phaser.Scene {
         { tone: save[k] ? 'cyan' : 'dim', size: 22 },
       );
     });
-    text(this, cx, 446, t('set.lang'), 24, CSS.ink, { title: true });
+    text(this, b, wide ? 140 : 446, t('set.lang'), 24, CSS.ink, { title: true });
+    const step = wide ? 150 : 168;
     LANGS.forEach((l, i) => {
       button(
         this,
-        cx + ((i % 3) - 1) * 168,
-        506 + Math.floor(i / 3) * 70,
-        158,
+        b + ((i % 3) - 1) * step,
+        (wide ? 200 : 506) + Math.floor(i / 3) * 70,
+        step - 10,
         58,
         LANG_NAMES[l],
         () => {
@@ -58,15 +65,15 @@ export class SettingsScene extends Phaser.Scene {
     if (hasFilm('intro'))
       button(
         this,
-        cx,
-        744,
+        a,
+        wide ? 382 : 744,
         380,
         58,
         t('set.story'),
         () => this.scene.start('Story', { kind: 'intro', next: 'Settings' }),
         { tone: 'gold', size: 21 },
       );
-    button(this, cx, 830, 300, 64, t('set.back'), () => this.scene.start('Menu'), { size: 24 });
+    backButton(this, t('set.back'), 830, () => this.scene.start('Menu'), { h: 64, size: 24, tone: 'cyan' });
     this.input.keyboard?.once('keydown-ESC', () => this.scene.start('Menu'));
   }
 

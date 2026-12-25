@@ -206,6 +206,9 @@ export class RunScene extends Phaser.Scene {
   hold = false;
   /** Gösterilen ikramiyeli sandığın kartları */
   prize: number[] = [];
+  /** Kampta açık olan pencere ve düşünce sunulan bedel (HUD ekran dönünce yeniden kurulur) */
+  shown: 'lands' | 'shop' = 'lands';
+  offer = 0;
 
   init(d: { day?: boolean }): void {
     this.day = d.day ? dayOf(dayId()) : null;
@@ -377,7 +380,7 @@ export class RunScene extends Phaser.Scene {
     this.coming = id;
     if (id === 'twin') {
       if (this.twin || !(this.hero instanceof Hero3D)) return;
-      const px = Math.min(2.2, view.k * (view.w > 1200 ? 1.28 : view.w > 800 ? 1.14 : 1));
+      const px = Math.min(2.2, view.s * (view.span > 1200 ? 1.4 : view.span > 800 ? 1.18 : 1));
       this.twin = new Twin(
         this,
         { back: D.back + 0.15, fore: D.fore + 0.05, shade: D.shade, blade: D.blade },
@@ -492,7 +495,11 @@ export class RunScene extends Phaser.Scene {
     this.heroShade = mk('shade', D.shade);
     this.back = many(actors, 'puff', D.back);
     this.hero = hero3dReady()
-      ? new Hero3D(this, D.hero, Math.min(2.4, view.k * (view.w > 1200 ? 1.28 : view.w > 800 ? 1.14 : 1)))
+      ? new Hero3D(
+          this,
+          D.hero,
+          Math.min(2.4, view.s * (view.span > 1200 ? 1.4 : view.span > 800 ? 1.18 : 1)),
+        )
       : new HeroView(this, D.hero);
     this.fore = many(actors, 'puff', D.fore);
     this.flames = many(spots.length, 'flame_0', D.blade);
@@ -555,7 +562,7 @@ export class RunScene extends Phaser.Scene {
     const g = this.scale.gameSize;
     cam.setSize(g.width, g.height);
     // Geniş ekranda biraz yakınlaş: karakterler küçülmesin
-    this.zoom = view.k * Math.max(view.w / 1480, view.w > 1200 ? 1.28 : view.w > 800 ? 1.14 : 1);
+    this.zoom = view.s * Math.max(view.span / 1480, view.span > 1200 ? 1.4 : view.span > 800 ? 1.18 : 1);
     if (this.wild) this.zoom *= WILD_ZOOM;
     cam.setZoom(this.zoom);
     this.world.viewHW = g.width / this.zoom / 2;
@@ -683,6 +690,7 @@ export class RunScene extends Phaser.Scene {
   /** Diyar listesi kampın kapısında, tezgâh çadırda açılır. */
   private openLands(kind: 'lands' | 'shop'): void {
     this.keep();
+    this.shown = kind;
     this.state = 'lands';
     this.joy.enable(false);
     this.events.emit(kind);
@@ -844,8 +852,8 @@ export class RunScene extends Phaser.Scene {
     this.perf.worst = this.winMax;
     this.winMs = this.winN = this.winMax = 0;
     if (avg < 21 || params.bot || params.k) return;
-    if (view.k > 1) {
-      save.maxK = view.k > 1.5 ? 1.5 : 1;
+    if (view.s > 1) {
+      save.maxK = view.s > 1.5 ? 1.5 : 1;
       persist();
       applySize(this.game);
     } else if (!low) this.lower();
@@ -982,6 +990,7 @@ export class RunScene extends Phaser.Scene {
     this.joy.enable(false);
     this.shake(420, 0.014);
     play('fall');
+    this.offer = cost;
     this.events.emit('down', cost);
   }
 

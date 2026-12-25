@@ -1,7 +1,9 @@
 import type Phaser from 'phaser';
-import { view } from './view';
+import { VIEW } from '../config';
+import { css, view } from './view';
 
-const RADIUS = 58;
+/** Çubuğun yarıçapı (oyun birimi): yatayda ekranın gerçek ölçüsüne göre */
+export const stick = (): number => (VIEW.wide ? css(44) : 58);
 const DEAD = 5;
 
 /** Yüzen joystick (ekranın alt üçte ikisi) + WASD / oklar. Çıkış: x, y ∈ [-1, 1]. */
@@ -51,8 +53,9 @@ export class Joystick {
     const dx = this.px - this.ox;
     const dy = this.py - this.oy;
     const m = Math.hypot(dx, dy);
-    if (m > RADIUS * 1.5) {
-      const k = (m - RADIUS * 1.5) / m;
+    const R = stick();
+    if (m > R * 1.5) {
+      const k = (m - R * 1.5) / m;
       this.ox += dx * k;
       this.oy += dy * k;
     }
@@ -73,7 +76,7 @@ export class Joystick {
     const dx = this.px - this.ox;
     const dy = this.py - this.oy;
     const m = Math.hypot(dx, dy);
-    const k = m > RADIUS ? RADIUS / m : 1;
+    const k = Math.min(1, stick() / Math.max(1, m));
     return { dx: dx * k, dy: dy * k };
   }
 
@@ -86,7 +89,7 @@ export class Joystick {
       const m = Math.hypot(dx, dy);
       if (m > DEAD) {
         // Yarım itişte tam hız: yavaş yürüyüş yalnız çubuğun ucunda kalır
-        const k = Math.min(1, m / (RADIUS * 0.5));
+        const k = Math.min(1, m / (stick() * 0.5));
         x = (dx / m) * k;
         y = (dy / m) * k;
       }

@@ -4,10 +4,9 @@ import { CSS, FORGE, forgeCost, VIEW, type ForgeId } from '../config';
 import { t } from '../i18n';
 import { persist, save } from '../save';
 import { backdrop, type Backdrop } from '../ui/backdrop';
-import { button, icon, onTap, plate, text } from '../ui/kit';
+import { backButton, icon, onTap, plate, text } from '../ui/kit';
 import { purse } from './Menu';
 
-const cx = VIEW.w / 2;
 const ICON: Record<ForgeId, string> = {
   hp: 'ic_vigor',
   dmg: 'ic_edge',
@@ -30,13 +29,20 @@ export class ForgeScene extends Phaser.Scene {
   create(): void {
     this.bg = backdrop(this, 0.72);
     purse(this);
-    text(this, cx, 92, t('forge.title'), 44, CSS.gold, { title: true, stroke: 7, max: 360 });
-    text(this, cx, 136, t('forge.sub'), 16, CSS.dim, { stroke: 4, max: 500 });
-    const W = 250;
+    const { cx, wide } = VIEW;
+    text(this, cx, wide ? 42 : 92, t('forge.title'), wide ? 38 : 44, CSS.gold, {
+      title: true,
+      stroke: 7,
+      max: 360,
+    });
+    text(this, cx, wide ? 80 : 136, t('forge.sub'), 16, CSS.dim, { stroke: 4, max: 500 });
+    // Dikte iki, yatayda dört sütun
+    const cols = wide ? 4 : 2;
+    const W = wide ? 228 : 250;
     const H = 158;
     FORGE.forEach((f, i) => {
-      const x = cx + (i % 2 ? 1 : -1) * (W / 2 + 5);
-      const y = 246 + Math.floor(i / 2) * (H + 10);
+      const x = cx + ((i % cols) - (cols - 1) / 2) * (W + 10);
+      const y = (wide ? 206 : 246) + Math.floor(i / cols) * (H + (wide ? 18 : 10));
       const lv = save.forge[f.id];
       const full = lv >= f.max;
       const cost = forgeCost(i, lv);
@@ -91,7 +97,7 @@ export class ForgeScene extends Phaser.Scene {
       };
       onTap(c, buy, { press: 0.97, drift: 40 });
     });
-    button(this, cx, 890, 300, 62, t('set.back'), () => this.scene.start('Menu'), { tone: 'dim', size: 22 });
+    backButton(this, t('set.back'), 890, () => this.scene.start('Menu'));
     this.input.keyboard?.once('keydown-ESC', () => this.scene.start('Menu'));
   }
 

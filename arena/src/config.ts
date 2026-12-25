@@ -1,6 +1,10 @@
 /** Shadowfall Arena: tüm denge sayıları burada. */
 
-export const VIEW = { w: 540, h: 960 } as const;
+/**
+ * Arayüzün sahnesi (oyun birimi). Dik tutuşta 540x960, yatayda 960x540: yazılar bilgisayarda ve yan tutulan
+ * telefonda da okunur kalır. Ekrana göre `ui/view.ts` doldurur.
+ */
+export const VIEW = { w: 540, h: 960, cx: 270, cy: 480, wide: false };
 /** Arenanın iç sınırları (merkezden yarı ölçüler) */
 export const ARENA = { hw: 640, hh: 640 } as const;
 

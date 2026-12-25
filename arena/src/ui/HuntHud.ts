@@ -25,11 +25,12 @@ import { play } from '../audio';
 import { button, icon, meter, onTap, plate, text, titled } from './kit';
 import { isTouch } from './view';
 
-const cx = VIEW.w / 2;
 type G = Phaser.GameObjects.Graphics;
 /** Küçük harita: yarıçapı (oyun birimi) ve gösterdiği uzaklık (dünya birimi) */
 const MAP = { r: 42, far: 2500 } as const;
-const CHIP = { w: 86, y: 104 } as const;
+/** Güç karoları: aralık, en, üst kenardan uzaklık */
+const CHIP = { step: 86, w: 80, y: 104 };
+const CHIP_WIDE = { step: 56, w: 52, y: 106 };
 export const GOAL_TINT = { seal: 0xff3a6a, lair: 0xff7a2a, gate: 0xffc85a } as const;
 
 /** Bulunulan yer şövalyeye göre ne kadar çetin: 1 dengeli, 2 ve üstü tehlikeli. */
@@ -83,16 +84,25 @@ export class HuntHud {
     private readonly scene: Phaser.Scene,
     private readonly run: RunScene,
     private top: number,
+    /** Yatayda solda karoların başladığı yer ve sağdaki duraklatma düğmesi */
+    private readonly side: { x: number; right: number } | null,
   ) {
+    const { cx } = VIEW;
+    const C = side ? CHIP_WIDE : CHIP;
     this.taught = save.stat.eaten > 0;
     this.g = scene.add.graphics();
     this.map = scene.add.graphics();
-    this.place$ = text(scene, cx, top + 73, '', 18, CSS.ink, { title: true, stroke: 6 });
-    this.goal$ = text(scene, cx, top + 141, '', 15.5, CSS.gold, { stroke: 5 });
+    this.place$ = text(scene, cx, top + (side ? 20 : 73), '', side ? 21 : 18, CSS.ink, {
+      title: true,
+      stroke: 6,
+    });
+    this.goal$ = text(scene, cx, top + (side ? 47 : 141), '', 15.5, CSS.gold, { stroke: 5 });
     this.chips = ESS.map((id, i) => {
       const x = this.x(i);
-      const im = icon(scene, x - 24, top + CHIP.y + 1, ESS_LOOK[id].icon, 0.42);
-      const n = scene.add.bitmapText(x - 9, top + CHIP.y - 2, FONT, '0', 18).setOrigin(0, 0.5);
+      const im = icon(scene, x - C.w * 0.3, top + C.y + 1, ESS_LOOK[id].icon, side ? 0.34 : 0.42);
+      const n = scene.add
+        .bitmapText(x - (side ? 5 : 9), top + C.y - 2, FONT, '0', side ? 16 : 18)
+        .setOrigin(0, 0.5);
       return { ic: im, n, k: 0 };
     });
     this.tops.push(this.place$, this.goal$, ...this.chips.flatMap((c) => [c.ic, c.n]));
@@ -114,7 +124,7 @@ export class HuntHud {
   }
 
   private x(i: number): number {
-    return cx + (i - 2.5) * CHIP.w;
+    return this.side ? this.side.x + 34 + i * CHIP_WIDE.step : VIEW.cx + (i - 2.5) * CHIP.step;
   }
 
   /** Bir güç arttı: karosu parlar. */
@@ -143,29 +153,35 @@ export class HuntHud {
     this.glow.setAlpha(ready ? (this.taught ? 0.25 : 0.65 + 0.35 * Math.sin(w.t * 8)) : 0);
 
     const boss = w.boss !== null;
+    const C = this.side ? CHIP_WIDE : CHIP;
+    // Yatayda karolar köşededir, boss çubuğuna yer açmaları gerekmez
+    const hide = boss && !this.side;
     for (const [i, q] of this.chips.entries()) {
-      q.ic.setVisible(!boss);
-      q.n.setVisible(!boss);
+      q.ic.setVisible(!hide);
+      q.n.setVisible(!hide);
       if (q.k > 0) {
         q.k = Math.max(0, q.k - dt * 1.6);
-        q.ic.setScale(SCALE[ESS_LOOK[ESS[i]].icon] * 0.42 * (1 + 0.75 * q.k));
+        q.ic.setScale(SCALE[ESS_LOOK[ESS[i]].icon] * (this.side ? 0.34 : 0.42) * (1 + 0.75 * q.k));
         q.n.setTint(q.k > 0.05 ? ESS_LOOK[ESS[i]].color : 0xffffff);
       }
     }
     this.goal$.setVisible(!boss);
+    this.place$.setVisible(!boss || !this.side);
     if ((this.tick -= dt) > 0) return;
     this.tick = 0.09;
     this.g.clear();
-    if (!boss)
+    if (!hide)
       for (const [i, q] of this.chips.entries()) {
         const x = this.x(i);
-        const y = top + CHIP.y;
+        const y = top + C.y;
         const { color } = ESS_LOOK[ESS[i]];
-        this.g.fillStyle(q.k > 0 ? color : 0x070a16, q.k > 0 ? 0.35 : 0.62).fillRect(x - 40, y - 14, 80, 30);
-        this.g.fillStyle(0x1b2140, 1).fillRect(x - 40, y + 13, 80, 3.5);
+        this.g
+          .fillStyle(q.k > 0 ? color : 0x070a16, q.k > 0 ? 0.35 : 0.62)
+          .fillRect(x - C.w / 2, y - 14, C.w, 30);
+        this.g.fillStyle(0x1b2140, 1).fillRect(x - C.w / 2, y + 13, C.w, 3.5);
         this.g
           .fillStyle(color, 1)
-          .fillRect(x - 40, y + 13, 80 * Math.min(1, h.ess[i] / essNeed(h.sl[i])), 3.5);
+          .fillRect(x - C.w / 2, y + 13, C.w * Math.min(1, h.ess[i] / essNeed(h.sl[i])), 3.5);
         q.n.setText(String(h.sl[i]));
       }
     // Yer: seviyesi zorluğuna göre renklenir
@@ -176,7 +192,7 @@ export class HuntHud {
     if (s + ink !== this.last) {
       this.last = s + ink;
       this.place$.setText(titled(s)).setColor(ink).setScale(1);
-      this.place$.setScale(Math.min(1, 270 / this.place$.width));
+      this.place$.setScale(Math.min(1, (this.side ? 360 : 270) / this.place$.width));
     }
     const goal = land.goal;
     const d = Math.round(Math.hypot(goal.x - w.p.x, goal.y - w.p.y) / 10);
@@ -199,8 +215,10 @@ export class HuntHud {
   private chart(w: World): void {
     const g = this.map.clear();
     const land = w.land!;
-    const [x0, y0] = [VIEW.w - 14 - MAP.r, this.top + 180];
     const R = MAP.r;
+    const [x0, y0] = this.side
+      ? [this.side.right - 40 - R, this.top + R + 6]
+      : [VIEW.w - 14 - R, this.top + 180];
     g.fillStyle(0x05060c, 0.8).fillCircle(x0, y0, R + 4);
     g.fillStyle(land.biome.map, 0.5).fillCircle(x0, y0, R);
     const k = R / MAP.far;
@@ -261,20 +279,37 @@ export class HuntHud {
     const w = run.world;
     const top = w.hunt!.top;
     let at = w.land!.tier;
-    put(text(scene, cx, 150, t('hunt.lands'), 38, CSS.cyan, { title: true, stroke: 7, max: 480 }));
+    // Dikte her şey alt alta; yatayda solda diyarın resmi, sağda bekçisi
+    const { cx, wide } = VIEW;
+    const L = wide
+      ? { title: 44, x: cx - 440, y: 84, w: 880, h: 318, px: cx - 196, py: 184, ph: 168, name: 312, lv: 350 }
+      : { title: 150, x: cx - 246, y: 196, w: 492, h: 420, px: cx, py: 306, ph: 172, name: 436, lv: 472 };
+    const F = wide
+      ? {
+          x: cx + 288,
+          y: 168,
+          size: 130,
+          ix: cx + 288,
+          iy: 318,
+          wrap: 280,
+          go: [cx + 130, 456],
+          back: [cx - 190, 456],
+        }
+      : { x: cx - 176, y: 546, size: 84, ix: cx + 46, iy: 540, wrap: 330, go: [cx, 676], back: [cx, 764] };
+    put(text(scene, cx, L.title, t('hunt.lands'), 38, CSS.cyan, { title: true, stroke: 7, max: 480 }));
     const g = put(scene.add.graphics());
-    plate(g, cx - 246, 196, 492, 420, 0x0a0e1e, 0x39cdf0, { cut: 16, line: 2.5, alpha: 0.96 });
-    const pic = put(scene.add.image(cx, 306, '__DEFAULT').setVisible(false));
-    const shade = put(scene.add.rectangle(cx, 306, 468, 172, 0x04050b, 0.7));
-    const name = put(text(scene, cx, 436, '', 29, '#ffffff', { title: true, stroke: 6 }));
-    const lv = put(text(scene, cx, 472, '', 18, CSS.gold, { stroke: 5 }));
-    const info = put(text(scene, cx + 46, 540, '', 17, CSS.ink, { stroke: 4, ox: 0.5, wrap: 330 }));
+    plate(g, L.x, L.y, L.w, L.h, 0x0a0e1e, 0x39cdf0, { cut: 16, line: 2.5, alpha: 0.96 });
+    const pic = put(scene.add.image(L.px, L.py, '__DEFAULT').setVisible(false));
+    const shade = put(scene.add.rectangle(L.px, L.py, 468, L.ph, 0x04050b, 0.7));
+    const name = put(text(scene, L.px, L.name, '', 29, '#ffffff', { title: true, stroke: 6 }));
+    const lv = put(text(scene, L.px, L.lv, '', 18, CSS.gold, { stroke: 5 }));
+    const info = put(text(scene, F.ix, F.iy, '', 17, CSS.ink, { stroke: 4, ox: 0.5, wrap: F.wrap }));
     let face: Phaser.GameObjects.Image | null = null;
     const go = put(
       button(
         scene,
-        cx,
-        676,
+        F.go[0],
+        F.go[1],
         360,
         74,
         t('hunt.go'),
@@ -293,7 +328,7 @@ export class HuntHud {
       const paint = (): void => {
         if (!pic.active) return;
         pic.setVisible(scene.textures.exists(key));
-        if (pic.visible) pic.setTexture(key).setDisplaySize(468, 172);
+        if (pic.visible) pic.setTexture(key).setDisplaySize(468, L.ph);
       };
       void picture(scene, key)
         .then(paint)
@@ -321,7 +356,7 @@ export class HuntHud {
             }`,
       );
       face?.destroy();
-      face = portrait(scene, boss, 84).setPosition(cx - 176, 546);
+      face = portrait(scene, boss, F.size).setPosition(F.x, F.y);
       if (lock) face.setTint(0x05060c).setTintMode(Phaser.TintModes.FILL);
       put(face);
       go.setAlpha(lock ? 0.4 : 1);
@@ -339,9 +374,14 @@ export class HuntHud {
       at = n;
       show();
     };
-    const left = put(button(scene, cx - 218, 306, 54, 70, '‹', () => step(-1), { size: 36 }));
-    const right = put(button(scene, cx + 218, 306, 54, 70, '›', () => step(1), { size: 36 }));
-    put(button(scene, cx, 764, 220, 54, t('set.back'), () => run.closeLands(), { tone: 'dim', size: 20 }));
+    const left = put(button(scene, L.px - 218, L.py, 54, 70, '‹', () => step(-1), { size: 36 }));
+    const right = put(button(scene, L.px + 218, L.py, 54, 70, '›', () => step(1), { size: 36 }));
+    put(
+      button(scene, F.back[0], F.back[1], 220, wide ? 74 : 54, t('set.back'), () => run.closeLands(), {
+        tone: 'dim',
+        size: 20,
+      }),
+    );
     show();
   }
 
@@ -349,12 +389,16 @@ export class HuntHud {
   shop(put: <T extends Phaser.GameObjects.GameObject>(o: T) => T): void {
     const { scene, run } = this;
     const w = run.world;
-    put(text(scene, cx, 118, t('hunt.shop'), 36, CSS.gold, { title: true, stroke: 7, max: 480 }));
-    const purse = put(text(scene, cx + 14, 164, '', 24, CSS.gold, { title: true, stroke: 5 }));
-    const coin = put(icon(scene, cx, 164, 'gem_3', 1.4));
+    const { cx, wide } = VIEW;
+    const top = wide ? 48 : 118;
+    put(text(scene, cx, top, t('hunt.shop'), 36, CSS.gold, { title: true, stroke: 7, max: 480 }));
+    const purse = put(text(scene, cx + 14, top + 46, '', 24, CSS.gold, { title: true, stroke: 5 }));
+    const coin = put(icon(scene, cx, top + 46, 'gem_3', 1.4));
+    // Dikte iki, yatayda üç sütun
+    const cols = wide ? 3 : 2;
     const cells = ESS.map((id, i) => {
-      const x = cx + ((i % 2) - 0.5) * 252;
-      const y = 270 + Math.floor(i / 2) * 136;
+      const x = cx + ((i % cols) - (cols - 1) / 2) * (wide ? 262 : 252);
+      const y = (wide ? 196 : 270) + Math.floor(i / cols) * 136;
       const look = ESS_LOOK[id];
       const g = scene.add.graphics();
       plate(g, -121, -62, 242, 124, 0x0b0f1e, look.color, { cut: 12, line: 2 });
@@ -399,17 +443,19 @@ export class HuntHud {
       });
     };
     show();
-    put(button(scene, cx, 700, 300, 66, t('pause.resume'), () => run.closeLands(), { size: 25 }));
+    put(
+      button(scene, cx, wide ? 462 : 700, 300, 66, t('pause.resume'), () => run.closeLands(), { size: 25 }),
+    );
   }
 
   /** Duraklatma ekranının üst yarısı: altı güç ve etkileri. */
-  powers(put: <T extends Phaser.GameObjects.GameObject>(o: T) => T): number {
+  powers(put: <T extends Phaser.GameObjects.GameObject>(o: T) => T, cx: number, up: number): number {
     const { scene } = this;
     const w = this.run.world;
     const h = w.hunt!;
     ESS.forEach((id, i) => {
       const x = cx + ((i % 2) - 0.5) * 252;
-      const y = 236 + Math.floor(i / 2) * 76;
+      const y = 236 + up + Math.floor(i / 2) * 76;
       const look = ESS_LOOK[id];
       const g = put(scene.add.graphics());
       plate(g, x - 121, y - 34, 242, 68, 0x0b0f1e, look.color, { cut: 10, line: 1.6 });
@@ -424,6 +470,6 @@ export class HuntHud {
       );
       put(text(scene, x + 110, y - 15, String(h.sl[i]), 21, '#ffffff', { ox: 1, title: true }));
     });
-    return 446;
+    return 446 + up;
   }
 }

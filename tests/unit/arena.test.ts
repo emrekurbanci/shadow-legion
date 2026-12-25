@@ -530,10 +530,17 @@ describe('Arena dilleri', () => {
 
 describe('Ekran ölçüsü', () => {
   it('uzun telefonu, tableti ve yatay ekranı boşluksuz doldurur', () => {
-    expect(logicalSize(540, 960)).toEqual({ w: 540, h: 960 });
-    expect(logicalSize(412, 915)).toEqual({ w: 540, h: 1200 });
-    expect(logicalSize(1848, 2960)).toEqual({ w: 599, h: 960 });
-    expect(logicalSize(1280, 720)).toEqual({ w: 1707, h: 960 });
+    expect(logicalSize(540, 960)).toEqual({ w: 540, h: 960, wide: false });
+    expect(logicalSize(412, 915)).toEqual({ w: 540, h: 1200, wide: false });
+    expect(logicalSize(1848, 2960)).toEqual({ w: 599, h: 960, wide: false });
+  });
+
+  it('yatayda ayrı sahne kullanır: yazılar 800x450 pencerede de okunur', () => {
+    expect(logicalSize(1280, 720)).toEqual({ w: 960, h: 540, wide: true });
+    expect(logicalSize(800, 450)).toEqual({ w: 960, h: 540, wide: true });
+    expect(logicalSize(1480, 805)).toEqual({ w: 993, h: 540, wide: true });
+    expect(logicalSize(1024, 768)).toEqual({ w: 960, h: 720, wide: true });
+    expect(logicalSize(915, 412)).toEqual({ w: 1199, h: 540, wide: true });
   });
 });
 

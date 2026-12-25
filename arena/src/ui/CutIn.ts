@@ -3,7 +3,6 @@ import { BAND, FILM } from '../art/film';
 import { CSS, VIEW } from '../config';
 import { fit, style, text, titled } from './kit';
 
-const cx = VIEW.w / 2;
 const H = 226;
 const WIDE = 2100;
 const out = (k: number): number => 1 - Math.pow(1 - Math.max(0, Math.min(1, k)), 3);
@@ -40,7 +39,7 @@ export class CutIn {
       .setOrigin(0.5);
     this.sub = text(scene, 0, 0, '', 20, CSS.ink, { stroke: 6 });
     this.box = scene.add
-      .container(cx, 404, [
+      .container(VIEW.cx, VIEW.wide ? 232 : 404, [
         this.bg,
         this.pic,
         this.wind,
@@ -51,6 +50,7 @@ export class CutIn {
         this.sub,
       ])
       .setRotation(-0.1)
+      .setScale(VIEW.wide ? 0.68 : 1)
       .setVisible(false);
   }
 
@@ -66,7 +66,7 @@ export class CutIn {
       .setText(titled(name))
       .setColor(ult ? '#eafcff' : '#ffe3d2')
       .setShadow(0, 0, ult ? '#1fc8ff' : '#ff3a1a', 20, true, true);
-    fit(this.name, VIEW.w - 50);
+    fit(this.name, VIEW.wide ? 900 : VIEW.w - 50);
     this.sub.setText(sub).setColor(ult ? '#9beeff' : '#ffb08a');
   }
 

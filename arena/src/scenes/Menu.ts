@@ -13,8 +13,6 @@ import { giftReady } from './Goals';
 import { hasFilm, warmFilm } from './Story';
 import { fmt, isTouch, safeTop, uiCamera, view } from '../ui/view';
 
-const cx = VIEW.w / 2;
-
 /** Alınabilecek kalıcı güç var mı (Demirhane düğmesindeki nokta). */
 export const canForge = (): boolean =>
   FORGE.some((f, i) => save.forge[f.id] < f.max && save.gold >= forgeCost(i, save.forge[f.id]));
@@ -22,11 +20,12 @@ export const canForge = (): boolean =>
 /** Sağ üstte altın. */
 export function purse(scene: Phaser.Scene): Phaser.GameObjects.Text {
   const y = 34 + safeTop();
+  const R = VIEW.wide ? view.right : VIEW.w;
   const g = scene.add.graphics();
-  const tx = text(scene, VIEW.w - 28, y, String(save.gold), 21, CSS.gold, { ox: 1 });
+  const tx = text(scene, R - 28, y, String(save.gold), 21, CSS.gold, { ox: 1 });
   const w = tx.width + 58;
-  plate(g, VIEW.w - 14 - w, y - 19, w, 38, 0x0b0f1e, 0x7a5a24, { cut: 9, alpha: 0.85 });
-  icon(scene, VIEW.w - w + 6, y, 'gem_3', 1.25);
+  plate(g, R - 14 - w, y - 19, w, 38, 0x0b0f1e, 0x7a5a24, { cut: 9, alpha: 0.85 });
+  icon(scene, R - w + 6, y, 'gem_3', 1.25);
   return tx;
 }
 
@@ -61,6 +60,21 @@ export class MenuScene extends Phaser.Scene {
       // Manzara ekranın ölçüsüne göre kurulur: ekran dönünce baştan
       if (w * h !== size) this.scene.restart();
     });
+    // İlk koşu doğrudan başlar; sonrasında yer ve mod seçilir
+    const fight = (): void => {
+      if (save.runs === 0) startRun(this);
+      else this.scene.start('Modes');
+    };
+    if (VIEW.wide) this.landscape(fight);
+    else this.portrait(fight);
+    purse(this);
+    this.input.keyboard?.once('keydown-ENTER', fight);
+    this.input.keyboard?.once('keydown-SPACE', fight);
+  }
+
+  /** Dikte: başlık üstte, şövalye ortada, düğmeler altta. */
+  private portrait(fight: () => void): void {
+    const { cx } = VIEW;
     // Uzun ekranda alttaki grup aşağı iner, şövalye büyür
     const low = view.bottom - VIEW.h;
     this.night = new Night(this, -20);
@@ -71,36 +85,55 @@ export class MenuScene extends Phaser.Scene {
     fade(shade, cx - 1200, 560 + low, 2400, 190, 0x04050b, 0, 0.95);
     shade.fillStyle(0x04050b, 0.95).fillRect(cx - 1200, 750 + low, 2400, 240);
     fade(shade, cx - 1200, view.top - 10, 2400, 250, 0x04050b, 0.86, 0);
+    this.logo(cx, 88 + safeTop(), 62, VIEW.w - 24);
+    this.lines(cx, 704 + low, 510);
+    this.buttons(cx, 772 + low, fight);
+  }
 
-    // Başlık
-    const top = 88 + safeTop();
-    const title = text(this, cx, top, 'SHADOWFALL', 62, '#eafcff', { title: true, stroke: 9 });
+  /** Yatayda: solda başlık ve düğmeler, sağda ayın önünde şövalye. */
+  private landscape(fight: () => void): void {
+    const { cx } = VIEW;
+    const x = Math.max(view.left + 270, cx - 252);
+    const at = cx + 226;
+    this.night = new Night(this, -20, at - cx);
+    this.hero = new Stand(this, at, view.bottom + 128, 338 * (view.h / 540), -10, 0.12);
+    this.fire = new Motes(this, 26, 0xff9a4a, 0, 26);
+    const shade = this.add.graphics();
+    if (this.game.renderer.type === Phaser.WEBGL)
+      shade
+        .fillGradientStyle(0x04050b, 0x04050b, 0x04050b, 0x04050b, 0.86, 0, 0.86, 0)
+        .fillRect(view.left - 4, view.top - 4, cx + 90 - view.left, view.h + 8);
+    fade(shade, cx - 1200, view.bottom - 90, 2400, 100, 0x04050b, 0, 0.7);
+    this.logo(x, 116, 66, 470);
+    this.lines(x, 236, 460);
+    this.buttons(x, 330, fight);
+  }
+
+  private logo(x: number, y: number, size: number, max: number): void {
+    const title = text(this, x, y, 'SHADOWFALL', size, '#eafcff', { title: true, stroke: 9 });
     title.setShadow(0, 0, '#1fc8ff', 22, true, true);
-    if (title.width > VIEW.w - 24) title.setScale((VIEW.w - 24) / title.width);
-    text(this, cx, top + 50, 'A  R  E  N  A', 28, CSS.gold, { title: true, stroke: 7 });
+    if (title.width > max) title.setScale(max / title.width);
+    text(this, x, y + 50, 'A  R  E  N  A', 28, CSS.gold, { title: true, stroke: 7 });
+  }
 
+  /** Rekor satırı; ilk açılışta nasıl oynandığı. */
+  private lines(x: number, y: number, max: number): void {
     const b = save.best;
-    if (save.runs > 0) {
-      const s = text(this, cx, 704 + low, t('menu.best', { t: fmt(b.t), k: b.kills }), 17, CSS.ink, {
+    if (save.runs === 0) {
+      text(this, x, y + 2, t(isTouch() ? 'menu.hintTouch' : 'menu.hintKeys'), 16, CSS.ink, {
         stroke: 5,
-        max: 460,
+        max,
       });
-      if (save.champ > 0)
-        text(this, cx, s.y - 26, t('menu.champ', { n: save.champ }), 16, CSS.gold, { stroke: 5, max: 460 });
-    } else
-      text(this, cx, 706 + low, t(isTouch() ? 'menu.hintTouch' : 'menu.hintKeys'), 16, CSS.ink, {
-        stroke: 5,
-        max: 510,
-      });
+      return;
+    }
+    text(this, x, y, t('menu.best', { t: fmt(b.t), k: b.kills }), 17, CSS.ink, { stroke: 5, max: 460 });
+    if (save.champ > 0)
+      text(this, x, y - 26, t('menu.champ', { n: save.champ }), 16, CSS.gold, { stroke: 5, max: 460 });
+  }
 
-    // İlk koşu doğrudan başlar; sonrasında yer ve mod seçilir
-    const fight = (): void => {
-      if (save.runs === 0) startRun(this);
-      else this.scene.start('Modes');
-    };
-    const go = button(this, cx, 772 + low, 380, 84, t('menu.play'), fight, { size: 36 });
+  private buttons(x: number, y: number, fight: () => void): void {
+    const go = button(this, x, y, 380, 84, t('menu.play'), fight, { size: 36 });
     this.tweens.add({ targets: go, scale: 1.035, duration: 720, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    const y = 880 + low;
     const to = (k: string) => (): void => void this.scene.start(k);
     const row = [
       ['ic_edge', 'menu.forge', 'Forge', 'gold', canForge()],
@@ -109,11 +142,8 @@ export class MenuScene extends Phaser.Scene {
       ['ic_gear', 'menu.settings', 'Settings', 'dim', false],
     ] as const;
     row.forEach(([ic, key, scene, tone, dot], i) =>
-      tile(this, cx + (i - 1.5) * 126, y, 118, 78, ic, t(key), to(scene), { tone, dot }),
+      tile(this, x + (i - 1.5) * 126, y + 108, 118, 78, ic, t(key), to(scene), { tone, dot }),
     );
-    purse(this);
-    this.input.keyboard?.once('keydown-ENTER', fight);
-    this.input.keyboard?.once('keydown-SPACE', fight);
   }
 
   update(time: number, ms: number): void {

@@ -15,7 +15,6 @@ import { giftReady } from './Goals';
 import { KIND } from './Hud';
 import { canForge, prepare, startRun } from './Menu';
 
-const cx = VIEW.w / 2;
 export interface ResultData {
   run: RunResult;
   picks: number[];
@@ -26,6 +25,9 @@ export interface ResultData {
 /** Koşu sonu: ne oldu, ne açıldı, sıradaki hedefe ne kaldı. */
 export class ResultsScene extends Phaser.Scene {
   private bg!: Backdrop;
+  /** Sonuç sütununun ortası ve yukarı kayması */
+  private cx = 0;
+  private up = 0;
 
   constructor() {
     super('Results');
@@ -40,17 +42,21 @@ export class ResultsScene extends Phaser.Scene {
     const gold$ = r.champion || r.done || r.mode === 'hunt';
     const title =
       r.mode === 'hunt' ? 'res.hunt' : r.done ? 'hud.timeup' : r.champion ? 'res.champ' : 'res.dead';
+    // Yatayda solda sonuç ve düğmeler, sağda açılanlar ve sıradaki hedefler
+    const { wide } = VIEW;
+    const cx = (this.cx = wide ? VIEW.cx - 232 : VIEW.cx);
+    const up = (this.up = wide ? 14 : 0);
     const moon = r.tally?.moon ?? 0;
     const mode = d.day ? t('mode.day') : t(`mode.${r.mode}`);
-    text(this, cx, 36, moon ? `${mode}  ·  ${t('moon.name', { n: moon })}` : mode, 16, CSS.dim, {
+    text(this, cx, 36 - up, moon ? `${mode}  ·  ${t('moon.name', { n: moon })}` : mode, 16, CSS.dim, {
       title: true,
       stroke: 5,
       max: 500,
     });
-    text(this, cx, 78, t(title), 44, gold$ ? CSS.gold : CSS.blood, {
+    text(this, cx, 78 - up, t(title), wide ? 40 : 44, gold$ ? CSS.gold : CSS.blood, {
       title: true,
       stroke: 8,
-      max: VIEW.w - 40,
+      max: 480,
     });
 
     // Modun ölçüsü büyük, gerisi üç kutuda
@@ -69,11 +75,11 @@ export class ResultsScene extends Phaser.Scene {
       boss: [all.boss, all.time, all.kills, all.level],
       fury: [all.kills, all.time, all.level, all.combo],
     }[r.mode];
-    text(this, cx, 150, big[1], 60, '#ffffff', { title: true, stroke: 8 });
+    text(this, cx, 150 - up * 1.4, big[1], 60, '#ffffff', { title: true, stroke: 8 });
     text(
       this,
       cx,
-      191,
+      191 - up * 1.4,
       spoils?.record ? t('res.record') : t(big[0]),
       16,
       spoils?.record ? CSS.gold : CSS.dim,
@@ -82,11 +88,12 @@ export class ResultsScene extends Phaser.Scene {
       },
     );
     boxes.forEach(([k, v], i) => {
-      const x = cx + (i - 1) * 164;
+      const x = cx + (i - 1) * (wide ? 156 : 164);
+      const y = 212 - up * 1.4;
       const g = this.add.graphics();
-      plate(g, x - 76, 212, 152, 64, 0x0b0f1e, 0x3a4470, { cut: 9, alpha: 0.9 });
-      text(this, x, 234, v, 26, CSS.ink, { title: true });
-      text(this, x, 261, t(k), 13, CSS.dim, { max: 140 });
+      plate(g, x - 76, y, 152, 64, 0x0b0f1e, 0x3a4470, { cut: 9, alpha: 0.9 });
+      text(this, x, y + 22, v, 26, CSS.ink, { title: true });
+      text(this, x, y + 49, t(k), 13.5, CSS.dim, { max: 140 });
     });
     this.purse(r.gold, spoils?.bonus ?? 0);
     const y = this.opened(d);
@@ -99,10 +106,19 @@ export class ResultsScene extends Phaser.Scene {
       if (d.day) this.scene.start('Run', { day: true });
       else void prepare(this).then(() => this.scene.isActive() && startRun(this));
     };
-    button(this, cx, 786, 400, 78, t(r.mode === 'hunt' ? 'res.back' : 'res.again'), again, {
-      size: 29,
-      wait: 0.6,
-    });
+    button(
+      this,
+      cx,
+      wide ? 406 : 786,
+      400,
+      wide ? 72 : 78,
+      t(r.mode === 'hunt' ? 'res.back' : 'res.again'),
+      again,
+      {
+        size: 29,
+        wait: 0.6,
+      },
+    );
     const row = [
       ['ic_edge', 'menu.forge', 'Forge', 'gold', canForge()],
       ['ic_soul', 'menu.souls', 'Souls', 'cyan', (spoils?.souls.length ?? 0) > 0],
@@ -110,10 +126,20 @@ export class ResultsScene extends Phaser.Scene {
       ['ic_gate', 'res.menu', 'Menu', 'dim', false],
     ] as const;
     row.forEach(([ic, key, scene, tone, dot], i) =>
-      tile(this, cx + (i - 1.5) * 126, 888, 118, 76, ic, t(key), () => this.scene.start(scene), {
-        tone,
-        dot,
-      }),
+      tile(
+        this,
+        cx + (i - 1.5) * (wide ? 120 : 126),
+        wide ? 490 : 888,
+        wide ? 112 : 118,
+        76,
+        ic,
+        t(key),
+        () => this.scene.start(scene),
+        {
+          tone,
+          dot,
+        },
+      ),
     );
     this.time.delayedCall(600, () => {
       this.input.keyboard?.once('keydown-ENTER', again);
@@ -123,10 +149,12 @@ export class ResultsScene extends Phaser.Scene {
 
   /** Altın sayacı; hedef ve görev ödülleri ayrıca yazılır. */
   private purse(gold: number, bonus: number): void {
+    const { cx } = this;
+    const y = 290 - this.up * 1.3;
     const g = this.add.graphics();
-    plate(g, cx - 160, 290, 320, 54, 0x2a1d0f, 0xe9b64f, { cut: 12, alpha: 0.94 });
-    const num = text(this, cx + 14, 317, '0', 29, CSS.gold, { title: true });
-    const ic = icon(this, cx - 30, 317, 'gem_3', 1.5);
+    plate(g, cx - 160, y, 320, 54, 0x2a1d0f, 0xe9b64f, { cut: 12, alpha: 0.94 });
+    const num = text(this, cx + 14, y + 27, '0', 29, CSS.gold, { title: true });
+    const ic = icon(this, cx - 30, y + 27, 'gem_3', 1.5);
     const place = (): void => void ic.setX(cx - num.width / 2 - 10);
     const n = { v: 0 };
     this.tweens.add({
@@ -143,14 +171,16 @@ export class ResultsScene extends Phaser.Scene {
     });
     place();
     if (!bonus) return;
-    const b = text(this, cx + 150, 356, `${t('res.bonus')} +${bonus}`, 15, CSS.gold, { ox: 1, stroke: 5 });
+    const b = text(this, cx + 150, y + 66, `${t('res.bonus')} +${bonus}`, 15, CSS.gold, { ox: 1, stroke: 5 });
     b.setAlpha(0);
-    this.tweens.add({ targets: b, alpha: 1, y: 352, delay: 1000, duration: 260 });
+    this.tweens.add({ targets: b, alpha: 1, y: y + 62, delay: 1000, duration: 260 });
   }
 
   /** Bu koşuda açılanlar: ruhlar, kartlar, modlar, yerler. Hiçbiri yoksa koşunun kartları. */
   private opened(d: ResultData): number {
     const s = d.spoils;
+    const cx = VIEW.wide ? VIEW.cx + 236 : VIEW.cx;
+    const dy = VIEW.wide ? -330 : 0;
     const list: { im: () => Phaser.GameObjects.Image; name: string; edge: number; lv?: number }[] = [];
     // En özel olan başta: ruh, Kızıl Ay, sonra yer, mod ve kartlar
     for (const { id, n } of s?.souls ?? [])
@@ -175,22 +205,22 @@ export class ResultsScene extends Phaser.Scene {
       const own = CARDS.map((c, i) => [c, d.picks[i]] as const).filter(([, k]) => k > 0);
       own.slice(0, 16).forEach(([c, k], i) => {
         const row = Math.min(8, own.length - Math.floor(i / 8) * 8);
-        const x = cx + ((i % 8) - (row - 1) / 2) * 58;
-        const y = 398 + Math.floor(i / 8) * 58;
+        const x = cx + ((i % 8) - (row - 1) / 2) * 57;
+        const y = 398 + dy + Math.floor(i / 8) * 58;
         const g = this.add.graphics();
         plate(g, x - 25, y - 25, 50, 50, 0x0b0f1e, KIND[c.kind][0], { cut: 7, line: 1.5 });
         icon(this, x, y - 2, `ic_${c.id}`, 0.62);
         text(this, x + 17, y + 16, String(k), 13, '#fff', { stroke: 4 });
       });
-      return own.length > 8 ? 512 : 456;
+      return (own.length > 8 ? 512 : 456) + dy;
     }
-    text(this, cx, 384, t('res.new'), 18, CSS.gold, { title: true, stroke: 5 });
+    text(this, cx, 384 + dy, t('res.new'), 18, CSS.gold, { title: true, stroke: 5 });
     const shown = list.slice(0, 5);
-    const W = Math.min(120, 496 / shown.length - 7);
+    const W = Math.min(120, (VIEW.wide ? 460 : 496) / shown.length - 7);
     shown.forEach((q, i) => {
       const g = this.add.graphics();
       plate(g, -W / 2, -56, W, 112, 0x12162a, q.edge, { cut: 10, line: 2.5 });
-      const c = this.add.container(cx + (i - (shown.length - 1) / 2) * (W + 7), 458, [
+      const c = this.add.container(cx + (i - (shown.length - 1) / 2) * (W + 7), 458 + dy, [
         g,
         q.im(),
         text(this, 0, 36, q.name, 13.5, '#ffffff', { wrap: W - 10, max: W - 8 }),
@@ -213,26 +243,32 @@ export class ResultsScene extends Phaser.Scene {
         onStart: () => play(i ? 'buy' : 'chest'),
       });
     });
-    return 530;
+    return 530 + dy;
   }
 
   /** En yakın hedefler: bir koşu daha için sebep. */
   private next(y: number): void {
-    const n = Math.min(3, Math.floor((738 - y) / 66));
+    const n = Math.min(3, Math.floor(((VIEW.wide ? 536 : 738) - y) / 66));
     const list = nearest(save, n);
     if (!list.length) return;
-    text(this, 24, y + 8, t('res.next'), 16, CSS.cyan, { title: true, ox: 0, stroke: 4 });
+    const x = VIEW.wide ? VIEW.cx + 12 : 20;
+    const W = VIEW.wide ? 456 : 500;
+    const R = x + W - 14;
+    text(this, x + 4, y + 8, t('res.next'), 16, CSS.cyan, { title: true, ox: 0, stroke: 4 });
     list.forEach(({ q, v, k }, i) => {
       const yy = y + 52 + i * 66;
       const g = this.add.graphics();
-      plate(g, 20, yy - 29, 500, 59, 0x0b0f1e, q.give.gold ? 0x4a5482 : 0xe9b64f, { cut: 10, alpha: 0.93 });
+      plate(g, x, yy - 29, W, 59, 0x0b0f1e, q.give.gold ? 0x4a5482 : 0xe9b64f, { cut: 10, alpha: 0.93 });
       const [frame, s] = rewardIcon(q);
-      this.add.existing(icon(this, 52, yy, frame, s * 0.66)).setScale(SCALE[frame] * s * 0.66);
-      text(this, 86, yy - 12, t(`goal.${q.m}`, { n: goalN(q) }), 15.5, '#ffffff', { ox: 0, max: 300 });
+      this.add.existing(icon(this, x + 32, yy, frame, s * 0.66)).setScale(SCALE[frame] * s * 0.66);
+      text(this, x + 66, yy - 12, t(`goal.${q.m}`, { n: goalN(q) }), 15.5, '#ffffff', {
+        ox: 0,
+        max: W - 200,
+      });
       const left = q.n - v;
       text(
         this,
-        506,
+        R,
         yy - 13,
         t('goals.left', { n: q.m === 'time' ? fmt(Math.ceil(left)) : Math.ceil(left) }),
         14.5,
@@ -242,7 +278,7 @@ export class ResultsScene extends Phaser.Scene {
           max: 116,
         },
       );
-      text(this, 506, yy + 3, rewardName(q), 12.5, q.give.gold ? CSS.dim : CSS.cyan, { ox: 1, max: 200 });
+      text(this, R, yy + 3, rewardName(q), 13.5, q.give.gold ? CSS.dim : CSS.cyan, { ox: 1, max: 200 });
       const bar = this.add.graphics();
       const m = { k: 0 };
       this.tweens.add({
@@ -253,7 +289,7 @@ export class ResultsScene extends Phaser.Scene {
         ease: 'Cubic.out',
         onUpdate: () => {
           bar.clear();
-          meter(bar, 86, yy + 15, 418, 7, m.k, k > 0.8 ? 0xffc83a : 0x39cdf0);
+          meter(bar, x + 66, yy + 15, W - 82, 7, m.k, k > 0.8 ? 0xffc83a : 0x39cdf0);
         },
       });
     });

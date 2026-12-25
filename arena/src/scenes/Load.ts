@@ -24,14 +24,14 @@ export class LoadScene extends Phaser.Scene {
 
   create(): void {
     uiCamera(this);
-    const cx = VIEW.w / 2;
-    text(this, cx, 430, 'SHADOWFALL', 46, CSS.cyan, { title: true });
-    text(this, cx, 474, 'ARENA', 22, CSS.dim, { title: true });
+    const { cx, cy } = VIEW;
+    text(this, cx, cy - 50, 'SHADOWFALL', 46, CSS.cyan, { title: true });
+    text(this, cx, cy - 6, 'ARENA', 22, CSS.dim, { title: true });
     const g = this.add.graphics();
     const bar = (k: number): void => {
       g.clear();
-      g.fillStyle(0x12182c, 1).fillRect(cx - 110, 522, 220, 5);
-      g.fillStyle(0x39cdf0, 1).fillRect(cx - 110, 522, 220 * k, 5);
+      g.fillStyle(0x12182c, 1).fillRect(cx - 110, cy + 42, 220, 5);
+      g.fillStyle(0x39cdf0, 1).fillRect(cx - 110, cy + 42, 220 * k, 5);
     };
     bar(0);
     // İlk kez gelen doğrudan dövüşe girer: dünya ilk dokunuşu bekler

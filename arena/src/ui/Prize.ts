@@ -5,9 +5,6 @@ import { CARDS, CSS, VIEW } from '../config';
 import { t } from '../i18n';
 import { icon, plate, text } from './kit';
 
-const cx = VIEW.w / 2;
-const TOP = 210;
-
 /** İkramiyeli sandığın açılışı: sandık sarsılır, patlar, kartlar tek tek döner. */
 export class Prize {
   readonly parts: Phaser.GameObjects.GameObject[] = [];
@@ -29,24 +26,29 @@ export class Prize {
     private readonly close: () => void,
   ) {
     const n = got.length;
+    const { cx, cy, wide } = VIEW;
+    const x = wide ? cx - 270 : cx;
+    const TOP = wide ? 290 : 210;
     const keep = <T extends Phaser.GameObjects.GameObject>(o: T): T => {
       this.parts.push(o);
       return o;
     };
-    const dim = keep(scene.add.rectangle(cx, VIEW.h / 2, 2400, 1240, 0x04050b, 0.8).setInteractive());
+    const dim = keep(scene.add.rectangle(cx, cy, 2400, 1240, 0x04050b, 0.8).setInteractive());
     dim.on('pointerdown', () => this.tap());
-    this.rays = keep(icon(scene, cx, TOP, 'star', 9).setTint(0xffc83a).setAlpha(0));
-    this.glow = keep(icon(scene, cx, TOP, 'light', 1.6).setTint(0xffb03a).setAlpha(0.7));
-    this.box = keep(icon(scene, cx, TOP, 'gem_4', 2.6));
+    this.rays = keep(icon(scene, x, TOP, 'star', 9).setTint(0xffc83a).setAlpha(0));
+    this.glow = keep(icon(scene, x, TOP, 'light', 1.6).setTint(0xffb03a).setAlpha(0.7));
+    this.box = keep(icon(scene, x, TOP, 'gem_4', 2.6));
     this.title = keep(
-      text(scene, cx, 98, t(n >= 5 ? 'prize.five' : 'prize.three'), 38, CSS.gold, {
+      text(scene, x, wide ? 116 : 98, t(n >= 5 ? 'prize.five' : 'prize.three'), 38, CSS.gold, {
         title: true,
         stroke: 7,
-        max: VIEW.w - 40,
+        max: wide ? 400 : 500,
       }).setAlpha(0),
     );
     const H = n >= 5 ? 84 : 104;
     const W = 448;
+    const rx = wide ? cx + 226 : cx;
+    const y0 = wide ? cy - ((n - 1) * (H + 10)) / 2 : 366;
     got.forEach((ci, i) => {
       const c = ci >= 0 ? CARDS[ci] : null;
       const id = c?.id ?? 'heal';
@@ -54,7 +56,7 @@ export class Prize {
       const g = scene.add.graphics();
       plate(g, -W / 2, -H / 2, W, H, fill, edge, { cut: 14, line: 3 });
       const lv = levels[i];
-      const row = scene.add.container(cx, 366 + i * (H + 10), [
+      const row = scene.add.container(rx, y0 + i * (H + 10), [
         g,
         icon(scene, -W / 2 + 50, 0, `ic_${id}`, n >= 5 ? 0.95 : 1.12),
         text(scene, -W / 2 + 102, -14, t(`card.${id}.name`), 22, ink, { title: true, ox: 0, max: W - 200 }),
@@ -75,7 +77,7 @@ export class Prize {
       this.rows.push(keep(row.setAlpha(0)));
     });
     this.tip = keep(
-      text(scene, cx, 366 + n * (H + 10) + 6, t('prize.tap'), 17, CSS.dim, { stroke: 4 }),
+      text(scene, x, wide ? 470 : y0 + n * (H + 10) + 6, t('prize.tap'), 17, CSS.dim, { stroke: 4 }),
     ).setAlpha(0);
   }
 

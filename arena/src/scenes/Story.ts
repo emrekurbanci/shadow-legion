@@ -6,7 +6,6 @@ import { persist, save } from '../save';
 import { style, text, wrap } from '../ui/kit';
 import { safeTop, uiCamera, view } from '../ui/view';
 
-const cx = VIEW.w / 2;
 const FILES = import.meta.glob<string>('../assets/film/*.{mp4,mp3}', {
   eager: true,
   query: '?url',
@@ -55,7 +54,8 @@ const TITLE_AT = 26.6;
 const TITLE_MS = 2500;
 
 /** Dik ekranda dik, yatay ekranda yatay film. */
-const filmOf = (k: Kind): string | undefined => FILES[`../assets/film/${k}_${view.w > 700 ? 'l' : 'p'}.mp4`];
+const filmOf = (k: Kind): string | undefined =>
+  FILES[`../assets/film/${k}_${view.span > 700 ? 'l' : 'p'}.mp4`];
 const scoreOf = (k: Kind): string | undefined => FILES[`../assets/film/${k}.mp3`];
 export const hasFilm = (k: Kind): boolean => filmOf(k) !== undefined;
 /** Film sırası gelmeden tarayıcı önbelleğine iner. */
@@ -89,17 +89,18 @@ export class StoryScene extends Phaser.Scene {
 
   create(d: StoryData): void {
     this.info = d;
+    const { cx, cy } = VIEW;
     this.wait = 0;
     this.said = '';
     this.finger = -1;
     this.phase = 'wait';
     setMood('off');
-    this.add.rectangle(cx, VIEW.h / 2, 2400, 1240, 0x000000);
+    this.add.rectangle(cx, cy, 2400, 1240, 0x000000);
 
     const url = filmOf(d.kind);
     const sound = scoreOf(d.kind);
     this.score = sound ? new Score(sound) : null;
-    this.film = this.add.video(cx, VIEW.h / 2).setVisible(false);
+    this.film = this.add.video(cx, cy).setVisible(false);
     this.film.on('created', this.cover, this);
     this.film.once('complete', this.over, this);
     this.film.once('error', this.finish, this);
@@ -110,7 +111,7 @@ export class StoryScene extends Phaser.Scene {
         ...style(24, '#fff8ef'),
         fontStyle: '600',
         align: 'center',
-        wordWrap: wrap(480),
+        wordWrap: wrap(VIEW.wide ? 760 : 480),
         lineSpacing: 5,
         stroke: '#05040a',
         strokeThickness: 7,
@@ -118,15 +119,9 @@ export class StoryScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setAlpha(0);
     this.line.setShadow(0, 2, 'rgba(0,0,0,0.9)', 10, true, true);
-    this.dots = text(this, cx, VIEW.h / 2, '', 30, CSS.dim);
-    this.white = this.add
-      .rectangle(cx, VIEW.h / 2, 2400, 1240, 0xffffff)
-      .setAlpha(0)
-      .setDepth(5);
-    this.black = this.add
-      .rectangle(cx, VIEW.h / 2, 2400, 1240, 0x000000)
-      .setAlpha(0)
-      .setDepth(8);
+    this.dots = text(this, cx, cy, '', 30, CSS.dim);
+    this.white = this.add.rectangle(cx, cy, 2400, 1240, 0xffffff).setAlpha(0).setDepth(5);
+    this.black = this.add.rectangle(cx, cy, 2400, 1240, 0x000000).setAlpha(0).setDepth(8);
 
     const skip = text(this, 0, 0, `${tr('story.skip')}  »`, 19, CSS.ink, { ox: 1, stroke: 5 })
       .setDepth(9)
@@ -145,7 +140,7 @@ export class StoryScene extends Phaser.Scene {
     skip.on('pointerup', onSkip);
     uiCamera(this, (w) => {
       skip.setPosition(cx + w / 2 - 6, safeTop() + 40);
-      this.line.setY(view.bottom - 122);
+      this.line.setY(view.bottom - (VIEW.wide ? 66 : 122));
       this.cover();
     });
     // Koşudan basılı gelen parmak kalkınca film atlamasın
@@ -222,7 +217,7 @@ export class StoryScene extends Phaser.Scene {
     a.setShadow(0, 0, '#1fc8ff', 26, true, true);
     if (a.width > VIEW.w - 20) a.setScale((VIEW.w - 20) / a.width);
     const b = text(this, 0, 40, 'A  R  E  N  A', 30, CSS.gold, { title: true, stroke: 7 });
-    const title = this.add.container(cx, 460, [a, b]).setScale(1.16);
+    const title = this.add.container(VIEW.cx, VIEW.cy - 20, [a, b]).setScale(1.16);
     this.tweens.add({ targets: title, scale: 1, duration: TITLE_MS, ease: 'Cubic.out' });
     this.time.delayedCall(TITLE_MS, () => this.finish());
   }

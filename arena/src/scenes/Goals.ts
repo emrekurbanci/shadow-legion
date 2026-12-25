@@ -6,14 +6,15 @@ import { ALL_QUESTS, claimQuests, dayOf, GIFTS, questValue, takeGift, turnDay } 
 import { claim, doneGoal, GOALS, nearest, pending, valueOf, type Goal } from '../meta/goals';
 import { persist, save } from '../save';
 import { backdrop, type Backdrop } from '../ui/backdrop';
-import { button, icon, meter, plate, text } from '../ui/kit';
+import { backButton, button, icon, meter, plate, text } from '../ui/kit';
 import { rewardIcon, rewardName } from '../ui/reward';
 import { goalN } from '../ui/Toast';
 import { fmt } from '../ui/view';
 import { purse } from './Menu';
 
-const cx = VIEW.w / 2;
 const PER = 5;
+/** Sağdaki (dikte alttaki) hedef satırının eni */
+const rowW = (): number => (VIEW.wide ? 420 : 500);
 
 /** Günün hediyesi, günlük görevler ve uzun hedefler. */
 export class GoalsScene extends Phaser.Scene {
@@ -36,14 +37,19 @@ export class GoalsScene extends Phaser.Scene {
     persist();
     this.bg = backdrop(this, 0.74);
     purse(this);
-    text(this, 24, 40, t('goals.title'), 34, CSS.gold, { title: true, stroke: 7, ox: 0, max: 330 });
+    if (VIEW.wide)
+      text(this, VIEW.cx, 40, t('goals.title'), 34, CSS.gold, { title: true, stroke: 7, max: 330 });
+    else text(this, 24, 40, t('goals.title'), 34, CSS.gold, { title: true, stroke: 7, ox: 0, max: 330 });
     this.today();
     this.list();
-    button(this, cx, 912, 260, 54, t('set.back'), () => this.scene.start('Menu'), { tone: 'dim', size: 20 });
+    backButton(this, t('set.back'), 912, () => this.scene.start('Menu'), { w: 260, h: 54, size: 20 });
     this.input.keyboard?.once('keydown-ESC', () => this.scene.start('Menu'));
   }
 
   private today(): void {
+    // Levha tek parça çizilir, sonra yerine kayar: dikte üstte, yatayda solda
+    const from = this.children.length;
+    const cx = 270;
     const g = this.add.graphics();
     plate(g, 20, 72, 500, 330, 0x0d1122, 0xe9b64f, { cut: 14, alpha: 0.95 });
     text(this, 38, 96, t('goals.today'), 18, '#ffdf9a', { title: true, ox: 0, max: 200 });
@@ -94,6 +100,9 @@ export class GoalsScene extends Phaser.Scene {
       icon(this, 499, y + 5, 'gem_3', 0.9).setAlpha(ok ? 0.4 : 1);
     });
     text(this, cx, 388, t('goals.all', { n: ALL_QUESTS }), 13.5, CSS.dim, { max: 460 });
+    if (!VIEW.wide) return;
+    for (const o of this.children.list.slice(from) as Phaser.GameObjects.Image[])
+      o.setPosition(o.x - 12, o.y + 22);
   }
 
   /** Önce en yakınlar, sonra ötekiler, en sonda bitenler. */
@@ -104,34 +113,50 @@ export class GoalsScene extends Phaser.Scene {
     const all = [...near, ...open, ...done];
     const pages = Math.ceil(all.length / PER);
     this.page = (this.page + pages) % pages;
-    text(this, 24, 428, t('goals.count', { a: done.length, b: GOALS.length }), 16, CSS.gold, { ox: 0 });
-    all.slice(this.page * PER, this.page * PER + PER).forEach((q, i) => this.row(q, 486 + i * 78));
+    // Dikte levhanın altında, yatayda sağında
+    const { wide } = VIEW;
+    const x0 = wide ? 528 : 20;
+    const W = rowW();
+    text(this, x0 + 4, wide ? 84 : 428, t('goals.count', { a: done.length, b: GOALS.length }), 16, CSS.gold, {
+      ox: 0,
+      stroke: 4,
+    });
+    const step = wide ? 74 : 78;
+    all
+      .slice(this.page * PER, this.page * PER + PER)
+      .forEach((q, i) => this.row(q, x0, (wide ? 136 : 486) + i * step));
     const go = (d: number): void => void this.scene.restart({ page: this.page + d });
-    button(this, 66, 866, 84, 48, '‹', () => go(-1), { size: 28 });
-    button(this, VIEW.w - 66, 866, 84, 48, '›', () => go(1), { size: 28 });
-    text(this, cx, 866, `${this.page + 1} / ${pages}`, 17, CSS.dim);
+    const y = wide ? 500 : 866;
+    button(this, x0 + 46, y, 84, 48, '‹', () => go(-1), { size: 28 });
+    button(this, x0 + W - 46, y, 84, 48, '›', () => go(1), { size: 28 });
+    text(this, x0 + W / 2, y, `${this.page + 1} / ${pages}`, 17, CSS.dim);
   }
 
-  private row(q: Goal, y: number): void {
+  private row(q: Goal, x: number, y: number): void {
     const ok = doneGoal(save, q.id);
+    const W = rowW();
+    const R = x + W - 18;
     const g = this.add.graphics();
     const edge = ok ? 0x2f6a48 : q.give.gold ? 0x4a5482 : 0xe9b64f;
-    plate(g, 20, y - 35, 500, 70, ok ? 0x0c1a16 : 0x0d1122, edge, { cut: 10, alpha: 0.95 });
+    plate(g, x, y - 35, W, 70, ok ? 0x0c1a16 : 0x0d1122, edge, { cut: 10, alpha: 0.95 });
     const [frame, k] = rewardIcon(q);
-    icon(this, 56, y, frame, k * 0.72).setAlpha(ok ? 0.5 : 1);
-    text(this, 94, y - 15, t(`goal.${q.m}`, { n: goalN(q) }), 16.5, ok ? '#8df0ae' : '#ffffff', {
+    icon(this, x + 36, y, frame, k * 0.72).setAlpha(ok ? 0.5 : 1);
+    text(this, x + 74, y - 15, t(`goal.${q.m}`, { n: goalN(q) }), 16.5, ok ? '#8df0ae' : '#ffffff', {
       ox: 0,
-      max: 412,
+      max: W - 88,
     });
-    text(this, 94, y + 9, rewardName(q), 13.5, q.give.gold ? CSS.gold : CSS.cyan, { ox: 0, max: 250 });
+    text(this, x + 74, y + 9, rewardName(q), 13.5, q.give.gold ? CSS.gold : CSS.cyan, {
+      ox: 0,
+      max: W - 200,
+    });
     if (ok) {
-      text(this, 502, y + 9, '✓', 18, '#8df0ae', { ox: 1 });
+      text(this, R, y + 9, '✓', 18, '#8df0ae', { ox: 1 });
       return;
     }
     const v = Math.min(q.n, valueOf(q.m, save));
-    meter(g, 94, y + 21, 408, 6, v / q.n, q.give.gold ? 0x8a5cff : 0xe9b64f);
+    meter(g, x + 74, y + 21, W - 92, 6, v / q.n, q.give.gold ? 0x8a5cff : 0xe9b64f);
     const a = q.m === 'time' ? `${fmt(v)} / ${fmt(q.n)}` : `${Math.floor(v)} / ${q.n}`;
-    text(this, 502, y + 7, a, 14, CSS.dim, { ox: 1 });
+    text(this, R, y + 7, a, 14, CSS.dim, { ox: 1 });
   }
 
   update(time: number): void {
