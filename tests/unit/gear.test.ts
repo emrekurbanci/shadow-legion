@@ -1,0 +1,364 @@
+import { describe, expect, it } from 'vitest';
+import { E } from '../../arena/src/config';
+import {
+  AFFIXES,
+  BAG_MAX,
+  bonusOf,
+  chestCost,
+  EXTRA,
+  fuse,
+  fuseAll,
+  GEAR,
+  GEARED,
+  mainOf,
+  makeItem,
+  mates,
+  newBag,
+  nextFuse,
+  openChest,
+  parseBag,
+  powerOf,
+  RARE,
+  rollRarity,
+  scoreOf,
+  slotCost,
+  SLOTS,
+  slotOf,
+  stash,
+  strip,
+  SURE,
+  TOP,
+  wear,
+  type Bag,
+  type GearId,
+  type Item,
+} from '../../arena/src/gear';
+import { dicts } from '../../arena/src/i18n';
+import { newSave, parseSave } from '../../arena/src/save';
+import { hurt, strike } from '../../arena/src/sim/combat';
+import { spawnAt } from '../../arena/src/sim/enemies';
+import { EV } from '../../arena/src/sim/events';
+import { World, type Setup } from '../../arena/src/sim/World';
+import { Rng } from '../../src/systems/Rng';
+
+const DT = 1 / 60;
+const it0 = (id: GearId, r = 0): Item => ({ id, r, a: [] });
+/** Sürüsüz arena; verilen eşyalar kuşanılmış */
+function field(worn: Item[], set: Setup = {}): World {
+  const w = new World(3, {
+    ...set,
+    gear: { worn: SLOTS.map((_, s) => worn.find((q) => slotOf(q) === s) ?? null), lv: [0, 0, 0, 0] },
+  });
+  w.nextBoss = w.nextElite = w.nextRush = w.nextGold = Infinity;
+  w.spawnAcc = -1e9;
+  return w;
+}
+const run = (w: World, sec: number, ix = 0, iy = 0): void => {
+  for (let i = 0; i < sec * 60; i++) w.step(DT, ix, iy);
+};
+const seen = (w: World, kind: number): boolean => {
+  for (let i = 0; i < w.ev.count; i++) if (w.ev.kind[i] === kind) return true;
+  return false;
+};
+
+describe('Eşyalar: kurallar', () => {
+  it('her yuvada üç eşya; ek özellikler nadirlik kadar ve birbirinden farklı', () => {
+    expect(GEAR).toHaveLength(12);
+    for (let s = 0; s < 4; s++) expect(GEAR.filter((g) => g.slot === s)).toHaveLength(3);
+    const rng = new Rng(1);
+    for (let i = 0; i < 300; i++) {
+      const it = makeItem(rng, i % (TOP + 1));
+      expect(it.a).toHaveLength(EXTRA[it.r]);
+      expect(new Set(it.a).size).toBe(it.a.length);
+    }
+    for (const g of GEAR) expect(g.v).toHaveLength(RARE.length);
+  });
+
+  it('kadim yerden düşmez; şans iyi olanların payını büyütür', () => {
+    const rng = new Rng(2);
+    const count = (luck: number): number[] => {
+      const n = [0, 0, 0, 0, 0, 0];
+      for (let i = 0; i < 6000; i++) n[rollRarity(rng, 'boss', luck)]++;
+      return n;
+    };
+    const [a, b] = [count(0), count(10)];
+    expect(a[TOP] + b[TOP]).toBe(0);
+    expect(a[2]).toBeGreaterThan(a[4]);
+    expect(b[3] + b[4]).toBeGreaterThan((a[3] + a[4]) * 1.5);
+  });
+
+  it('boş yuvaya kendiliğinden kuşanılır; dolu çantada altına döner', () => {
+    const b = newBag();
+    expect(stash(b, it0('moon'))).toBe('worn');
+    expect(stash(b, it0('fang', 3))).toBe('bag');
+    expect(b.list[0].n).toBe(true);
+    while (b.list.length < BAG_MAX) stash(b, it0('storm'));
+    expect(stash(b, it0('storm'))).toBe('sold');
+    expect(b.list).toHaveLength(BAG_MAX);
+    wear(b, b.list[0]);
+    expect(b.worn[0]).toMatchObject({ id: 'fang', r: 3 });
+    expect(b.worn[0]!.n).toBeUndefined();
+    expect(b.list).toHaveLength(BAG_MAX);
+    strip(b, 0);
+    expect(b.worn[0]).toBeNull();
+  });
+
+  it('üç eşya bir üstünü yapar: aynı yuva ve nadirlik, eski özellikler kalır', () => {
+    const rng = new Rng(4);
+    const b = newBag();
+    const main = makeItem(rng, 2, 'thorn');
+    const old = [...main.a];
+    b.list = [main, it0('bastion', 2), it0('moon', 2), it0('spirit', 1)];
+    expect(fuse(b, main, rng)).toBe(false);
+    b.list.push(it0('spirit', 2));
+    expect(mates(b, main)).toHaveLength(2);
+    expect(fuse(b, main, rng)).toBe(true);
+    expect(main.r).toBe(3);
+    expect(main.a.slice(0, old.length)).toEqual(old);
+    expect(main.a).toHaveLength(EXTRA[3]);
+    expect(b.list.map((q) => q.id).sort()).toEqual(['moon', 'spirit', 'thorn']);
+    const top = it0('eye', TOP);
+    b.list = [top, it0('eye', TOP), it0('eye', TOP)];
+    expect(fuse(b, top, rng)).toBe(false);
+  });
+
+  it('hepsini birleştir: kuşanılan harcanmaz, yükselir; geriye üçlü kalmaz, değer yitmez', () => {
+    const rng = new Rng(5);
+    const worth = (b: Bag): number =>
+      [...b.list, ...b.worn].reduce((a, q) => a + (q ? Math.pow(3, q.r) : 0), 0);
+    for (let k = 0; k < 40; k++) {
+      const b = newBag();
+      for (let i = 0; i < 40; i++) stash(b, makeItem(rng, rollRarity(rng, 'foe')));
+      const [was, held] = [worth(b), [...b.worn]];
+      const out = fuseAll(b, rng);
+      expect(worth(b)).toBe(was);
+      expect(b.worn).toEqual(held);
+      expect(nextFuse(b)).toBeNull();
+      expect(out.length).toBeGreaterThan(0);
+      for (const q of out) expect(b.list.includes(q) || b.worn.includes(q)).toBe(true);
+    }
+  });
+
+  it('sandık: onuncusu en az destansı; bedeli gün içinde artar', () => {
+    const rng = new Rng(6);
+    const b = newBag();
+    let dry = 0;
+    for (let i = 0; i < 400; i++) {
+      dry = openChest(b, rng).r >= 3 ? 0 : dry + 1;
+      expect(dry).toBeLessThan(SURE);
+    }
+    expect(openChest(b, rng, 3).r).toBeGreaterThanOrEqual(3);
+    expect(chestCost(3)).toBeGreaterThan(chestCost(0));
+    expect(slotCost(10)).toBeGreaterThan(slotCost(9));
+  });
+
+  it('etki toplamı: ana değer, eşyanın gücü ve ekler; yuva seviyesi ana değeri büyütür', () => {
+    const it: Item = { id: 'moon', r: 3, a: ['crit', 'regen'] };
+    const b = bonusOf([it, null, it0('shade', 1), null], [0, 9, 0, 0]);
+    expect(b.dmg).toBeCloseTo(0.23);
+    expect(b.moon).toBeCloseTo(1.5);
+    expect(b.crit).toBeCloseTo(0.03);
+    expect(b.regen).toBeCloseTo(0.4);
+    expect(b.shade).toBeCloseTo(0.05);
+    expect(b.hp).toBe(0);
+    expect(mainOf(it, 25)).toBe(46);
+    expect(scoreOf(it, 5)).toBeGreaterThan(scoreOf(it));
+    expect(scoreOf(it0('moon', 4))).toBeGreaterThan(scoreOf(it));
+  });
+
+  it('kayıt: gidip gelir, bozuk eşya atılır, yanlış yuvadaki sökülür', () => {
+    const s = newSave();
+    s.gear.list = [{ id: 'eye', r: 2, a: ['gold'], n: true }];
+    s.gear.worn[1] = it0('thorn', 4);
+    s.gear.lv = [3, 0, 0, 1];
+    const back = parseSave(JSON.stringify(s));
+    expect(back.gear).toEqual(s.gear);
+    const bad = parseBag({
+      list: [null, 7, { id: 'yok', r: 1 }, { id: 'coin', r: 99, a: ['gold', 'gold', 'x'] }],
+      worn: [it0('eye', 1), { id: 'thorn', r: -4 }],
+      lv: ['a', -3, 1e9],
+      since: NaN,
+    });
+    expect(bad.list).toEqual([{ id: 'coin', r: TOP, a: ['gold'] }]);
+    expect(bad.worn).toEqual([null, it0('thorn', 0), null, null]);
+    expect(bad.lv.every((n) => n >= 0 && n <= 25)).toBe(true);
+    expect(parseBag(undefined)).toEqual(newBag());
+    expect(parseSave('{"gold":5}').gear).toEqual(newBag());
+  });
+
+  it('her eşyanın, nadirliğin ve yuvanın adı var', () => {
+    for (const g of GEAR) {
+      expect(dicts.tr).toHaveProperty([`gear.${g.id}`]);
+      expect(dicts.tr[`gear.${g.id}.d` as keyof typeof dicts.tr]).toContain('{v}');
+    }
+    for (const r of RARE) expect(dicts.tr).toHaveProperty([`rare.${r.id}`]);
+    for (const s of SLOTS) expect(dicts.tr).toHaveProperty([`slot.${s}`]);
+    expect(AFFIXES.length).toBeGreaterThanOrEqual(12);
+  });
+});
+
+describe('Eşyalar: sahada', () => {
+  it('eşyasız şövalye eskisi gibi; kuşanınca hasar, can ve hız artar', () => {
+    const a = new World(1);
+    const b = field([it0('fang', 3), it0('thorn', 3), it0('hunter', 3), it0('tear', 3)]);
+    expect(a.st.dmg).toBe(1);
+    expect(a.p.maxHp).toBe(100);
+    expect(b.st.dmg).toBeCloseTo(1.23);
+    expect(b.p.maxHp).toBe(142);
+    expect(b.st.spd / a.st.spd).toBeCloseTo(1.06);
+    expect(b.st.ultDmg).toBeGreaterThan(a.st.ultDmg);
+    expect(b.xpMul / a.xpMul).toBeCloseTo(1.15);
+  });
+
+  it('düşen eşya alınır, boş yuvaya takılır ve hemen işler', () => {
+    const w = field([]);
+    w.loose(w.p.x + 200, w.p.y, 'foe');
+    expect(w.finds).toHaveLength(1);
+    expect(w.loot).toHaveLength(0);
+    run(w, 3, 1, 0);
+    expect(w.loot).toEqual(w.finds);
+    const it = w.finds[0];
+    expect(w.worn[slotOf(it)]).toEqual(it);
+    expect(w.st.g[it.id]).toBeGreaterThan(0);
+  });
+
+  it('ilk eşyası olmayana ilk şampiyon kesin bırakır; süreyi dolduran da bir eşya alır', () => {
+    for (let s = 0; s < 12; s++) {
+      const w = new World(s, { gear: { worn: [null, null, null, null], lv: [0, 0, 0, 0], first: true } });
+      strike(w, spawnAt(w, E.imp, 60, 0, true)!, 1e6, 1, 0, 0);
+      expect(w.finds).toHaveLength(1);
+    }
+    const f = new World(1, { mode: 'fury' });
+    f.t = 179.9;
+    f.p.safe = 99;
+    run(f, 0.5);
+    expect(f.done).toBe(true);
+    expect(f.loot.length).toBeGreaterThan(0);
+  });
+
+  it('Kale Zırhı bir darbeyi keser, sonra dolması beklenir', () => {
+    const w = field([it0('bastion', 2)]);
+    const hp = w.p.hp;
+    expect(hurt(w, 10, E.imp)).toBe(false);
+    expect(w.p.hp).toBe(hp);
+    expect(w.guardT).toBe(powerOf(it0('bastion', 2)));
+    w.p.inv = 0;
+    expect(hurt(w, 10, E.imp)).toBe(true);
+    expect(w.p.hp).toBeLessThan(hp);
+    run(w, 21);
+    expect(w.guardT).toBeLessThanOrEqual(0);
+  });
+
+  it('Gölge Botu bazı darbeleri boşa çıkarır; Diken Zırhı darbeyi çevreye döndürür', () => {
+    const w = field([it0('shade', TOP)]);
+    let slip = 0;
+    for (let i = 0; i < 2000; i++) {
+      w.p.inv = 0;
+      w.p.hp = 1e6;
+      if (!hurt(w, 1, E.imp)) slip++;
+    }
+    expect(slip / 2000).toBeGreaterThan(0.11);
+    expect(slip / 2000).toBeLessThan(0.19);
+
+    const q = field([it0('thorn', 2)]);
+    q.p.slashCd = 1e9;
+    const e = spawnAt(q, E.brute, q.p.x + 70, q.p.y)!;
+    e.enter = 0;
+    e.hp = e.maxHp = 1e6;
+    e.dmg = 0;
+    run(q, DT);
+    hurt(q, 1, E.imp);
+    run(q, DT);
+    expect(1e6 - e.hp).toBeCloseTo(q.st.slashDmg * 2.7, 0);
+  });
+
+  it('Ruh Zırhı azalan canı bir kez toplar; Kurt Dişi leşle can verir', () => {
+    const w = field([it0('spirit', 3), it0('fang', TOP)]);
+    w.p.hp = w.p.maxHp * 0.2;
+    run(w, DT * 2);
+    expect(w.p.hp / w.p.maxHp).toBeCloseTo(0.56, 1);
+    expect(seen(w, EV.MEND)).toBe(true);
+    w.p.hp = w.p.maxHp * 0.2;
+    run(w, DT * 2);
+    expect(w.p.hp / w.p.maxHp).toBeLessThan(0.25);
+    const hp = w.p.hp;
+    for (let i = 0; i < powerOf(it0('fang', TOP)); i++) strike(w, spawnAt(w, E.imp, 500, 500)!, 1e6, 1, 0, 0);
+    expect(w.p.hp - hp).toBeCloseTo(w.p.maxHp * GEARED.fangHeal, 0);
+  });
+
+  it('Kızıl Göz boss ve şampiyona, Ay Kılıcı ve Fırtına Palası çevreye işler', () => {
+    const w = field([it0('eye', 4)]);
+    const hit = (elite: boolean): number => {
+      const e = spawnAt(w, E.imp, 300, 300, elite)!;
+      e.hp = 1e6;
+      strike(w, e, 100, 1, 0, 0);
+      const d = 1e6 - e.hp;
+      w.enemies.release(e);
+      return d;
+    };
+    expect(hit(true) / hit(false)).toBeCloseTo(1.35);
+
+    const waves = field([it0('moon', 3)]);
+    const e = spawnAt(waves, E.brute, waves.p.x + 60, waves.p.y)!;
+    e.enter = 0;
+    e.hp = e.maxHp = 1e7;
+    let n = 0;
+    for (let i = 0; i < 60 * 8; i++) {
+      waves.p.hp = waves.p.maxHp;
+      waves.step(DT, 0, 0);
+      if (seen(waves, EV.WAVE)) n++;
+      waves.ev.clear();
+    }
+    expect(n).toBeGreaterThanOrEqual(2);
+
+    const bolts = field([it0('storm', TOP)]);
+    bolts.st.crit = 1;
+    const b = spawnAt(bolts, E.brute, bolts.p.x + 60, bolts.p.y)!;
+    b.enter = 0;
+    b.hp = b.maxHp = 1e7;
+    let m = 0;
+    for (let i = 0; i < 60 * 8; i++) {
+      bolts.p.hp = bolts.p.maxHp;
+      bolts.step(DT, 0, 0);
+      if (seen(bolts, EV.BOLT)) m++;
+      bolts.ev.clear();
+    }
+    expect(m).toBeGreaterThan(1);
+  });
+
+  it('Rüzgâr Botu atılınca savuruşu hızlandırır; Ejder Gözyaşı ultiyi', () => {
+    const slashes = (dash: boolean): number => {
+      const w = field([it0('gale', TOP)]);
+      const e = spawnAt(w, E.brute, w.p.x + 60, w.p.y)!;
+      e.enter = 0;
+      e.hp = e.maxHp = 1e7;
+      e.spd = 0;
+      if (dash) w.galeT = 99;
+      let n = 0;
+      for (let i = 0; i < 60 * 10; i++) {
+        w.p.hp = w.p.maxHp;
+        w.step(DT, 0, 0);
+        if (seen(w, EV.SLASH) || seen(w, EV.FINISH)) n++;
+        w.ev.clear();
+      }
+      return n;
+    };
+    expect(slashes(true) / slashes(false)).toBeGreaterThan(1.25);
+    const [a, b] = [field([]), field([it0('tear', 2)])];
+    a.charge(1);
+    b.charge(1);
+    expect(b.ult / a.ult).toBeCloseTo(1.17);
+  });
+
+  it('Açık Dünya: mühür, bekçi ve sandıktan düşen eşya kampa dönünce yitmez', () => {
+    const w = new World(5, { mode: 'hunt' });
+    w.loose(900, 900, 'foe');
+    w.home();
+    expect(w.loot).toHaveLength(1);
+    const hp = w.p.maxHp;
+    w.wear([null, it0('bastion', TOP), null, null], [0, 10, 0, 0]);
+    expect(w.p.maxHp).toBeGreaterThan(hp);
+    w.wear([null, null, null, null], [0, 10, 0, 0]);
+    expect(w.st.g.bastion).toBe(0);
+  });
+});

@@ -24,3 +24,37 @@ export async function loadSlash(scene: Phaser.Scene): Promise<void> {
   );
   tex.add(WAVE_FRAME, 0, 0, SIZE * 2, 256, 256);
 }
+
+const OWN = 'slash_own';
+/** Kuşanılan kılıcın renginde iz: ışığı aynı kalır, yalnız rengi değişir. `color` yoksa Ula'nın kendi izi. */
+export function ownSlash(scene: Phaser.Scene, color: number | null): string {
+  if (color === null) return SLASH_KEY;
+  const from = scene.textures.get(SLASH_KEY);
+  const src = from.getSourceImage() as HTMLImageElement;
+  const { width: w, height: h } = src;
+  const fresh = !scene.textures.exists(OWN);
+  const tex = fresh
+    ? scene.textures.createCanvas(OWN, w, h)!
+    : (scene.textures.get(OWN) as Phaser.Textures.CanvasTexture);
+  const c = tex.getContext();
+  c.globalCompositeOperation = 'copy';
+  c.drawImage(src, 0, 0);
+  c.globalCompositeOperation = 'color';
+  c.fillStyle = `#${color.toString(16).padStart(6, '0')}`;
+  c.fillRect(0, 0, w, h);
+  // Altın kahverengiye, kızıl bordoya kaçmasın: ara tonlar kendi rengiyle aydınlanır
+  c.globalCompositeOperation = 'screen';
+  c.globalAlpha = 0.75;
+  c.drawImage(tex.canvas, 0, 0);
+  c.globalAlpha = 1;
+  c.globalCompositeOperation = 'destination-in';
+  c.drawImage(src, 0, 0);
+  c.globalCompositeOperation = 'source-over';
+  tex.refresh();
+  if (fresh)
+    for (const n of from.getFrameNames()) {
+      const f = from.get(n);
+      tex.add(n, 0, f.cutX, f.cutY, f.cutWidth, f.cutHeight);
+    }
+  return OWN;
+}

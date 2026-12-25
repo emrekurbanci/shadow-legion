@@ -448,6 +448,31 @@ const FX = {
   alert: [0.5, () => tone('square', 660, 990, 0.09, 0.035)],
   goal: [0.4, () => [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, 0.34, 0.13, i * 0.075))],
   // ---- ara sahneler ----
+  // ---- eşyalar ----
+  drop: [
+    0.15,
+    () => {
+      [1175, 1568, 2349].forEach((f, i) => tone('sine', f, f * 1.01, 0.5 - i * 0.08, 0.07, i * 0.07));
+      noise(0.4, 0.09, 2500, 9000, 'bandpass', 0, undefined, 1.8);
+    },
+  ],
+  item: [
+    0.15,
+    () => {
+      [392, 523, 659, 988].forEach((f, i) => tone('triangle', f, f, 0.32, 0.13, i * 0.045));
+      tone('sine', 150, 70, 0.14, 0.2);
+      noise(0.08, 0.14, 4200, 1800, 'highpass');
+    },
+  ],
+  guard: [
+    0.2,
+    () => {
+      tone('triangle', 1320, 1240, 0.5, 0.12);
+      tone('sine', 660, 620, 0.55, 0.12);
+      noise(0.12, 0.3, 5200, 1400, 'highpass');
+    },
+  ],
+
   click: [0.03, () => tone('triangle', 440, 660, 0.05, 0.12)],
   buy: [0.1, () => [392, 587, 784].forEach((f, i) => tone('triangle', f, f, 0.24, 0.13, i * 0.05))],
 } satisfies Record<string, [number, () => void]>;
@@ -517,6 +542,11 @@ const MAP: Partial<Record<number, Sfx>> = {
   [EV.PULSE]: 'pulse',
   [EV.HATCH]: 'hatch',
   [EV.RIFT]: 'rift',
+  [EV.FALLEN]: 'drop',
+  [EV.ITEM]: 'item',
+  [EV.GUARD]: 'guard',
+  [EV.SLIP]: 'leap',
+  [EV.MEND]: 'revive',
 };
 
 export function playEvents(ev: EventBuf): void {

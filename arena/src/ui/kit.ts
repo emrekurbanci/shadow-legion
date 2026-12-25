@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { ATLAS, SCALE } from '../art/atlas';
+import { ATLAS, HOME, SCALE } from '../art/atlas';
 import { play } from '../audio';
 import { CSS, VIEW } from '../config';
 import { getLang, latin, noSpaces } from '../i18n';
@@ -171,7 +171,7 @@ export function button(
   const size = o.size ?? 24;
   if (o.icon) {
     const k = (o.iconScale ?? 1) * SCALE[o.icon];
-    const im = scene.add.image(0, 0, ATLAS, o.icon).setScale(k);
+    const im = scene.add.image(0, 0, HOME[o.icon] ?? ATLAS, o.icon).setScale(k);
     c.add(im);
     if (label) {
       const t = text(scene, 0, 0, label, size, ink, { title: true, max: w - im.displayWidth - 34 });
@@ -239,7 +239,7 @@ export function icon(
   name: string,
   scale = 1,
 ): Phaser.GameObjects.Image {
-  return scene.add.image(x, y, ATLAS, name).setScale(SCALE[name] * scale);
+  return scene.add.image(x, y, HOME[name] ?? ATLAS, name).setScale(SCALE[name] * scale);
 }
 
 /** Küçük menü karosu: üstte simge, altta ad; `dot` yeni bir şey var demektir. */

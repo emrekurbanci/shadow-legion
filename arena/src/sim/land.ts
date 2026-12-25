@@ -1,5 +1,6 @@
 import { Rng } from '../../../src/systems/Rng';
 import { DROP, E, ENEMIES, SPAWN, XP, type EnemyId } from '../config';
+import { FALL } from '../gear';
 import {
   baseLevel,
   BIOMES,
@@ -474,6 +475,7 @@ export class Land {
     const lk = this.gain(this.levelAt(s.x, s.y));
     for (let k = 0; k < 8; k++) dropAt(w, 3, s.x, s.y + 30, Math.ceil(3 * this.goldK(this.level)), 130);
     for (let k = 0; k < 6; k++) dropGem(w, s.x, s.y + 20, 6 * lk, true, 120);
+    w.loose(s.x, s.y + 40, 'foe', FALL.seal);
     w.ev.push(EV.SEAL, s.x, s.y, n);
     if (n === this.seals.length && this.lair.state === 'shut') this.lair.state = 'ready';
   }
@@ -561,12 +563,14 @@ export class Land {
       const g = (def.gold ?? 40) * this.goldK(e.lv);
       for (let i = 0; i < 10; i++) dropAt(w, 3, e.x, e.y, Math.ceil(g / 10), 170);
       dropAt(w, 4, e.x + 10, e.y, w.chest(3), 40);
+      w.loose(e.x, e.y + 14, 'boss');
       return;
     }
     if (e.type === E.gold) {
       const g = (def.gold ?? 40) * this.goldK(e.lv);
       for (let i = 0; i < 10; i++) dropAt(w, 3, e.x, e.y, Math.ceil(g / 10), 150);
       dropAt(w, 4, e.x, e.y, 3, 40);
+      w.loose(e.x, e.y + 10, 'foe', FALL.gold);
       ring(w, e.x, e.y - 20, 210, 0xffd24a, 0.5);
       flash(w, e.x, e.y - 26, 4, 0xfff0b0, 0.3);
       w.tally.gold++;
@@ -576,6 +580,7 @@ export class Land {
       w.tally.elites++;
       for (let i = 0; i < 5; i++) dropGem(w, e.x, e.y, def.xp * 1.6 * k, true, 120);
       if (w.rng.next() < 0.18) dropAt(w, 4, e.x, e.y, w.chest(), 30);
+      w.loose(e.x, e.y + 10, 'foe', FALL.chief);
       for (let i = 0; i < 3; i++)
         dropAt(w, 3, e.x, e.y, Math.ceil((SPAWN.eliteGold / 3) * this.goldK(e.lv)), 110);
       return;
@@ -681,6 +686,7 @@ export class Land {
         for (let i = 0; i < 6; i++)
           dropAt(w, 5, b.x, b.y, (4 + w.rng.next() * 3) * this.gain(lv), 130, w.rng.int(ESS.length));
         if (w.rng.next() < 0.3) dropAt(w, 4, b.x, b.y + 20, w.chest(), 40);
+        w.loose(b.x, b.y + 30, 'foe', FALL.chest);
         sparks(w, b.x, b.y - 30, 0xffd24a, 22, 260, 1.2);
         ring(w, b.x, b.y - 10, 140, 0xffd24a, 0.45);
         w.tally.chests++;

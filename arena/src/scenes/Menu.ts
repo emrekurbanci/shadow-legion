@@ -10,6 +10,7 @@ import { playtime, portal } from '../portal';
 import { save } from '../save';
 import { button, fade, icon, plate, text, tile } from '../ui/kit';
 import { Motes, Night, Stand } from '../ui/Night';
+import { bagNews } from './Bag';
 import { giftReady } from './Goals';
 import { hasFilm, warmFilm } from './Story';
 import { fmt, isTouch, safeTop, uiCamera, view } from '../ui/view';
@@ -169,13 +170,14 @@ export class MenuScene extends Phaser.Scene {
     this.tweens.add({ targets: go, scale: 1.035, duration: 720, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     const to = (k: string) => (): void => void this.scene.start(k);
     const row = [
+      ['g_bag', 'menu.bag', 'Bag', 'gold', bagNews()],
       ['ic_edge', 'menu.forge', 'Forge', 'gold', canForge()],
       ['ic_soul', 'menu.souls', 'Souls', 'cyan', false],
       ['ic_goal', 'menu.goals', 'Goals', 'cyan', save.runs > 0 && giftReady()],
       ['ic_gear', 'menu.settings', 'Settings', 'dim', false],
     ] as const;
     row.forEach(([ic, key, scene, tone, dot], i) =>
-      tile(this, x + (i - 1.5) * 126, y + 108, 118, 78, ic, t(key), to(scene), { tone, dot }),
+      tile(this, x + (i - 2) * 103, y + 108, 97, 78, ic, t(key), to(scene), { tone, dot }),
     );
   }
 

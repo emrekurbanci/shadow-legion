@@ -14,6 +14,7 @@ import { params } from '../params';
 import { loaded } from '../portal';
 import { save } from '../save';
 import { text } from '../ui/kit';
+import { loadGear } from '../ui/Gear';
 import { hero3dReady, preloadHero } from '../ui/Hero3D';
 import { uiCamera } from '../ui/view';
 
@@ -53,6 +54,7 @@ export class LoadScene extends Phaser.Scene {
       picture(this, 'lamps'),
       loadSlash(this),
       loadBands(this),
+      loadGear(this),
       picture(this, 'props'),
       ...(params.mode === 'hunt' ? [loadLand(this, biomeOf(save.hunt.at))] : []),
       ...['sky', 'city', 'cloud'].map((k) => picture(this, k)),

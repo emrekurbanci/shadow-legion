@@ -6,7 +6,7 @@ import { cel, dropMobs, loadAll, mobReady, mobScale } from '../art/mobs';
 import { FONT } from '../art/font';
 import { dropArenas, FLAT, FRONT, loadArena, STAGE } from '../art/pictures';
 import { TEX } from '../art/scenery';
-import { slashFrame, SLASH_KEY, SLASH_LEN, SLASH_R } from '../art/slash';
+import { ownSlash, slashFrame, SLASH_KEY, SLASH_LEN, SLASH_R } from '../art/slash';
 import { ARENAS, arenaNow, type ArenaDef } from '../arenas';
 import { play, playEvents, setMix, setMood, setPlace } from '../audio';
 import {
@@ -29,6 +29,7 @@ import {
   type BossId,
   type EnemyId,
 } from '../config';
+import { better, makeItem, RARE, SELL, stash, TOP } from '../gear';
 import { biomeOf, CHAIN, ESS, ESS_LOOK, essPrice, packsOf } from '../lands';
 import { FURY, MODE_IDS } from '../modes';
 import { params } from '../params';
@@ -42,7 +43,7 @@ import { roll, take } from '../sim/cards';
 import { castIds, duelOrder, FIRST_CAST, pickBosses, pickCast } from '../sim/cast';
 import { nearest, sweep } from '../sim/combat';
 import { nextBossId } from '../sim/enemies';
-import type { Enemy, Torch } from '../sim/entities';
+import type { Enemy, Gem, Torch } from '../sim/entities';
 import { EV } from '../sim/events';
 import { Rng } from '../../../src/systems/Rng';
 import { updateFx as stepFx } from '../sim/fx';
@@ -50,6 +51,7 @@ import type { ForgeLevels } from '../sim/stats';
 import { World, type Setup } from '../sim/World';
 import { Air } from '../ui/Air';
 import { Film } from '../ui/Film';
+import { gearFrame } from '../ui/Gear';
 import { Hazards } from '../ui/Hazards';
 import { Hero3D, hero3dReady } from '../ui/Hero3D';
 import { HeroView } from '../ui/HeroView';
@@ -103,6 +105,9 @@ export const INTRO_SEC = 1.75;
 /** Aynı anda görünen en çok karakter (düşman + şövalye + meşale); açık dünyada ağaçlar ve yıkıntılar da sayılır */
 const ACTORS = LIMITS.enemies + 16;
 const WILD_ACTORS = ACTORS + 90;
+/** Yerde aynı anda ışığıyla görünen eşya: resmi, zemindeki parıltısı ve halkası, göğe uzanan ışığı ve özü */
+const PRIZES = 8;
+type Prize = Record<'im' | 'glow' | 'tip' | 'beam' | 'core', Img>;
 /** Açık dünyada aynı anda yanan ışık */
 const WILD_LAMPS = 26;
 /** Açık dünya biraz uzaktan görünür: ufuk geniş olsun */
@@ -145,6 +150,9 @@ export class RunScene extends Phaser.Scene {
   private flames: Img[] = [];
   private lamps: Img[] = [];
   private gems: Img[] = [];
+  private prizes: Prize[] = [];
+  /** Kale Zırhı'nın kalkanı */
+  private bubble: Img[] = [];
   private hz!: Hazards;
   /** Ayna Şövalye: yalnız sırası yaklaşınca kurulur */
   private twin: Twin | null = null;
@@ -244,6 +252,8 @@ export class RunScene extends Phaser.Scene {
       'flames',
       'lamps',
       'gems',
+      'prizes',
+      'bubble',
       'fx',
       'arcs',
       'shards',
@@ -263,6 +273,7 @@ export class RunScene extends Phaser.Scene {
     this.twin = null;
     this.tidyT = -1;
     this.coming = '';
+    this.steel = '';
     this.world = new World(this.day?.seed ?? params.seed, this.setup(forge, mode));
     if (params.t > 0) this.world.t = params.t;
     if (low) this.lower();
@@ -273,6 +284,7 @@ export class RunScene extends Phaser.Scene {
     this.pools();
     void loadAll(this, this.herd());
     this.nextBoss();
+    this.polish();
 
     this.joy = new Joystick(this);
     const kb = this.input.keyboard;
@@ -324,6 +336,7 @@ export class RunScene extends Phaser.Scene {
       locked: dev || params.bot ? [] : lockedCards(save),
       noTwin: known !== undefined,
       ready: (type) => (type === E.twin ? this.twin !== null : mobReady(type)),
+      gear: this.outfit(),
     };
     if (mode === 'hunt') return { ...base, hunt: save.hunt };
     if (params.boss) base.bosses = [params.boss as BossId, ...base.bosses!.filter((b) => b !== params.boss)];
@@ -343,6 +356,67 @@ export class RunScene extends Phaser.Scene {
       start: this.day.start,
       mods: modsOf(this.day),
     };
+  }
+
+  /** Kuşam kayıttan; denemede linkteki nadirlikten gelir. */
+  private outfit(): Setup['gear'] {
+    if (params.gear >= 0) {
+      const rng = new Rng(7);
+      const r = Math.min(TOP, params.gear);
+      return {
+        worn: (['moon', 'bastion', 'gale', 'eye'] as const).map((id) => makeItem(rng, r, id)),
+        lv: [5, 5, 5, 5],
+      };
+    }
+    if (params.bot || params.power >= 0) return undefined;
+    const { worn, lv, got } = save.gear;
+    return { worn, lv, first: got === 0 };
+  }
+
+  /** Kılıcın rengi: namludaki rünler, hilal ve dalgalar kuşanılan kılıcın nadirliğinde parlar. */
+  private steel = '';
+  private polish(): void {
+    const it = this.world.worn[0];
+    const r = it && it.r > 0 ? it.r : 0;
+    if (this.steel === String(r)) return;
+    this.steel = String(r);
+    const color = r ? RARE[r].color : null;
+    const key = ownSlash(this, color);
+    for (const s of this.arcs) s.setTexture(key, slashFrame(0));
+    this.hz.own = key;
+    if (!(this.hero instanceof Hero3D)) return;
+    const { aura } = this.hero.model;
+    if (color === null) aura[0] = -1;
+    else [16, 8, 0].forEach((k, i) => (aura[i] = ((color >> k) & 255) / 255));
+  }
+
+  /** Alınan eşya hemen kayda geçer: sekme kapansa da yitmez. */
+  private found(i: number): void {
+    const it = this.world.finds[i];
+    const real = !params.bot && params.power < 0 && params.gear < 0;
+    let how: 'worn' | 'better' | 'bag' | 'sold' = 'bag';
+    if (real) {
+      const up = better(save.gear, it);
+      how = stash(save.gear, { ...it, a: [...it.a] });
+      if (how === 'sold') save.gold += SELL[it.r];
+      else if (how === 'bag' && up) how = 'better';
+      persist();
+    }
+    this.polish();
+    this.events.emit('item', it, how);
+  }
+  /** Çanta dövüşün üstünde açılır (kampta ve duraklatınca). */
+  openBag(): void {
+    this.keep();
+    this.scene.launch('Bag', { run: this });
+    this.scene.bringToTop('Bag');
+  }
+  /** Çanta kapandı: değişen kuşam sahaya yansır, alttaki pencere tazelenir. */
+  refitted(): void {
+    this.world.wear(save.gear.worn, save.gear.lv);
+    this.polish();
+    if (this.state === 'paused') this.events.emit('pause');
+    else if (this.state === 'lands') this.events.emit(this.shown);
   }
 
   /** Bu koşunun ya da bu diyarın sürüsü */
@@ -497,6 +571,21 @@ export class RunScene extends Phaser.Scene {
     const actors = this.wild ? WILD_ACTORS : ACTORS;
     this.shades = many(actors, 'shade', D.shade);
     this.gems = many(LIMITS.gems, 'gem_0', D.gem);
+    for (let i = 0; i < PRIZES; i++)
+      this.prizes.push({
+        glow: mk('light', D.glow + 0.2),
+        tip: mk('ring', D.glow + 0.3),
+        beam: mk('ray', D.fore + 0.04),
+        core: mk('ray', D.fore + 0.05),
+        im: this.add
+          .image(0, 0, 'gear', gearFrame({ id: 'moon', r: 0, a: [] }))
+          .setVisible(false)
+          .setDepth(D.fore + 0.06),
+      });
+    this.bubble = [
+      mk('light', D.blade + 0.1).setBlendMode(Phaser.BlendModes.ADD),
+      mk('ring', D.blade + 0.12).setBlendMode(Phaser.BlendModes.ADD),
+    ];
     this.heroShade = mk('shade', D.shade);
     this.back = many(actors, 'puff', D.back);
     this.hero = hero3dReady()
@@ -582,6 +671,7 @@ export class RunScene extends Phaser.Scene {
   };
 
   private key = (e: KeyboardEvent): void => {
+    if (this.scene.isActive('Bag')) return;
     const k = e.key.toLowerCase();
     if (this.state === 'cards') {
       const i = Number(k) - 1;
@@ -818,10 +908,15 @@ export class RunScene extends Phaser.Scene {
       day: this.day !== null,
       land: w.hunt?.top ?? 0,
       eaten: w.tally.eaten,
+      loot: w.loot,
     };
   }
   private result(): { run: RunResult; picks: number[]; spoils: Spoils | null; day: boolean; ad: boolean } {
     const w = this.world;
+    // Yerde kalan eşya da oyuncunundur
+    const n = w.loot.length;
+    w.gather();
+    for (const it of w.loot.slice(n)) this.found(w.finds.indexOf(it));
     const run = this.tab(tallyOf(w));
     // Botun ve geliştirme linklerinin sonucu kayda yazılmaz
     let spoils: Spoils | null = null;
@@ -1249,6 +1344,20 @@ export class RunScene extends Phaser.Scene {
           break;
         case EV.GROW:
           this.events.emit('grow', v);
+          break;
+        case EV.FALLEN:
+          // İyi eşya düştüğü an belli olur
+          if (v < 3) break;
+          play('goldIn');
+          this.stop = Math.max(this.stop, 0.08);
+          this.film.rush(0.4, 0.6, RARE[v].color);
+          this.punch = 0.05;
+          break;
+        case EV.ITEM:
+          this.found(v);
+          break;
+        case EV.GUARD:
+          this.shake(120, 0.004);
           break;
         case EV.LOOT:
           this.film.rush(0.3, 0.5, 0xffe08a);
@@ -1908,10 +2017,12 @@ export class RunScene extends Phaser.Scene {
 
   private drawLoot(t: number): void {
     const ga = this.world.gems.all;
+    let np = 0;
     for (let i = 0; i < ga.length; i++) {
       const g = ga[i];
       const s = this.gems[i];
-      if (!g.active) {
+      if (g.active && g.kind === 6 && np < PRIZES) this.drawPrize(this.prizes[np++], g, t);
+      if (!g.active || g.kind === 6) {
         if (s.visible) s.setVisible(false);
         continue;
       }
@@ -1922,6 +2033,51 @@ export class RunScene extends Phaser.Scene {
       const k = SCALE[f] * (g.kind === 4 ? 1 + 0.05 * Math.sin(t * 5) : 1);
       s.setScale(g.kind === 3 ? k * Math.cos(t * 5 + g.ph) || 0.01 : k, k);
     }
+    for (let i = np; i < PRIZES && this.prizes[i].im.visible; i++)
+      for (const o of Object.values(this.prizes[i])) o.setVisible(false);
+    // Kalkan doluyken şövalyenin çevresinde ince bir küre
+    const { p, st, guardT } = this.world;
+    const on = st.g.bastion > 0 && guardT <= 0 && this.world.riseT < 0 && p.hp > 0;
+    const beat = 1 + 0.03 * Math.sin(t * 3.4);
+    this.bubble[0]
+      .setVisible(on)
+      .setPosition(p.x, p.y - 32)
+      .setScale(SCALE.light * 0.62 * beat, SCALE.light * 0.72 * beat)
+      .setTint(0x4ac8ff)
+      .setAlpha(0.32);
+    this.bubble[1]
+      .setVisible(on)
+      .setPosition(p.x, p.y - 32)
+      .setScale(SCALE.ring * 0.42 * beat, SCALE.ring * 0.5 * beat)
+      .setTint(0x9fe8ff)
+      .setAlpha(0.5 + 0.12 * Math.sin(t * 3.4));
+  }
+
+  /** Yerdeki eşya: nadirliğinin renginde ışık sütunu; iyi olanın ışığı daha yüksek ve geniş. */
+  private drawPrize(q: Prize, g: Gem, t: number): void {
+    const { color } = RARE[g.s];
+    const beat = 0.88 + 0.12 * Math.sin(t * 4.5 + g.ph);
+    const tall = 0.62 + g.s * 0.2;
+    const wide = 0.8 + g.s * 0.14;
+    for (const o of Object.values(q)) o.setVisible(true).setPosition(g.x, g.y);
+    q.im
+      .setFrame(gearFrame(this.world.finds[g.v]))
+      .setPosition(g.x, g.y - 22 + Math.sin(t * 3 + g.ph) * 3)
+      .setScale(SCALE.g_moon * (0.8 + g.s * 0.03));
+    q.glow
+      .setScale(SCALE.light * 0.6 * wide, SCALE.light * 0.38 * wide)
+      .setTint(color)
+      .setAlpha(0.95 * beat);
+    q.beam
+      .setScale(SCALE.ray * wide * beat, SCALE.ray * tall)
+      .setTint(color)
+      .setAlpha(0.85);
+    q.core.setScale(SCALE.ray * 0.3 * wide, SCALE.ray * tall * 0.8).setAlpha(0.7 * beat);
+    const k = (t * 0.7 + g.ph) % 1;
+    q.tip
+      .setScale(SCALE.ring * 0.4 * k * wide, SCALE.ring * 0.4 * k * wide * FLAT)
+      .setTint(color)
+      .setAlpha(1 - k);
   }
 
   private drawFx(): void {

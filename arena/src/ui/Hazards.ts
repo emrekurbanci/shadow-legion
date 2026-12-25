@@ -24,6 +24,8 @@ export class Hazards {
   private readonly rocks: Img[];
   private readonly whirls: Img[];
   private readonly strip: Img;
+  /** Şövalyenin izlerinin dokusu: kılıcın rengine göre */
+  own = SLASH_KEY;
 
   constructor(
     scene: Phaser.Scene,
@@ -182,7 +184,7 @@ export class Hazards {
         case 0:
         case 4: {
           const foe = b.kind === 4;
-          s.setTexture(SLASH_KEY, WAVE_FRAME)
+          s.setTexture(foe ? SLASH_KEY : this.own, WAVE_FRAME)
             .setOrigin(0.5)
             .setScale((b.r / (foe ? 30 : 40)) * WAVE_SCALE)
             .setAlpha(Math.min(1, b.t * 5));
@@ -193,11 +195,11 @@ export class Hazards {
           // Kasırga: birbirine karşı dönen iki hilal
           const k = Math.min(1, b.t * 4, (b.max - b.t) * 5);
           const R = (b.r / SLASH_R) * 1.12;
-          s.setTexture(SLASH_KEY, slashFrame(5)).setOrigin(0.5);
+          s.setTexture(this.own, slashFrame(5)).setOrigin(0.5);
           s.setScale(R * k, R * k * 0.8).setAlpha(0.9 * k);
           if (nw >= WHIRLS) break;
           this.whirls[nw++]
-            .setTexture(SLASH_KEY, slashFrame(4))
+            .setTexture(this.own, slashFrame(4))
             .setOrigin(0.5)
             .setVisible(true)
             .setPosition(b.x, b.y - 26)

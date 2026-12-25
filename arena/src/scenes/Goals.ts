@@ -1,11 +1,13 @@
 import Phaser from 'phaser';
-import { play } from '../audio';
+import { Rng } from '../../../src/systems/Rng';
 import { CSS, VIEW } from '../config';
+import { openChest, stash } from '../gear';
 import { t } from '../i18n';
 import { ALL_QUESTS, claimQuests, dayOf, GIFTS, questValue, takeGift, turnDay } from '../meta/daily';
 import { claim, doneGoal, GOALS, nearest, pending, valueOf, type Goal } from '../meta/goals';
 import { persist, save } from '../save';
 import { backdrop, type Backdrop } from '../ui/backdrop';
+import { reveal } from '../ui/Gear';
 import { backButton, button, icon, meter, plate, text } from '../ui/kit';
 import { rewardIcon, rewardName } from '../ui/reward';
 import { goalN } from '../ui/Toast';
@@ -76,13 +78,8 @@ export class GoalsScene extends Phaser.Scene {
         224,
         250,
         44,
-        t('goals.take', { n: GIFTS[at] }),
-        () => {
-          takeGift(save);
-          persist();
-          play('chest');
-          this.scene.restart({ page: this.page });
-        },
+        `${t('goals.take', { n: GIFTS[at] })}  ${t('goals.item')}`,
+        () => this.gift(at === GIFTS.length - 1 ? 3 : 0),
         { tone: 'gold', size: 18 },
       );
       this.tweens.add({ targets: b, scale: 1.05, duration: 520, yoyo: true, repeat: -1 });
@@ -103,6 +100,16 @@ export class GoalsScene extends Phaser.Scene {
     if (!VIEW.wide) return;
     for (const o of this.children.list.slice(from) as Phaser.GameObjects.Image[])
       o.setPosition(o.x - 12, o.y + 22);
+  }
+
+  /** Günün hediyesi: altın ve bir eşya; yedinci gün en az destansı. */
+  private gift(least: number): void {
+    if (save.day.gift) return;
+    takeGift(save);
+    const it = openChest(save.gear, new Rng(), least);
+    stash(save.gear, it);
+    persist();
+    reveal(this, 'chest', [it], save.gear.lv, () => this.scene.restart({ page: this.page }));
   }
 
   /** Önce en yakınlar, sonra ötekiler, en sonda bitenler. */

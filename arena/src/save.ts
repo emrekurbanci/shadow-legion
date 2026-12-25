@@ -1,6 +1,7 @@
 import { ARENA_IDS, type ArenaId } from './arenas';
 import { BOSS_IDS, CARDS, ENEMIES, FORGE, MOON, type BossId, type ForgeId } from './config';
 import { addDay, claimQuests, DAY_WAR, turnDay, type Quest } from './meta/daily';
+import { newBag, parseBag, type Bag, type Item } from './gear';
 import { ESS, newHunt, type HuntSave } from './lands';
 import { claim, GOALS, pending, soulSlots, type Goal, type Metric, type Tally } from './meta/goals';
 import { MODE_IDS, type ModeId } from './modes';
@@ -46,6 +47,8 @@ export interface Save {
   mode: ModeId;
   /** Açık Dünya: bütün oturumlarda süren av */
   hunt: HuntSave;
+  /** Eşyalar: çanta, kuşanılanlar, yuva seviyeleri */
+  gear: Bag;
   /** Öteki modların rekorları: devrilen boss (ve sonuncusunun devrildiği an), 3 dakikada leş */
   rec: { boss: { n: number; t: number }; fury: number };
   stat: Stat;
@@ -69,6 +72,8 @@ export interface Save {
     /** Günün Savaşı'nda en uzun dayanma; ödülü alındı mı */
     best: number;
     war: boolean;
+    /** Bugün altınla açılan sandık */
+    chests: number;
   };
 }
 
@@ -90,6 +95,7 @@ export const newSave = (): Save => ({
   arena: '',
   mode: 'war',
   hunt: newHunt(),
+  gear: newBag(),
   rec: { boss: { n: 0, t: 0 }, fury: 0 },
   stat: zero(),
   souls: {},
@@ -98,7 +104,7 @@ export const newSave = (): Save => ({
   seen: [],
   moon: { on: 0, won: 0 },
   days: 0,
-  day: { id: '', stat: {}, done: [false, false, false], gift: false, best: 0, war: false },
+  day: { id: '', stat: {}, done: [false, false, false], gift: false, best: 0, war: false, chests: 0 },
 });
 
 const KEY = 'sfa_save';
@@ -148,6 +154,7 @@ export function parseSave(txt: string | null): Save {
   s.worn = [...new Set(list(raw.worn))]
     .filter((id): id is BossId => (s.souls[id as BossId] ?? 0) > 0)
     .slice(0, soulSlots(s));
+  s.gear = parseBag(raw.gear);
   const hu = obj(raw.hunt);
   const h = s.hunt;
   const int = (v: unknown, d: number): number => Math.floor(num(v, d));
@@ -182,6 +189,7 @@ export function parseSave(txt: string | null): Save {
       gift: d.gift === true,
       best: num(d.best, 0),
       war: d.war === true,
+      chests: Math.floor(num(d.chests, 0)),
     };
   }
   // Eski kayıt: çoktan ulaşılmış hedefler baştan tamam sayılır
@@ -230,6 +238,8 @@ export interface RunResult {
   /** Açık Dünya: açılan en uzak diyar, bu oturumda yutulan */
   land?: number;
   eaten?: number;
+  /** Bulunan eşyalar */
+  loot?: readonly Item[];
 }
 
 /** Koşu sonunda açılanlar */

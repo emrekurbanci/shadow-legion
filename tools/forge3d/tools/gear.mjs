@@ -1,0 +1,4 @@
+import { createRequire } from 'module'; import fs from 'fs'; const require=createRequire('/home/claude/shadow-legion/'); const { chromium } = require('playwright-core');
+const [px,ss,line,out,only]=process.argv.slice(2); const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--no-sandbox']});
+const p=await b.newPage(); p.on('pageerror',e=>console.log('ERR',e.message,(e.stack||'').split('\n').slice(0,4).join('|'))); p.on('console',m=>{const t=m.text(); if((m.type()==='error'||/shader/i.test(t))&&!/404|GPU stall/.test(t))console.log('CON',t.slice(0,600))});
+await p.goto('http://localhost:5300/gear.html'); await p.waitForFunction(()=>window.ready,null,{timeout:30000}); const u=await p.evaluate(([a,b,c,d])=>window.sheet(+a,+b,+c,d||''),[px,ss,line,only]); fs.writeFileSync(out,Buffer.from(u.split(',')[1],'base64')); await b.close();

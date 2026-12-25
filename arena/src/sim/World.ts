@@ -2,6 +2,7 @@ import { Pool } from '../../../src/systems/Pools';
 import { EventBuf } from '../../../src/systems/Events';
 import { Rng } from '../../../src/systems/Rng';
 import { SpatialHash } from '../../../src/systems/SpatialHash';
+import { bonusOf, GEARED, makeItem, newBonus, rollRarity, slotOf, type Item, type Source } from '../gear';
 import { essNeed, fellGuards, guardOf, HUNT, huntXp, newHunt, type HuntSave } from '../lands';
 import { DUEL, FURY, type ModeId } from '../modes';
 import {
@@ -40,13 +41,14 @@ import {
   updateCombo,
   updateFuses,
   updateShots,
+  updateStorms,
   updateWeapons,
 } from './combat';
-import { newTorches, updateDrops, updateTorches } from './drops';
+import { dropAt, newTorches, updateDrops, updateTorches } from './drops';
 import { updateEnemies, updateSpawner } from './enemies';
 import { DmgText, Enemy, Fx, Gem, Player, Shot, Zone, type Torch } from './entities';
 import { EV } from './events';
-import { flash, ring, updateFx } from './fx';
+import { flash, ring, sparks, updateFx } from './fx';
 import { landFor, type Land } from './land';
 import { NO_FORGE, Stats, type ForgeLevels } from './stats';
 
@@ -105,6 +107,8 @@ export interface Setup {
   ready?: (type: number) => boolean;
   /** Aynada savaşan şövalye çizilemiyorsa bekçi olmaz */
   noTwin?: boolean;
+  /** Kuşanılan eşyalar ve yuva seviyeleri; `first`: hiç eşyası olmayana ilk şampiyondan kesin düşer */
+  gear?: { worn: readonly (Item | null)[]; lv: readonly number[]; first?: boolean };
 }
 
 /** Saf (Phaser'sız) simülasyon. Çizim, ses ve his yalnızca bunu okur. */
@@ -183,6 +187,26 @@ export class World {
   /** Hayalet Adım'ın yarığı: iki ucu ve kalan süresi */
   readonly riftAt: [number, number, number, number] = [0, 0, 0, 0];
   riftT = 0;
+
+  // ---------- Eşyalar ----------
+  /** Yuva başına kuşanılan ve yuvanın seviyesi */
+  readonly worn: (Item | null)[] = [null, null, null, null];
+  readonly slotLv = [0, 0, 0, 0];
+  /** Bu koşuda düşenler (yerdekiler de) ve alınanlar */
+  readonly finds: Item[] = [];
+  readonly loot: Item[] = [];
+  private bonus = newBonus();
+  private first: boolean;
+  /** Kale Zırhı'nın kalkanının dolmasına, Ruh Zırhı'nın dinlenmesine, Rüzgâr Botu'nun esintisine kalan (sn) */
+  guardT = 0;
+  mendT = 0;
+  galeT = 0;
+  /** Fırtına Palası: düşmeyi bekleyen yıldırımların yeri ve sayacı */
+  readonly storms: number[] = [];
+  stormT = 0;
+  /** Diken Zırhı bu adımda savrulacak */
+  spike = false;
+  private fangN = 0;
 
   // ---------- Kartlar ----------
   /** Seçime girebilen kartlar */
@@ -264,6 +288,8 @@ export class World {
     this.nextGold *= mods.goblin;
     this.noTwin = set.noTwin === true;
     if (set.ready) this.ready = set.ready;
+    this.first = set.gear?.first === true;
+    if (set.gear) this.fitOut(set.gear.worn, set.gear.lv);
     if (mode === 'hunt') {
       const h = (this.hunt = structuredClone(set.hunt ?? newHunt()));
       CARDS.forEach((c, i) => (this.picks[i] = Math.min(c.max, h.cards[c.id] ?? 0)));
@@ -307,7 +333,8 @@ export class World {
     return this.t;
   }
   get xpMul(): number {
-    return this.mods.xp * (this.mode === 'fury' ? FURY.xp : this.mode === 'boss' ? DUEL.xp : 1);
+    const k = this.mode === 'fury' ? FURY.xp : this.mode === 'boss' ? DUEL.xp : 1;
+    return this.mods.xp * k * this.st.xp;
   }
   get healMul(): number {
     return this.mods.heal;
@@ -324,8 +351,81 @@ export class World {
       this.souls,
       this.mods.dmg,
       this.hunt ? { lv: this.p.lv, sl: this.hunt.sl } : undefined,
+      this.bonus,
     );
     this.st.gold *= this.mods.gold;
+  }
+
+  // ---------- Eşyalar ----------
+  private fitOut(worn: readonly (Item | null)[], lv: readonly number[]): void {
+    worn.forEach((it, s) => (this.worn[s] = it ? { ...it, a: [...it.a] } : null));
+    lv.forEach((n, s) => (this.slotLv[s] = n));
+    this.bonus = bonusOf(this.worn, this.slotLv);
+  }
+  /** Çantada değişen kuşam sahaya yansır. */
+  wear(worn: readonly (Item | null)[], lv: readonly number[]): void {
+    this.fitOut(worn, lv);
+    this.refit();
+  }
+  /** İyi eşyanın payını büyüten şans */
+  private get luck(): number {
+    return this.land ? Math.min(12, (this.land.tier - 1) * 0.7) : this.moon;
+  }
+  /** Yere bir eşya bırakır. */
+  loose(x: number, y: number, from: Source, chance = 1): void {
+    if (this.first && from === 'foe') chance = 1;
+    if (chance < 1 && this.rng.next() >= chance) return;
+    this.first = false;
+    const it = makeItem(this.rng, rollRarity(this.rng, from, this.luck));
+    this.finds.push(it);
+    dropAt(this, 6, x, y, this.finds.length - 1, 60, it.r);
+    this.ev.push(EV.FALLEN, x, y, it.r);
+  }
+  /** Eşya alındı: yuvası boşsa hemen kuşanılır. */
+  gain(i: number): void {
+    const it = this.finds[i];
+    const { x, y } = this.p;
+    this.loot.push(it);
+    const s = slotOf(it);
+    if (!this.worn[s]) this.wear(Object.assign([...this.worn], { [s]: it }), this.slotLv);
+    this.ev.push(EV.ITEM, x, y, i);
+  }
+  /** Yerdeki eşyalar kalmasın: koşu ya da diyar biterken toplanır. */
+  gather(): void {
+    for (let i = this.gems.count - 1; i >= 0; i--) {
+      const g = this.gems.items[i];
+      if (g.kind !== 6) continue;
+      const { v } = g;
+      this.gems.release(g);
+      this.gain(v);
+    }
+  }
+  /** Kurt Dişi: belirli sayıda leş can verir. */
+  bite(): void {
+    const n = this.st.g.fang;
+    if (n <= 0 || ++this.fangN < n) return;
+    this.fangN = 0;
+    const p = this.p;
+    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * GEARED.fangHeal * this.healMul);
+  }
+  /** Eşyaların zamanla işleyen etkileri */
+  private stepGear(dt: number): void {
+    const { p, st } = this;
+    if (this.guardT > 0) this.guardT -= dt;
+    if (this.galeT > 0) this.galeT -= dt;
+    if (this.stormT > 0) this.stormT -= dt;
+    if (this.mendT > 0) this.mendT -= dt;
+    else if (st.g.spirit > 0 && p.hp > 0 && p.hp < p.maxHp * GEARED.spiritAt) {
+      this.mendT = GEARED.spiritCd;
+      p.hp = Math.min(p.maxHp, p.hp + p.maxHp * st.g.spirit);
+      ring(this, p.x, p.y, 170, 0x7dffb0, 0.5);
+      sparks(this, p.x, p.y - 20, 0x7dffb0, 22, 220, 1.2);
+      this.ev.push(EV.MEND, p.x, p.y);
+    }
+    if (!this.spike) return;
+    this.spike = false;
+    ring(this, p.x, p.y, GEARED.thornR * 1.1, 0xff5a6e, 0.36);
+    area(this, p.x, p.y, GEARED.thornR, st.slashDmg * st.g.thorn, 0.22);
   }
 
   // ---------- Açık Dünya ----------
@@ -353,6 +453,7 @@ export class World {
   /** Kampa dönüş; düşen de burada kalkar. Hiçbir şey yitirilmez. */
   home(): void {
     const p = this.p;
+    this.gather();
     this.enemies.releaseAll();
     this.shots.releaseAll();
     this.zones.releaseAll();
@@ -530,7 +631,7 @@ export class World {
     }
     this.sweeping = false;
     for (let i = 0; i < this.gems.count; i++)
-      if (this.gems.items[i].kind !== 4) this.gems.items[i].pull = true;
+      if (this.gems.items[i].kind !== 4 && this.gems.items[i].kind !== 6) this.gems.items[i].pull = true;
   }
 
   /** Düşman ateşini ve yerdeki tehlikeleri siler. */
@@ -558,6 +659,7 @@ export class World {
     p.dashX0 = p.x;
     p.dashY0 = p.y;
     this.tally.dashes++;
+    if (this.st.g.gale > 0) this.galeT = GEARED.galeSec;
     if (Math.abs(p.dashX) > 0.1) p.face = p.dashX > 0 ? 1 : -1;
     this.ev.push(EV.DASH, p.x, p.y);
     return true;
@@ -567,7 +669,7 @@ export class World {
   charge(n: number): void {
     if (this.ultT >= 0 || this.ult >= 1) return;
     const uses = this.land ? 1 : this.ultUses;
-    this.ult += (n * this.mods.ult) / ((ULT.need + ULT.more * uses) * this.st.ultNeed);
+    this.ult += (n * this.mods.ult * (1 + this.st.g.tear)) / ((ULT.need + ULT.more * uses) * this.st.ultNeed);
     if (this.ult < 1) return;
     this.ult = 1;
     this.ev.push(EV.ULT_READY, this.p.x, this.p.y);
@@ -654,6 +756,7 @@ export class World {
       p.dashCd = p.dashN < st.dashMax ? st.dashCd : 0;
     }
     p.hp = Math.min(p.maxHp, p.hp + st.regen * dt);
+    this.stepGear(dt);
     this.shadeT += dt;
     if (st.trail > 0 && p.moving && (this.trailT -= dt) <= 0) {
       this.trailT = SOUL.trailGap;
@@ -674,6 +777,7 @@ export class World {
     stepChain(this, dt);
     if (this.riftT > 0 && (this.riftT -= dt) <= 0) rift(this);
     updateShots(this, dt);
+    updateStorms(this);
     updateZones(this, dt);
     updateFuses(this, dt);
     updateCombo(this, dt);
@@ -716,6 +820,9 @@ export class World {
     this.shots.releaseAll();
     this.zones.releaseAll();
     ring(this, this.p.x, this.p.y, 620, 0xf0c76a, 0.7);
+    // Süreyi tamamlayana bir eşya
+    this.loose(this.p.x, this.p.y, 'boss');
+    this.gather();
     this.over = this.done = true;
     this.ev.push(EV.TIMEUP, this.p.x, this.p.y);
   }

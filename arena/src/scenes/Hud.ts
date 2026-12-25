@@ -17,6 +17,7 @@ import {
   type CardDef,
 } from '../config';
 import { t } from '../i18n';
+import { slotOf, type Item } from '../gear';
 import { FURY } from '../modes';
 import { params } from '../params';
 import { save } from '../save';
@@ -337,6 +338,11 @@ export class HudScene extends Phaser.Scene {
           const { v, w } = SOULS[id];
           this.toast.soul(type, lv, t(`soul.${id}`, { v: v[lv - 1], w: w?.[lv - 1] ?? 0 }));
         },
+      ],
+      [
+        'item',
+        (it: Item, how: 'worn' | 'better' | 'bag' | 'sold') =>
+          this.toast.item(it, how, this.run.world.slotLv[slotOf(it)]),
       ],
       ['evo', (i: number) => this.say(t(`card.${CARDS[i].id}.name`), CSS.gold, 1.8, true, 42)],
       ['pause', () => this.openPause()],
@@ -1071,6 +1077,7 @@ export class HudScene extends Phaser.Scene {
           size: 18,
         }),
       );
+      this.put(this.wild.bag(bx, by + 164, 342, 62));
       return;
     }
     this.put(

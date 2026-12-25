@@ -122,6 +122,7 @@ export class Gem implements Poolable {
   v = 1;
   pull = false;
   ph = 0;
+  /** Özde hangi güç, eşyada nadirlik (`v` eşyada `finds` sırası) */
   s = 0;
 }
 

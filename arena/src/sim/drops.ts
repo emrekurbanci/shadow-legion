@@ -1,4 +1,5 @@
 import { DROP, PLAYER, TORCHES, XP } from '../config';
+import { RARE } from '../gear';
 import { jackpot } from './cards';
 import { EV } from './events';
 import { ring, smoke, sparks } from './fx';
@@ -6,14 +7,15 @@ import type { World } from './World';
 
 const TAU = Math.PI * 2;
 
-/** Yerden sıçrayarak düşen ganimet. kind: 0/1 kristal, 2 can, 3 altın, 4 rün sandığı, 5 öz (`s` gücü) */
+/** Yerden sıçrayarak düşen ganimet. kind: 0/1 kristal, 2 can, 3 altın, 4 rün sandığı, 5 öz (`s` gücü), 6 eşya (`s` nadirlik) */
 export function dropAt(w: World, kind: number, x: number, y: number, v: number, spread: number, s = 0): void {
   const g = w.gems.acquire();
   if (!g) {
     // Havuz dolu: değeri doğrudan ver
     if (kind < 2) w.p.xp += v * w.xpMul;
     else if (kind === 3) w.gold += v * w.st.gold;
-    else if (kind === 5) w.feed(s, v);
+    else if (kind === 5) w.feed(s, v * w.st.xp);
+    else if (kind === 6) w.gain(v);
     return;
   }
   const a = w.rng.next() * TAU;
@@ -44,10 +46,13 @@ export function updateDrops(w: World, dt: number): void {
     const dy = p.y - 12 - g.y;
     const d = Math.sqrt(dx * dx + dy * dy) || 0.001;
     // Öz, sıçraması bitince nerede olursa olsun şövalyeye akar
-    if (d < mag * (g.kind === 4 ? 0.7 : 1) || (g.kind === 5 && Math.abs(g.vx) + Math.abs(g.vy) < 30))
+    if (
+      d < mag * (g.kind === 4 || g.kind === 6 ? 0.7 : 1) ||
+      (g.kind === 5 && Math.abs(g.vx) + Math.abs(g.vy) < 30)
+    )
       g.pull = true;
     if (g.pull) {
-      const s = XP.fly + (g.kind === 4 ? -120 : g.kind === 5 ? 160 : 0);
+      const s = XP.fly + (g.kind === 4 || g.kind === 6 ? -120 : g.kind === 5 ? 160 : 0);
       g.x += (dx / d) * s * dt;
       g.y += (dy / d) * s * dt;
     } else if (g.vx !== 0 || g.vy !== 0) {
@@ -72,8 +77,12 @@ export function updateDrops(w: World, dt: number): void {
       w.gold += g.v * w.st.gold;
       w.ev.push(EV.COIN, g.x, g.y, g.v);
     } else if (g.kind === 5) {
-      w.feed(g.s, g.v);
+      w.feed(g.s, g.v * w.st.xp);
       w.ev.push(EV.ESS, g.x, g.y, g.s);
+    } else if (g.kind === 6) {
+      ring(w, p.x, p.y, 110, RARE[g.s].color, 0.45);
+      sparks(w, p.x, p.y - 20, RARE[g.s].color, 12 + g.s * 5, 230, 1.1);
+      w.gain(g.v);
     } else {
       // Rün sandığı: tek seçim ya da ikramiye (üç, beş yükseltme birden)
       w.tally.chests++;

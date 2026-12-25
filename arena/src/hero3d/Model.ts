@@ -88,7 +88,7 @@ void main(){
 const FS = `#version 300 es
 precision highp float;
 in vec3 vN; in vec2 vU; in vec3 vC; flat in int vT; in vec3 vV;
-uniform sampler2D uT; uniform vec2 uInk; uniform vec3 uL; uniform vec3 uR1; uniform vec3 uR1C; uniform vec3 uR2; uniform vec3 uR2C; uniform float uGlow; uniform float uDark;
+uniform sampler2D uT; uniform vec2 uInk; uniform vec3 uL; uniform vec3 uR1; uniform vec3 uR1C; uniform vec3 uR2; uniform vec3 uR2C; uniform float uGlow; uniform float uDark; uniform vec3 uAura;
 out vec4 o;
 vec3 metal(vec3 N, vec3 V, float nl, vec3 a, vec3 b, vec3 c, vec3 d){
   vec3 R = reflect(-V, N); float h = R.y*.5+.5 + (nl-.5)*.5;
@@ -111,7 +111,7 @@ void main(){
   else if (vT == 4) { c = metal(N, V, nl, vec3(.56,.31,.1), vec3(.84,.54,.17), vec3(1.,.8,.38), vec3(1.1,1.02,.72)); rim = .1; }
   else if (vT == 5) { c = vC * (.8 + .5 * smoothstep(.4,.6,nl)) + .25 * uGlow; rim = 0.; }
   else if (vT == 6) { c = t.rgb * vC; rim = 0.; }
-  else if (vT == 7) { c = mix(metal(N, V, nl, vec3(.3,.36,.6), vec3(.55,.66,.9), vec3(.85,.93,1.), vec3(1.1)), vec3(.1,.2,.42), step(.3, abs(vU.x - .28125) < .012 ? 1. : 0.)); c += t.rgb * (.4 + 1.2 * uGlow) + vec3(.02,.2,.34) * uGlow; }
+  else if (vT == 7) { c = mix(metal(N, V, nl, vec3(.3,.36,.6), vec3(.55,.66,.9), vec3(.85,.93,1.), vec3(1.1)), vec3(.1,.2,.42), step(.3, abs(vU.x - .28125) < .012 ? 1. : 0.)); float q = max(t.r, max(t.g, t.b)); bool own = uAura.x >= 0.; c += (own ? q * uAura : t.rgb) * (.4 + 1.2 * uGlow) + (own ? uAura * .3 : vec3(.02,.2,.34)) * uGlow; }
   else if (vT == 1) { vec3 b = t.rgb * vC; c = mix(b * vec3(.94,.72,.73), b, smoothstep(.47,.52,nl)); rim = .3; }
   else if (vT == 2) { vec3 b = mix(vec3(.38,.5,.92), vec3(.95,.965,1.), smoothstep(.3,1.,t.r)); c = mix(b * vec3(.4,.45,.76), b * vec3(.64,.71,.93), smoothstep(.3,.38,nl)); c = mix(c, b, smoothstep(.57,.63,nl)); c += texture(uT, vU + vec2(.125,0.)).r * .2 * smoothstep(.5,.6,nl); }
   else { vec3 b = t.rgb * vC; c = mix(b * vec3(.42,.38,.64), b * vec3(.68,.64,.86), smoothstep(.24,.34,nl)); c = mix(c, b, smoothstep(.47,.53,nl)); if (vT == 0) c += step(.62, t.g) * step(.55, t.b) * t.rgb * .35 * uGlow; }
@@ -154,6 +154,8 @@ export class HeroModel {
   readonly oy: number;
   /** Rünlerin parlaması 0..1+ */
   glow = 0.6;
+  /** Namludaki rünlerin rengi (0..1); ilki eksiyse Ula'nın kendi camgöbeği */
+  readonly aura = [-1, 0, 0];
   readonly wind = new Vector3();
   readonly light = new Vector3(-0.42, 0.78, 0.5).normalize();
   readonly rim1 = new Vector3(0.85, 0.35, -0.55).normalize();
@@ -606,6 +608,7 @@ export class HeroModel {
       gl.uniform3fv(this.u(p, 'uR2C'), this.rim2C);
       gl.uniform1f(this.u(p, 'uGlow'), this.glow);
       gl.uniform1f(this.u(p, 'uDark'), this.dark ? 1 : 0);
+      gl.uniform3fv(this.u(p, 'uAura'), this.aura);
     };
     const ink = [(line * 2.6) / W, (line * 2.6) / H];
     gl.useProgram(this.body);

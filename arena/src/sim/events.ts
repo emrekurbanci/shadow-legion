@@ -83,4 +83,12 @@ export const EV = {
   HOME: 59,
   /** Öz toplandı (v = güç) */
   ESS: 60,
+  // Eşyalar
+  /** Eşya düştü (v = nadirlik), alındı (v = `finds` sırası) */
+  FALLEN: 61,
+  ITEM: 62,
+  /** Zırhın kalkanı darbeyi kesti; darbeden sıyrıldı; Ruh Zırhı can verdi */
+  GUARD: 63,
+  SLIP: 64,
+  MEND: 65,
 } as const;

@@ -3,15 +3,18 @@ import { SCALE } from '../art/atlas';
 import { portrait } from '../art/film';
 import { play, setMood } from '../audio';
 import { CARDS, CSS, soulLevel, VIEW } from '../config';
+import { order, RARE } from '../gear';
 import { t } from '../i18n';
 import { nearest } from '../meta/goals';
 import { canReward, interlude, playtime, reward } from '../portal';
 import { persist, save, type RunResult, type Spoils } from '../save';
 import { backdrop, type Backdrop } from '../ui/backdrop';
+import { gearFrame } from '../ui/Gear';
 import { button, icon, meter, plate, text, tile, videoButton } from '../ui/kit';
 import { rewardIcon, rewardName } from '../ui/reward';
 import { goalN } from '../ui/Toast';
 import { fmt } from '../ui/view';
+import { bagNews } from './Bag';
 import { giftReady } from './Goals';
 import { KIND } from './Hud';
 import { canForge, prepare, startRun } from './Menu';
@@ -129,6 +132,7 @@ export class ResultsScene extends Phaser.Scene {
       },
     );
     const row = [
+      ['g_bag', 'menu.bag', 'Bag', 'gold', bagNews()],
       ['ic_edge', 'menu.forge', 'Forge', 'gold', canForge()],
       ['ic_soul', 'menu.souls', 'Souls', 'cyan', (spoils?.souls.length ?? 0) > 0],
       ['ic_goal', 'menu.goals', 'Goals', 'cyan', giftReady()],
@@ -137,9 +141,9 @@ export class ResultsScene extends Phaser.Scene {
     row.forEach(([ic, key, scene, tone, dot], i) =>
       tile(
         this,
-        cx + (i - 1.5) * (wide ? 120 : 126),
+        cx + (i - 2) * (wide ? 97 : 103),
         wide ? 490 : 888,
-        wide ? 112 : 118,
+        wide ? 91 : 97,
         76,
         ic,
         t(key),
@@ -213,13 +217,20 @@ export class ResultsScene extends Phaser.Scene {
     const cx = VIEW.wide ? VIEW.cx + 236 : VIEW.cx;
     const dy = VIEW.wide ? -330 : 0;
     const list: { im: () => Phaser.GameObjects.Image; name: string; edge: number; lv?: number }[] = [];
-    // En özel olan başta: ruh, Kızıl Ay, sonra yer, mod ve kartlar
+    // En özel olan başta: ruh, iyi eşyalar, Kızıl Ay, sonra yer, mod ve kartlar
     for (const { id, n } of s?.souls ?? [])
       list.push({
         im: () => portrait(this, id, 56).setY(-14),
         name: t(`boss.${id}`),
         lv: soulLevel(n),
         edge: 0xb05aff,
+      });
+    const loot = [...(d.run.loot ?? [])].sort(order);
+    for (const it of loot.slice(0, Math.max(2, 5 - list.length)))
+      list.push({
+        im: () => icon(this, 0, -14, gearFrame(it), 0.92),
+        name: t(`gear.${it.id}`),
+        edge: RARE[it.r].color,
       });
     if (s?.moon)
       list.push({
@@ -245,7 +256,8 @@ export class ResultsScene extends Phaser.Scene {
       });
       return (own.length > 8 ? 512 : 456) + dy;
     }
-    text(this, cx, 384 + dy, t('res.new'), 18, CSS.gold, { title: true, stroke: 5 });
+    const only = loot.length > 0 && !s?.souls.length && !s?.moon && !got.length;
+    text(this, cx, 384 + dy, t(only ? 'bag.got' : 'res.new'), 18, CSS.gold, { title: true, stroke: 5 });
     const shown = list.slice(0, 5);
     const W = Math.min(120, (VIEW.wide ? 460 : 496) / shown.length - 7);
     shown.forEach((q, i) => {

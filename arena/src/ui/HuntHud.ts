@@ -20,6 +20,7 @@ import {
 } from '../lands';
 import { canReward } from '../portal';
 import { save } from '../save';
+import { bagNews } from '../scenes/Bag';
 import type { RunScene } from '../scenes/Run';
 import type { World } from '../sim/World';
 import { play } from '../audio';
@@ -446,12 +447,16 @@ export class HuntHud {
     show();
     // Portalda: videoyla en geride kalan güçten bir seviye
     const ad = canReward();
-    const [bx, by] = [wide && ad ? cx + 168 : cx, wide ? 462 : ad ? 772 : 700];
-    put(button(scene, bx, by, 300, 66, t('pause.resume'), () => run.closeLands(), { size: 25 }));
+    // Dikte çanta ve devam yan yana, video üstlerinde; yatayda hepsi bir sırada
+    const w3 = wide && ad ? 250 : 240;
+    const dx = wide ? (ad ? 262 : 128) : 126;
+    const by = wide ? 462 : ad ? 772 : 700;
+    put(this.bag(cx - dx, by, w3, 66));
+    put(button(scene, cx + dx, by, w3, 66, t('pause.resume'), () => run.closeLands(), { size: 23 }));
     if (!ad) return;
     const label = t('ad.power', { name: t(`ess.${ESS[run.weakest()]}`) });
     const v = put(
-      videoButton(scene, wide ? cx - 168 : cx, wide ? 462 : 694, 300, 66, label, () => {
+      videoButton(scene, cx, wide ? 462 : 694, wide ? w3 : 300, 66, label, () => {
         void run.gift().then((ok) => {
           if (!v.active) return;
           if (ok) {
@@ -462,6 +467,19 @@ export class HuntHud {
         });
       }),
     );
+  }
+
+  /** Çantayı açan düğme; içinde yeni bir şey varsa noktalı */
+  bag(x: number, y: number, w: number, h: number): Phaser.GameObjects.Container {
+    const { scene } = this;
+    const b = button(scene, x, y, w, h, t('menu.bag'), () => this.run.openBag(), {
+      tone: 'gold',
+      size: 21,
+      icon: 'g_bag',
+      iconScale: 0.72,
+    });
+    if (bagNews()) b.add(scene.add.circle(w / 2 - 6, -h / 2 + 6, 8, 0xff3d4e).setStrokeStyle(2, 0xffffff));
+    return b;
   }
 
   /** Duraklatma ekranının üst yarısı: altı güç ve etkileri. */

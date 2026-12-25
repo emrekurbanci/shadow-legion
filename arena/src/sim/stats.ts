@@ -1,3 +1,4 @@
+import { NO_BONUS, type Bonus } from '../gear';
 import { CHAIN, HUNT } from '../lands';
 import {
   BOLT,
@@ -69,6 +70,10 @@ export class Stats {
   /** Gölge zinciri (Açık Dünya) */
   chainDmg = 0;
   chainHaste = 1;
+  /** Deneyim ve öz çarpanı */
+  xp = 1;
+  /** Kuşanılan eşyaların etkileri */
+  g: Readonly<Bonus> = NO_BONUS;
 
   /** Tek hedefe saniyede yaklaşık hasar: bekçinin canı ve yerin tehlike rengi buna bakar. */
   get dps(): number {
@@ -91,7 +96,9 @@ export class Stats {
     dmg = 1,
     /** Açık Dünya: şövalyenin seviyesi ve yutulan güçler */
     grown?: { lv: number; sl: readonly number[] },
+    g: Readonly<Bonus> = NO_BONUS,
   ): void {
+    this.g = g;
     for (const k in this.evo) this.evo[k as EvoId] = (picks[CARD_INDEX[k as EvoId]] ?? 0) > 0;
     const soul = (id: BossId, w = false): number => {
       const lv = souls[E[id]] ?? 0;
@@ -103,13 +110,13 @@ export class Stats {
     const lv = (grown?.lv ?? 1) - 1;
     if (grown) dmg *= Math.pow(HUNT.lvDmg, lv) * Math.pow(HUNT.might, might);
     // Rün gücü rün kartlarını, ultiyi ve zinciri büyütür
-    const magic = Math.pow(HUNT.rune, rune);
-    this.dmg = (1 + c('edge')) * (1 + f('dmg') / 100) * dmg;
-    this.crit = SLASH.crit + c('crit') + f('crit') / 100 + 0.25 * (1 - Math.pow(0.96, keen));
+    const magic = Math.pow(HUNT.rune, rune) * (1 + g.rune);
+    this.dmg = (1 + c('edge')) * (1 + f('dmg') / 100) * (1 + g.dmg) * dmg;
+    this.crit = SLASH.crit + c('crit') + f('crit') / 100 + g.crit + 0.25 * (1 - Math.pow(0.96, keen));
     this.critMul = SLASH.critMul + HUNT.keen * keen;
     this.slashDmg = SLASH.dmg * this.dmg;
-    this.slashCd = SLASH.cd / (1 + c('swift') + 0.6 * (1 - Math.pow(0.975, swift)));
-    this.reach = SLASH.reach * (1 + c('reach'));
+    this.slashCd = SLASH.cd / (1 + c('swift') + g.haste + 0.6 * (1 - Math.pow(0.975, swift)));
+    this.reach = SLASH.reach * (1 + c('reach') + g.reach);
     this.crescents = 1 + c('twin');
     this.finDmg = SLASH.finDmg * (1 + c('whirl') + soul('chainbreaker') / 100);
     this.finReach = SLASH.finReach + 0.06 * picks[CARD_INDEX.whirl];
@@ -121,21 +128,23 @@ export class Stats {
       (BOLT.dmg + BOLT.perLv * this.boltN) * this.dmg * magic * (this.evo.judge ? EVO.judgeDmg : 1);
     this.orbitN = c('orbit') > 0 ? 1 + c('orbit') : 0;
     this.orbitDmg = (ORBIT.dmg + ORBIT.perLv * c('orbit')) * this.dmg * magic;
-    this.maxHp = PLAYER.hp + c('vigor') + f('hp');
-    this.regen = c('regen');
-    this.armor = Math.min(0.62, c('armor') + (f('armor') + soul('golem', true)) / 100);
+    this.maxHp = PLAYER.hp + c('vigor') + f('hp') + g.hp;
+    this.regen = c('regen') + g.regen;
+    this.armor = Math.min(0.62, c('armor') + g.armor + (f('armor') + soul('golem', true)) / 100);
     if (grown) {
       const k = Math.pow(HUNT.lvHp, lv) * Math.pow(HUNT.vigor, vigor);
       this.maxHp = Math.round(this.maxHp * k);
       this.regen *= k;
       this.armor = 1 - (1 - this.armor) * (0.5 + 0.5 * Math.pow(0.97, guard));
     }
-    this.spd = PLAYER.spd * (1 + c('boots') + f('spd') / 100 + 0.22 * (1 - Math.pow(0.97, swift)));
-    this.magnet = PLAYER.magnet * (1 + c('magnet') + f('magnet') / 100);
-    this.dashCd = DASH.cd / (1 + c('dash') + soul('terror', true) / 100) / (this.evo.phantom ? 1.3 : 1);
+    this.spd = PLAYER.spd * (1 + c('boots') + f('spd') / 100 + g.spd + 0.22 * (1 - Math.pow(0.97, swift)));
+    this.magnet = PLAYER.magnet * (1 + c('magnet') + f('magnet') / 100 + g.magnet);
+    this.dashCd =
+      DASH.cd / (1 + c('dash') + soul('terror', true) / 100 + g.dash) / (this.evo.phantom ? 1.3 : 1);
     this.dashMax = 1 + soul('terror');
     this.dashDmg = 1 + picks[CARD_INDEX.dash] * 0.35;
-    this.gold = 1 + f('gold') / 100;
+    this.gold = (1 + f('gold') / 100) * (1 + g.gold + g.coin);
+    this.xp = 1 + g.hunter;
     this.pull = soul('chainbreaker');
     this.quake = soul('golem') * this.dmg;
     this.web = soul('brood') / 100;
@@ -143,7 +152,7 @@ export class Stats {
     this.trail = soul('cerberus') * this.dmg;
     this.shade = soul('twin') / 100;
     this.ultNeed = 1 - soul('king') / 100;
-    this.ultDmg = (1 + soul('king') / 100) * (grown ? 0.55 * Math.sqrt(magic) : 1);
+    this.ultDmg = (1 + soul('king') / 100) * (grown ? 0.55 : 1) * Math.sqrt(magic);
     this.chainDmg = this.slashDmg * CHAIN.dmg * magic;
     this.chainHaste = 1 + c('dash') * 0.5;
   }

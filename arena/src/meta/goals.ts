@@ -27,7 +27,10 @@ export type Metric =
   | 'days'
   /** Açık Dünya: açılan diyar, zincirle yutulan canavar */
   | 'land'
-  | 'eaten';
+  | 'eaten'
+  /** Bulunan eşya, yapılan birleştirme */
+  | 'items'
+  | 'fused';
 
 export interface Reward {
   card?: CardId;
@@ -88,6 +91,12 @@ export const GOALS: readonly Goal[] = [
   g('moon', 3, { gold: 800 }),
   g('moon', 6, { gold: 1500 }),
   g('moon', 10, { gold: 3000 }),
+  g('items', 10, { gold: 150 }),
+  g('fused', 1, { gold: 150 }),
+  g('fused', 12, { gold: 400 }),
+  g('items', 60, { gold: 500 }),
+  g('fused', 50, { gold: 1200 }),
+  g('items', 250, { gold: 1500 }),
   g('eaten', 50, { gold: 120 }),
   g('land', 2, { gold: 200 }),
   g('eaten', 500, { gold: 300 }),
@@ -194,6 +203,10 @@ export function valueOf(m: Metric, s: Save, r?: Tally): number {
       return s.days;
     case 'land':
       return Math.max(s.hunt.top, r?.land ?? 0);
+    case 'items':
+      return s.gear.got;
+    case 'fused':
+      return s.gear.fused;
     case 'runs':
       return s.runs;
     default:

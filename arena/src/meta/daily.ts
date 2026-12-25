@@ -102,7 +102,7 @@ export const modsOf = (d: Day): Partial<Mods> => {
 /** Gün değiştiyse sayaçları sıfırlar. */
 export function turnDay(s: Save, id = dayId()): void {
   if (s.day.id === id) return;
-  s.day = { id, stat: {}, done: [false, false, false], gift: false, best: 0, war: false };
+  s.day = { id, stat: {}, done: [false, false, false], gift: false, best: 0, war: false, chests: 0 };
 }
 
 const BEST: readonly Metric[] = ['time', 'level', 'combo'];

@@ -242,6 +242,34 @@ function jobs(props: CanvasImageSource, lamps: CanvasImageSource, flat: boolean)
       },
       1,
     ),
+    // Yerdeki eşyadan göğe uzanan ışık: dibi dolu, tepesi söner, kenarları yumuşak
+    one(
+      'ray',
+      [-15, -150, 15, 3],
+      (c) => {
+        const g = c.createLinearGradient(-14, 0, 14, 0);
+        for (const [k, a] of [
+          [0, 0],
+          [0.28, 0.5],
+          [0.42, 1],
+          [0.58, 1],
+          [0.72, 0.5],
+          [1, 0],
+        ])
+          g.addColorStop(k, `rgba(255,255,255,${a})`);
+        c.fillStyle = g;
+        c.fillRect(-14, -149, 28, 150);
+        const v = c.createLinearGradient(0, -149, 0, 2);
+        v.addColorStop(0, 'rgba(0,0,0,0)');
+        v.addColorStop(0.55, 'rgba(0,0,0,0.62)');
+        v.addColorStop(0.95, 'rgba(0,0,0,1)');
+        v.addColorStop(1, 'rgba(0,0,0,0.4)');
+        c.globalCompositeOperation = 'destination-in';
+        c.fillStyle = v;
+        c.fillRect(-15, -150, 30, 153);
+      },
+      1.25,
+    ),
     one('px', square(3), (c) => {
       c.fillStyle = '#fff';
       c.fillRect(-3, -3, 6, 6);

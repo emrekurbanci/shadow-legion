@@ -1,3 +1,4 @@
+import { FALL, GEARED } from '../gear';
 import { DUEL } from '../modes';
 import {
   AI,
@@ -30,6 +31,23 @@ export const MAX_R = 62;
 export function hurt(w: World, dmg: number, src: number): boolean {
   const p = w.p;
   if (p.inv > 0 || p.safe > 0 || w.over || w.land?.haven) return false;
+  const { g } = w.st;
+  // Gölge Botu: darbe boşa gider
+  if (g.shade > 0 && w.rng.next() < g.shade) {
+    p.inv = GEARED.slip;
+    smoke(w, p.x, p.y - 18, 0x6a3cff, 3, 1.1);
+    w.ev.push(EV.SLIP, p.x, p.y);
+    return false;
+  }
+  // Kale Zırhı: dolu kalkan darbeyi bütünüyle keser
+  if (g.bastion > 0 && w.guardT <= 0) {
+    w.guardT = g.bastion;
+    p.inv = PLAYER.invSec;
+    ring(w, p.x, p.y - 20, 92, 0x7de0ff, 0.4);
+    sparks(w, p.x, p.y - 26, 0xbfe9ff, 18, 260, 1.2);
+    w.ev.push(EV.GUARD, p.x, p.y);
+    return false;
+  }
   p.hp -= dmg * w.dmgMul * (1 - w.st.armor);
   p.inv = PLAYER.invSec;
   w.killer = src;
@@ -41,6 +59,7 @@ export function hurt(w: World, dmg: number, src: number): boolean {
   sparks(w, p.x, p.y - 26, 0xff5a4e, 7);
   // Taş Muhafız'ın ruhu: darbe alınca yer sarsılır
   if (w.st.quake > 0) w.quake = true;
+  if (g.thorn > 0) w.spike = true;
   return true;
 }
 
@@ -60,6 +79,13 @@ export function strike(
   if (!e.awake) w.land?.wake(w, e);
   let d = dmg * (crit ? w.st.critMul : 1);
   const def = ENEMIES[e.type];
+  const { g } = w.st;
+  if (g.eye > 0 && (e.elite || def.ai === 'boss')) d *= 1 + g.eye;
+  // Fırtına Palası: yıldırım bir sonraki adımda iner (alan taraması iç içe girmesin)
+  if (crit && g.storm > 0 && w.stormT <= 0 && w.rng.next() < g.storm) {
+    w.stormT = GEARED.stormGap;
+    w.storms.push(e.x, e.y);
+  }
   // Muhafızın önünden gelen darbe kalkanda kalır; tam tur, atılma ve ulti kalkanı aşar
   if (e.type === E.guard && canCrit && e.act !== 2 && !w.p.slashFin && w.p.dashT <= 0) {
     const a = Math.atan2(-ky, -kx) - e.ang;
@@ -118,6 +144,7 @@ export function kill(w: World, e: Enemy, kx = 0, ky = 0): void {
       for (let i = 0; i < 8; i++) dropAt(w, 3, e.x, e.y, Math.round((def.gold ?? 40) / 8), 170);
       // Boss Yarışı'nda her boss'tan zaten bir sandık daha düşer
       dropAt(w, 4, e.x + 10, e.y, w.chest(w.mode === 'boss' ? 1 : 3), 40);
+      w.loose(e.x, e.y + 14, 'boss', w.mode === 'boss' ? FALL.duel : 1);
     }
     dropAt(w, 2, e.x - 20, e.y, 0, 60);
     ring(w, e.x, e.y - 30, 330, def.color, 0.6);
@@ -143,6 +170,7 @@ export function kill(w: World, e: Enemy, kx = 0, ky = 0): void {
     // Hazine iblisi: çuvalı patlar
     for (let i = 0; i < 10; i++) dropAt(w, 3, e.x, e.y, Math.ceil((def.gold ?? 40) / 10), 150);
     dropAt(w, 4, e.x, e.y, w.rng.next() < 0.2 ? 5 : 3, 40);
+    w.loose(e.x, e.y + 10, 'foe', FALL.gold);
     ring(w, e.x, e.y - 20, 210, 0xffd24a, 0.5);
     flash(w, e.x, e.y - 26, 4, 0xfff0b0, 0.3);
     w.tally.gold++;
@@ -150,6 +178,7 @@ export function kill(w: World, e: Enemy, kx = 0, ky = 0): void {
     w.tally.elites++;
     for (let i = 0; i < 5; i++) dropAt(w, 1, e.x, e.y, 5, 120);
     dropAt(w, 4, e.x, e.y, w.chest(), 30);
+    w.loose(e.x, e.y + 10, 'foe', FALL.elite);
     for (let i = 0; i < 3; i++) dropAt(w, 3, e.x, e.y, Math.ceil(SPAWN.eliteGold / 3), 110);
   } else {
     dropGem(w, e.x, e.y, def.xp);
@@ -161,6 +190,7 @@ export function kill(w: World, e: Enemy, kx = 0, ky = 0): void {
   w.enemies.release(e);
   combo(w);
   w.feast();
+  w.bite();
   if (w.sweeping) return;
   // Yutulan geride bir şey bırakmaz
   if (eaten) return;
@@ -313,12 +343,36 @@ function startSlash(w: World, target: Enemy): void {
     w.ev.push(EV.FINISH, p.x, p.y);
     if (st.pull > 0) pullIn(w, p.x, p.y, SOUL.pullR + st.pull * 0.6, 0.2);
     if (st.evo.cyclone) cyclone(w, aim);
+    if (st.g.moon > 0) moon(w, aim);
   } else w.ev.push(EV.SLASH, p.x, p.y);
   if (st.evo.thousand) {
     w.flurry = EVO.flurryN;
     w.flurryT = EVO.flurryGap;
   }
   if (st.shade > 0) shade(w, target, aim);
+}
+
+/** Ay Kılıcı: tam tur, hedefe doğru geniş bir hilal salar. */
+function moon(w: World, a: number): void {
+  const s = w.shots.acquire();
+  if (!s) return;
+  s.kind = 0;
+  s.x = w.p.x + Math.cos(a) * 24;
+  s.y = w.p.y + Math.sin(a) * 24;
+  s.vx = Math.cos(a) * WAVE.spd * 1.1;
+  s.vy = Math.sin(a) * WAVE.spd * 1.1;
+  s.a = a;
+  s.t = s.max = WAVE.life;
+  s.r = WAVE.r * 1.25;
+  s.dmg = w.st.slashDmg * w.st.g.moon;
+  w.ev.push(EV.WAVE, w.p.x, w.p.y);
+}
+
+/** Fırtına Palası'nın bekleyen yıldırımları */
+export function updateStorms(w: World): void {
+  if (!w.storms.length) return;
+  const q = w.storms.splice(0);
+  for (let i = 0; i < q.length; i += 2) zap(w, q[i], q[i + 1], BOLT.r, w.st.slashDmg * GEARED.stormDmg);
 }
 
 /** Çevredekileri merkeze çeker. */
@@ -410,7 +464,7 @@ export function rift(w: World): void {
 /** Ula: kılıç yayı geçerken değdiği düşmanı vurur. */
 function updateSlash(w: World, dt: number): void {
   const p = w.p;
-  p.slashCd -= dt;
+  p.slashCd -= dt * (w.galeT > 0 ? 1 + w.st.g.gale : 1);
   if (p.slashCd <= 0) {
     const tg = nearest(w, p.x, p.y, w.st.reach + SLASH.seek);
     if (tg) startSlash(w, tg);

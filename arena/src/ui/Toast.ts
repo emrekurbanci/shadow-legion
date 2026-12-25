@@ -3,8 +3,10 @@ import { ATLAS, SCALE } from '../art/atlas';
 import { portrait } from '../art/film';
 import { CSS, ENEMIES, VIEW, type BossId } from '../config';
 import { t } from '../i18n';
+import { RARE, slotOf, type Item } from '../gear';
 import type { Goal } from '../meta/goals';
-import { plate, text } from './kit';
+import { gearFrame, linesOf, rareName } from './Gear';
+import { icon, plate, text } from './kit';
 import { rewardIcon, rewardName } from './reward';
 
 const W = 452;
@@ -62,6 +64,22 @@ export class Toast {
         t('soul.of', { name: t(`boss.${id}`) }),
         desc,
         CSS.violet,
+      );
+    });
+  }
+
+  /** Alınan eşya; kuşanıldıysa ya da eldekinden güçlüyse yazar. */
+  item(it: Item, how: 'worn' | 'better' | 'bag' | 'sold', lv: number): void {
+    this.queue.push(() => {
+      const { color, ink } = RARE[it.r];
+      const note = how === 'worn' ? t('bag.on') : how === 'better' ? `▲ ${t('bag.better')}` : '';
+      return this.panel(
+        color,
+        icon(this.scene, 0, 0, gearFrame(it), 1),
+        note ? `${rareName(it.r)}  ·  ${note}` : rareName(it.r),
+        t(`gear.${it.id}`),
+        `${linesOf(it, lv).main}  ·  ${t(`slot.${['blade', 'armor', 'boots', 'charm'][slotOf(it)]}`)}`,
+        ink,
       );
     });
   }

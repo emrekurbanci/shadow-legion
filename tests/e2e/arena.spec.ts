@@ -175,3 +175,34 @@ test('Shadowfall Arena: Açık Dünya kampta başlar, avlanan güç kayda geçer
   await page.waitForTimeout(1200);
   expect(errors).toEqual([]);
 });
+
+test('Shadowfall Arena: düşen eşya kuşanılıp kayda geçer; çantada üçü birleşir', async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors = watch(page);
+  const three = ['moon', 'fang', 'storm'].map((id) => ({ id, r: 1, a: ['dmg'] }));
+  await keep(page, { film: true, runs: 4, gold: 900, best: { t: 40 }, mode: 'war', gear: { list: three } });
+  await page.goto('./arena/?debug=1&lang=tr');
+  await active(page, 'Menu');
+  await page.evaluate("__GAME.scene.getScenes(true)[0].scene.start('Run', {})");
+  await active(page, 'Run');
+  await later(page, 0.3);
+  await page.evaluate('__SFA.world.loose(__SFA.world.p.x + 40, __SFA.world.p.y, "boss")');
+  await page.waitForFunction('__SFA.world.loot.length === 1', undefined, { timeout: 60_000 });
+  type Bag = { list: { r: number }[]; worn: ({ id: string } | null)[]; got: number; fused: number };
+  const bag = (): Promise<Bag> =>
+    page.evaluate(() => (JSON.parse(localStorage.getItem('sfa_save') ?? '{}') as { gear: Bag }).gear);
+  expect((await bag()).got).toBe(1);
+  expect((await bag()).worn.filter(Boolean)).toHaveLength(1);
+  await page.evaluate('__SFA.run.quit()');
+  await active(page, 'Results');
+  await page.waitForTimeout(800);
+  await page.evaluate("__GAME.scene.getScenes(true)[0].scene.start('Bag', {})");
+  await active(page, 'Bag');
+  await page.waitForTimeout(800);
+  await page.evaluate("__GAME.scene.getScene('Bag').fuseAll()");
+  await page.waitForTimeout(2500);
+  const b = await bag();
+  expect(b.fused).toBe(1);
+  expect(b.list.every((q) => q.r !== 1) || b.worn.some((q) => q !== null)).toBe(true);
+  expect(errors).toEqual([]);
+});
