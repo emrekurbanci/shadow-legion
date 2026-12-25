@@ -1,0 +1,30 @@
+{
+  "name": "Shadowfall Arena",
+  "short_name": "Shadowfall",
+  "start_url": "./arena/",
+  "scope": "./arena/",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#04050b",
+  "theme_color": "#04050b",
+  "icons": [
+    {
+      "src": "./arena-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./arena-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./arena-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

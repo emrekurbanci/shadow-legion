@@ -13,7 +13,11 @@ execSync(`npx vite build --base ./ --outDir ${OUT}`, {
 // Vite sayfayı alt klasöre koyar; portal onu kökte ister
 renameSync(`${OUT}/arena/index.html`, `${OUT}/index.html`);
 rmSync(`${OUT}/arena`, { recursive: true });
-const html = readFileSync(`${OUT}/index.html`, 'utf8').replaceAll('../assets/', './assets/');
+// Sitemizin adresleri ve simgeleri portala gitmez
+const html = readFileSync(`${OUT}/index.html`, 'utf8')
+  .replace(/\s*<!-- site:[\s\S]*?<!-- \/site -->/, '\n    <link rel="icon" href="data:," />')
+  .replaceAll('../assets/', './assets/');
+if (html.includes('github.io')) throw new Error('Pakette dış adres kaldı');
 if (/(?:src|href)="\//.test(html)) throw new Error('Mutlak yol kaldı');
 writeFileSync(`${OUT}/index.html`, html);
 

@@ -839,9 +839,9 @@ export class HudScene extends Phaser.Scene {
     const c = this.add.container(0, 0, [
       g,
       pic,
-      text(this, 0, -H / 2 + 158, t(`card.${id}.name`), 22, ink, { title: true, max: W - 34 }),
+      text(this, 0, -H / 2 + 172, t(`card.${id}.name`), 22, ink, { title: true, max: W - 34 }),
       this.add
-        .text(0, -H / 2 + 180, t(`card.${id}.desc`, { v: d?.show ?? 0 }), {
+        .text(0, -H / 2 + 192, t(`card.${id}.desc`, { v: d?.show ?? 0 }), {
           ...style(16.5, CSS.ink),
           fontStyle: '500',
           align: 'center',
@@ -852,10 +852,7 @@ export class HudScene extends Phaser.Scene {
     const note = !d ? '' : d.from ? t('lv.evo') : lv === 0 ? t('lv.new') : t('lv.level', { n: lv + 1 });
     if (note)
       c.add(
-        text(this, W / 2 - 18, -H / 2 + 26, note, 14.5, d?.from || lv === 0 ? CSS.gold : CSS.dim, {
-          ox: 1,
-          max: 84,
-        }),
+        text(this, 0, -H / 2 + 147, note, 14.5, d?.from || lv === 0 ? CSS.gold : CSS.dim, { max: W - 40 }),
       );
     // Bilgisayarda sayı tuşuyla da seçilir
     if (!isTouch()) {
