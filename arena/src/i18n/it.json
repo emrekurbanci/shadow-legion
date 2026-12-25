@@ -272,6 +272,7 @@
   "res.back": "Torna a caccia",
   "goal.land": "Raggiungi la terra {n} in Mondo aperto",
   "goal.eaten": "Divora {n} mostri con la catena",
+  "goal.happens": "Vinci {n} eventi in Mondo aperto",
   "hunt.shop": "Tenda: potere per oro",
   "ad.rise": "Guarda e risorgi",
   "ad.double": "Guarda: oro ×2",
@@ -345,5 +346,16 @@
   "suit.wear": "Indossa",
   "suit.on": "Indossato",
   "suit.gift": "Ogni nuovo completo resta: danni +2%, vita +5",
-  "suit.open": "Sblocca"
+  "suit.open": "Sblocca",
+  "happen.star": "Stella caduta",
+  "happen.prey": "Taglia",
+  "happen.curse": "Forziere maledetto",
+  "hud.star": "Cade una stella!",
+  "hud.prey": "È apparso un mostro con taglia!",
+  "hud.curse": "È apparso un forziere maledetto",
+  "hud.hold": "La maledizione inizia: resisti!",
+  "hud.won": "La ricompensa è tua!",
+  "hud.missed": "È sfuggito",
+  "hud.dusk": "Cala la notte: essenza +40%, mostri furiosi",
+  "hud.dawn": "Spunta l’alba"
 }

@@ -91,4 +91,13 @@ export const EV = {
   GUARD: 63,
   SLIP: 64,
   MEND: 65,
+  // Açık Dünya olayları
+  /** Olay başladı, kazanıldı, kaçtı (v: 0 göktaşı, 1 ödüllü av, 2 lanetli sandık); lanet başladı */
+  HAPPEN: 66,
+  WON: 67,
+  MISSED: 68,
+  CURSED: 69,
+  /** Gece çöktü, şafak söktü */
+  DUSK: 70,
+  DAWN: 71,
 } as const;

@@ -33,6 +33,7 @@ const QUESTS: readonly (readonly Quest[])[] = [
     { m: 'kills', n: 300, gold: 60 },
     { m: 'torches', n: 10, gold: 50 },
     { m: 'dash', n: 20, gold: 60 },
+    { m: 'eaten', n: 20, gold: 60 },
   ],
   [
     { m: 'elites', n: 3, gold: 80 },
@@ -40,6 +41,7 @@ const QUESTS: readonly (readonly Quest[])[] = [
     { m: 'combo', n: 90, gold: 80 },
     { m: 'level', n: 14, gold: 80 },
     { m: 'gold', n: 1, gold: 90 },
+    { m: 'happens', n: 2, gold: 100 },
   ],
   [
     { m: 'bosses', n: 2, gold: 120 },
@@ -126,6 +128,8 @@ export function addDay(s: Save, r: Tally, more = false): void {
     'dash',
     'ult',
     'torches',
+    'eaten',
+    'happens',
   ] as const)
     add(m, r[m]);
 }

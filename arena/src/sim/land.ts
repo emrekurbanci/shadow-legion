@@ -7,6 +7,7 @@ import {
   biomeOf,
   ESS,
   FEED,
+  HAPPEN,
   guardHp,
   guardLevel,
   guardOf,
@@ -21,6 +22,7 @@ import { dropAt, dropGem } from './drops';
 import { spawnAt, treasure } from './enemies';
 import type { Enemy, Torch } from './entities';
 import { EV } from './events';
+import { finish, isPrey, nightGain, nightStray, stepHappen, type HappenId, type Happening } from './happen';
 import { embers, flash, ring, shout, smoke, sparks } from './fx';
 import type { World } from './World';
 
@@ -126,6 +128,12 @@ export class Land {
   private stray = 0;
   /** Kapıda ya da çadırda bekleniyor: bir kez haber verir */
   private onGate = false;
+  /** Süren olay, sonrakine kalan süre, bir öncekinin türü */
+  happen: Happening | null = null;
+  happenT: number = HAPPEN.first;
+  lastHappen: HappenId | null = null;
+  /** Gecenin koyuluğu 0..1 */
+  night = 0;
 
   constructor(
     readonly tier: number,
@@ -160,6 +168,9 @@ export class Land {
     );
     l.lair.state = this.lair.state;
     l.memo = this.memo;
+    l.happenT = Math.max(12, this.happenT);
+    l.lastHappen = this.lastHappen;
+    l.night = this.night;
     return l;
   }
 
@@ -237,6 +248,29 @@ export class Land {
     if (Math.hypot(x, y) < 330 + pad) return false;
     if (Math.hypot(x - this.lair.x, y - this.lair.y) < HUNT.lairR + 60 + pad) return false;
     return this.seals.every((s) => Math.hypot(x - s.x, y - s.y) > HUNT.sealR + 20 + pad);
+  }
+
+  /** Olay için uygun mu: açık arazi, yoldan ve eşyalardan uzak */
+  clear(x: number, y: number, pad: number): boolean {
+    if (!this.wild(x, y, pad) || !this.offRoad(x, y, 70)) return false;
+    return this.chunk(Math.floor(x / S), Math.floor(y / S)).things.every(
+      (t) => Math.hypot(t.x - x, t.y - y) > t.r + 70,
+    );
+  }
+  /** Sonradan konan eşya (lanetli sandık) */
+  drop(id: PropId, x: number, y: number, s: number): Thing {
+    const c = this.chunk(Math.floor(x / S), Math.floor(y / S));
+    const t: Thing = { id, x, y, r: PROPS[id][0], flip: false, s };
+    c.things.push(t);
+    c.solids.push(t);
+    this.turn++;
+    return t;
+  }
+  lift(t: Thing): void {
+    const c = this.chunk(Math.floor(t.x / S), Math.floor(t.y / S));
+    c.things = c.things.filter((o) => o !== t);
+    c.solids = c.solids.filter((o) => o !== t);
+    this.turn++;
   }
 
   /** Parça ilk kez görülünce kurulur; tohumu yerinden gelir. */
@@ -445,6 +479,7 @@ export class Land {
       }
     for (let i = w.enemies.count - 1; i >= 0; i--) {
       const e = w.enemies.items[i];
+      if (e === this.happen?.foe) continue;
       const d = Math.hypot(e.x - p.x, e.y - p.y);
       if (d > R + (e.awake ? 620 : 330)) this.shelve(w, e);
     }
@@ -550,7 +585,8 @@ export class Land {
   /** Ölen canavarın bıraktıkları; yutulan özünü üç katı verir. */
   spoils(w: World, e: Enemy): void {
     const def = ENEMIES[e.type];
-    const k = this.gain(e.lv);
+    // Gece avı daha bereketli
+    const k = this.gain(e.lv) * nightGain(this);
     const [id, v] = FEED[def.id as EnemyId];
     const s = ESS.indexOf(id);
     const boss = def.ai === 'boss';
@@ -580,7 +616,8 @@ export class Land {
       w.tally.elites++;
       for (let i = 0; i < 5; i++) dropGem(w, e.x, e.y, def.xp * 1.6 * k, true, 120);
       if (w.rng.next() < 0.18) dropAt(w, 4, e.x, e.y, w.chest(), 30);
-      w.loose(e.x, e.y + 10, 'foe', FALL.chief);
+      if (isPrey(this, e)) finish(w, this, true);
+      else w.loose(e.x, e.y + 10, 'foe', FALL.chief);
       for (let i = 0; i < 3; i++)
         dropAt(w, 3, e.x, e.y, Math.ceil((SPAWN.eliteGold / 3) * this.goldK(e.lv)), 110);
       return;
@@ -611,11 +648,12 @@ export class Land {
     this.gates(w);
     this.finds(w);
     this.guard(w);
+    stepHappen(w, this, dt);
     if (this.haven || this.lair.state === 'fight') return;
     treasure(w);
     if ((this.raidT -= dt) <= 0) this.raid(w);
     // Başıboş gezenler: durulan yerde de dövüş bitmez
-    this.stray += HUNT.stray * (1 + this.tier * 0.05) * dt;
+    this.stray += nightStray(this) * (1 + this.tier * 0.05) * dt;
     if (this.stray < 1) return;
     this.stray--;
     let free = 0;

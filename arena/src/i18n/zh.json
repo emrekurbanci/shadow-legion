@@ -272,6 +272,7 @@
   "res.back": "继续狩猎",
   "goal.land": "在开放世界到达第 {n} 境",
   "goal.eaten": "用锁链吞噬 {n} 只怪物",
+  "goal.happens": "在开放世界赢得 {n} 次事件",
   "hunt.shop": "帐篷：以金换力",
   "ad.rise": "看视频复活",
   "ad.double": "看视频：金币×2",
@@ -345,5 +346,16 @@
   "suit.wear": "穿上",
   "suit.on": "穿戴中",
   "suit.gift": "每件新服装永久增加：伤害 +2%，生命 +5",
-  "suit.open": "解锁"
+  "suit.open": "解锁",
+  "happen.star": "坠星",
+  "happen.prey": "悬赏",
+  "happen.curse": "诅咒宝箱",
+  "hud.star": "流星坠落！",
+  "hud.prey": "悬赏怪物出现了！",
+  "hud.curse": "出现了诅咒宝箱",
+  "hud.hold": "诅咒开始：坚持住！",
+  "hud.won": "奖励归你！",
+  "hud.missed": "错过了",
+  "hud.dusk": "夜幕降临：精华 +40%，怪物狂暴",
+  "hud.dawn": "黎明破晓"
 }

@@ -185,6 +185,9 @@ export class Bot {
     let ok = 1;
     const tough = p.maxHp / (1 - w.st.armor) / (12 * HUNT.bite * 8);
     while (ok < 999 && (44 * foeHp(ok + 1)) / w.st.dps < 1 && Math.pow(HUNT.dmg, ok) < tough) ok++;
+    // Yakındaki olay: gücü yetiyorsa oraya; lanet başladıysa yanından ayrılmaz
+    const h = l.happen;
+    if (h && !w.boss && ok >= l.levelAt(h.x, h.y) + (h.kind === 'prey' ? 1 : 0)) return h;
     const g = l.goal;
     const need = g.kind === 'seal' ? l.levelAt(g.x, g.y) + 1 : l.base + HUNT.perTier - 1;
     if (ok >= need) return g;

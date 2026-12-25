@@ -122,6 +122,8 @@ export class Gem implements Poolable {
   v = 1;
   pull = false;
   ph = 0;
+  /** Saçılıp görünsün diye toplanmadan önce geçen süre (sn) */
+  hold = 0;
   /** Özde hangi güç, eşyada nadirlik (`v` eşyada `finds` sırası) */
   s = 0;
 }

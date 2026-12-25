@@ -132,6 +132,7 @@ export const FALL = {
   chief: 0.08,
   chest: 0.15,
   seal: 0.7,
+  star: 0.45,
 } as const;
 
 /** `luck` (Kızıl Ay basamağı, diyar) iyi olanların payını büyütür. */

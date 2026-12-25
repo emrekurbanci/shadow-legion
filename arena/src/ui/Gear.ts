@@ -10,8 +10,8 @@ import { icon, plate, style, text, wrap } from './kit';
 /** Eşya resimleri: üç boyutlu kurulup tek sayfaya basıldı (kod: tools/forge3d/src/gear.ts). */
 const SHEET = 'gear';
 const CELL = 192;
-const COLS = 8;
-const NAMES = [...GEAR.map((g) => g.id), 'bag', 'fuse', 'cape', 'lock'];
+const COLS = 9;
+const NAMES = [...GEAR.map((g) => g.id), 'bag', 'fuse', 'cape', 'lock', 'star'];
 type Box = Phaser.GameObjects.Container;
 type Obj = Phaser.GameObjects.GameObject;
 

@@ -28,6 +28,8 @@ export type Metric =
   /** Açık Dünya: açılan diyar, zincirle yutulan canavar */
   | 'land'
   | 'eaten'
+  /** Açık Dünya'da ödülü alınan olay */
+  | 'happens'
   /** Bulunan eşya, yapılan birleştirme */
   | 'items'
   | 'fused';
@@ -99,10 +101,13 @@ export const GOALS: readonly Goal[] = [
   g('items', 250, { gold: 1500 }),
   g('eaten', 50, { gold: 120 }),
   g('land', 2, { gold: 200 }),
+  g('happens', 3, { gold: 150 }),
   g('eaten', 500, { gold: 300 }),
   g('land', 4, { gold: 400 }),
+  g('happens', 25, { gold: 500 }),
   g('land', 7, { gold: 700 }),
   g('land', 10, { gold: 1200 }),
+  g('happens', 100, { gold: 1500 }),
   g('land', 15, { gold: 2500 }),
 ];
 
@@ -127,6 +132,7 @@ export interface Tally {
   torches: number;
   land: number;
   eaten: number;
+  happens: number;
 }
 export function tallyOf(w: World): Tally {
   const q = w.tally;
@@ -151,6 +157,7 @@ export function tallyOf(w: World): Tally {
     torches: q.torches,
     land: w.hunt?.top ?? 0,
     eaten: q.eaten,
+    happens: q.happens,
   };
 }
 /** `was`tan bu yana olanlar: uzun süren avda arada bir kayda işlenir. */
@@ -168,6 +175,7 @@ export function since(r: Tally, was: Tally | null): Tally {
     'ult',
     'torches',
     'eaten',
+    'happens',
   ] as const)
     out[k] -= was[k];
   const old = [...was.fell];

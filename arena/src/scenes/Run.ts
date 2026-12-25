@@ -502,6 +502,7 @@ export class RunScene extends Phaser.Scene {
         glow: D.glow,
         low: D.gem - 0.2,
         blade: D.blade,
+        night: D.fore + 0.3,
       });
       return;
     }
@@ -1362,6 +1363,29 @@ export class RunScene extends Phaser.Scene {
           break;
         case EV.GUARD:
           this.shake(120, 0.004);
+          break;
+        case EV.HAPPEN:
+          play((['meteor', 'rush', 'curse'] as const)[v]);
+          this.events.emit('say', ['star', 'prey', 'curse'][v]);
+          break;
+        case EV.CURSED:
+          this.shake(400, 0.006);
+          this.events.emit('say', 'hold');
+          break;
+        case EV.WON:
+          this.film.rush(0.5, 0.7, 0xffe08a);
+          this.punch = 0.06;
+          this.events.emit('say', 'won');
+          this.keep();
+          break;
+        case EV.MISSED:
+          this.events.emit('say', 'missed');
+          break;
+        case EV.DUSK:
+          this.events.emit('say', 'dusk');
+          break;
+        case EV.DAWN:
+          this.events.emit('say', 'dawn');
           break;
         case EV.LOOT:
           this.film.rush(0.3, 0.5, 0xffe08a);

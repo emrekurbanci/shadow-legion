@@ -13,7 +13,7 @@ import {
   type Source,
   SUIT_GIFT,
 } from '../gear';
-import { essNeed, fellGuards, guardOf, HUNT, huntXp, newHunt, type HuntSave } from '../lands';
+import { DAY, essNeed, fellGuards, guardOf, HUNT, huntXp, newHunt, type HuntSave } from '../lands';
 import { DUEL, FURY, type ModeId } from '../modes';
 import {
   AI,
@@ -242,6 +242,7 @@ export class World {
     dashes: 0,
     hurts: 0,
     eaten: 0,
+    happens: 0,
     seals: 0,
     grown: 0,
   };
@@ -394,7 +395,7 @@ export class World {
     this.first = false;
     const it = makeItem(this.rng, rollRarity(this.rng, from, this.luck));
     this.finds.push(it);
-    dropAt(this, 6, x, y, this.finds.length - 1, 60, it.r);
+    dropAt(this, 6, x, y, this.finds.length - 1, 60, it.r, 0.5);
     this.ev.push(EV.FALLEN, x, y, it.r);
   }
   /** Eşya alındı: yuvası boşsa hemen kuşanılır. */
@@ -581,6 +582,7 @@ export class World {
         this.mods.foeDmg *
         HUNT.bite *
         (this.boss ? HUNT.guardBite : 1) *
+        (1 + (DAY.bite - 1) * this.land.night) *
         Math.pow(HUNT.dmg, this.land.level - 1)
       );
     const t = this.age;

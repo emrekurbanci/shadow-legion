@@ -440,6 +440,21 @@ function lock(): THREE.Group {
   return g;
 }
 
+/** Goktasi: kayalarin arasindan fiskiran isikli kristaller. */
+function star(): THREE.Group {
+  const g = new THREE.Group();
+  const ROCK = toon({ color: 0x4a4460, s1: [0.6, 0.56, 0.76], s2: [0.36, 0.32, 0.5], rim: 0.5, line: 2, side: THREE.DoubleSide, ink: [0.04, 0.03, 0.09] });
+  const ICE = toon({ color: 0x8af0ff, s1: [0.6, 0.72, 0.98], s2: [0.34, 0.46, 0.9], emi: [0.16, 0.5, 0.62], rim: 0.9, line: 1.9, side: THREE.DoubleSide, ink: [0.03, 0.1, 0.26] });
+  const HOT = toon({ color: 0xfff6c8, s1: [1, 0.86, 0.6], s2: [1, 0.66, 0.3], emi: [0.9, 0.7, 0.2], rim: 0.5, line: 1.6, side: THREE.DoubleSide, ink: [0.4, 0.16, 0.02] });
+  const spike = (l: number, r: number): THREE.BufferGeometry => flat(lathe([[0, -0.05], [r, 0.04], [r * 0.92, l * 0.62], [0, l]], 6));
+  for (const [x, z, a, b, l, r] of [[0, 0, 0, 0, 0.66, 0.1], [-0.14, 0.03, 0.42, 0.1, 0.5, 0.078], [0.15, 0.02, -0.4, 0.05, 0.54, 0.08], [-0.06, 0.12, 0.2, 0.55, 0.34, 0.064], [0.09, 0.12, -0.22, 0.5, 0.36, 0.066], [-0.24, 0.02, 0.8, 0.1, 0.32, 0.056], [0.26, 0.01, -0.82, 0.1, 0.33, 0.056]])
+    add(g, spike(l, r).rotateX(b).rotateZ(a).translate(x, -0.24, z), ICE);
+  add(g, spike(0.42, 0.045).translate(0, -0.2, 0.1), HOT);
+  for (const [x, y, z, r] of [[-0.27, -0.27, 0.12, 0.12], [0.26, -0.27, 0.13, 0.13], [0, -0.3, 0.2, 0.14], [-0.14, -0.31, 0.2, 0.1], [0.15, -0.31, 0.21, 0.1], [-0.38, -0.31, 0.04, 0.08], [0.38, -0.31, 0.04, 0.08]])
+    add(g, flat(new THREE.IcosahedronGeometry(r, 0).scale(1.25, 0.72, 1).rotateY(x * 9)).translate(x, y, z), ROCK);
+  return g;
+}
+
 /** ad: kurulus, donus (y, x, z) */
 const ITEMS: Record<string, [() => THREE.Group, number, number, number]> = {
   moon: [moon, 0.25, 0.1, -0.72],
@@ -458,6 +473,7 @@ const ITEMS: Record<string, [() => THREE.Group, number, number, number]> = {
   fuse: [fuse, 0.2, 0.1, 0],
   cape: [cape, 0.3, 0.08, 0],
   lock: [lock, 0.35, 0.15, 0],
+  star: [star, 0.2, 0.22, 0],
 };
 
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
@@ -469,10 +485,10 @@ G.uR1C.value.setRGB(1, 0.62, 0.36, THREE.LinearSRGBColorSpace);
 G.uR2.value.set(-0.85, 0.2, -0.5).normalize();
 G.uR2C.value.setRGB(0.35, 0.6, 1.1, THREE.LinearSRGBColorSpace);
 const W = window as any;
-/** Butun sayfa: satirda sekiz kare, kare kenari `px` */
+/** Butun sayfa: satirda dokuz kare, kare kenari `px` */
 W.sheet = (px: number, ss = 3, line = 1, only = ''): string => {
   const names = Object.keys(ITEMS).filter((k) => !only || only.split(',').includes(k));
-  const cols = 8;
+  const cols = 9;
   const c = document.createElement('canvas');
   c.width = cols * px;
   c.height = Math.ceil(names.length / cols) * px;

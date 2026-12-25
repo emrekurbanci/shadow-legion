@@ -25,7 +25,8 @@ import type { RunScene } from '../scenes/Run';
 import type { World } from '../sim/World';
 import { play } from '../audio';
 import { button, icon, meter, onTap, plate, text, titled, videoButton } from './kit';
-import { isTouch } from './view';
+import { fmt, isTouch } from './view';
+import { HAPPEN_TINT } from './Wild';
 
 type G = Phaser.GameObjects.Graphics;
 /** Küçük harita: yarıçapı (oyun birimi) ve gösterdiği uzaklık (dünya birimi) */
@@ -73,6 +74,9 @@ export class HuntHud {
   private readonly glow: Phaser.GameObjects.Image;
   private readonly place$: Phaser.GameObjects.Text;
   private readonly goal$: Phaser.GameObjects.Text;
+  /** Süren olay: adı, uzaklığı, kalan süre */
+  private readonly event$: Phaser.GameObjects.Text;
+  private lastEvent = '';
   private readonly chips: { ic: Phaser.GameObjects.Image; n: Phaser.GameObjects.BitmapText; k: number }[];
   private readonly g: G;
   private readonly map: G;
@@ -99,6 +103,7 @@ export class HuntHud {
       stroke: 6,
     });
     this.goal$ = text(scene, cx, top + (side ? 47 : 141), '', 15.5, CSS.gold, { stroke: 5 });
+    this.event$ = text(scene, cx, top + (side ? 72 : 164), '', 15.5, '#ffffff', { stroke: 5 });
     this.chips = ESS.map((id, i) => {
       const x = this.x(i);
       const im = icon(scene, x - C.w * 0.3, top + C.y + 1, ESS_LOOK[id].icon, side ? 0.34 : 0.42);
@@ -107,7 +112,7 @@ export class HuntHud {
         .setOrigin(0, 0.5);
       return { ic: im, n, k: 0 };
     });
-    this.tops.push(this.place$, this.goal$, ...this.chips.flatMap((c) => [c.ic, c.n]));
+    this.tops.push(this.place$, this.goal$, this.event$, ...this.chips.flatMap((c) => [c.ic, c.n]));
 
     // Zincir
     this.glow = icon(scene, 0, 0, 'light', 1)
@@ -168,6 +173,7 @@ export class HuntHud {
       }
     }
     this.goal$.setVisible(!boss);
+    this.event$.setVisible(!boss && land.happen !== null);
     this.place$.setVisible(!boss || !this.side);
     if ((this.tick -= dt) > 0) return;
     this.tick = 0.09;
@@ -209,6 +215,18 @@ export class HuntHud {
       this.lastGoal = line;
       this.goal$.setText(line).setScale(1);
       this.goal$.setScale(Math.min(1, 380 / this.goal$.width));
+    }
+    const e = land.happen;
+    const about = e
+      ? e.kind === 'curse' && e.on
+        ? `${t('happen.curse')}  ·  ${Math.ceil(e.t)}`
+        : `${t(`happen.${e.kind}`)}  ·  ${Math.round(Math.hypot(e.x - w.p.x, e.y - w.p.y) / 10)} m  ·  ${fmt(Math.ceil(e.t))}`
+      : '';
+    if (about !== this.lastEvent) {
+      this.lastEvent = about;
+      this.event$.setText(about).setScale(1);
+      if (e) this.event$.setColor(`#${HAPPEN_TINT[e.kind].toString(16).padStart(6, '0')}`);
+      this.event$.setScale(Math.min(1, 360 / Math.max(1, this.event$.width)));
     }
     this.chart(w);
   }
@@ -266,6 +284,8 @@ export class HuntHud {
       if (!s.done) mark(s.x, s.y, GOAL_TINT.seal, s.x === goal.x && s.y === goal.y ? 5.6 * beat : 4);
     const l = land.lair;
     if (goal.kind !== 'seal') mark(l.x, l.y, GOAL_TINT[goal.kind], 6 * beat);
+    const e = land.happen;
+    if (e) mark(e.x, e.y, HAPPEN_TINT[e.kind], 5.4 * beat);
     // Şövalye: baktığı yöne ok
     const a = w.p.moving ? Math.atan2(w.p.vy, w.p.vx) : w.p.face > 0 ? 0 : Math.PI;
     const p = (r: number, o: number): Phaser.Math.Vector2 =>

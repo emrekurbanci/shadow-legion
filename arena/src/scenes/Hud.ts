@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { SCALE } from '../art/atlas';
+import { ATLAS, SCALE } from '../art/atlas';
 import { ownEyes } from '../art/film';
 import { FONT } from '../art/font';
 import { TEX } from '../art/scenery';
@@ -30,6 +30,7 @@ import { GOAL_TINT, HuntHud } from '../ui/HuntHud';
 import { button, icon, onTap, plate, style, text, titled, videoButton, wrap } from '../ui/kit';
 import { Prize } from '../ui/Prize';
 import { Toast } from '../ui/Toast';
+import { HAPPEN_ICON, HAPPEN_TINT } from '../ui/Wild';
 import { stick } from '../ui/Joystick';
 import { css, fmt, isTouch, safeSide, safeTop, uiCamera, view } from '../ui/view';
 import { INTRO_SEC, type RunScene } from './Run';
@@ -49,6 +50,7 @@ interface Spots {
   boss: number;
   rest: number;
   say: number;
+  /** Dikeyde üstten, yatayda alttan */
   toast: number;
   pause: number;
 }
@@ -66,7 +68,7 @@ function spots(wild: boolean): Spots {
       boss: 106,
       rest: 224,
       say: 306,
-      toast: wild ? 200 : 192,
+      toast: wild ? 218 : 192,
       pause: VIEW.w - 32,
     };
   const side = safeSide();
@@ -83,7 +85,7 @@ function spots(wild: boolean): Spots {
     boss: wild ? 28 : 62,
     rest: 118,
     say: 158,
-    toast: 128,
+    toast: 50,
     pause: R - 30,
   };
 }
@@ -100,11 +102,28 @@ const SOON = 15;
 
 /** Dövüşün üstündeki göstergeler, atılma düğmesi, kart ve duraklatma ekranları. */
 /** Altın harfle duyurulanlar; tehlikeler kan kırmızısı, yetenek camgöbeği. */
-const GOLDEN = new Set(['champion', 'revive', 'timeup', 'goldIn', 'gateOpen', 'sealed', 'awake']);
+const GOLDEN = new Set([
+  'champion',
+  'revive',
+  'timeup',
+  'goldIn',
+  'gateOpen',
+  'sealed',
+  'awake',
+  'prey',
+  'won',
+  'dawn',
+]);
+/** Camgöbeği ve soluk duyurulanlar; uzun cümleler küçük harfle */
+const COOL = new Set(['ultReady', 'star', 'dusk']);
+const FAINT = new Set(['goldOut', 'missed']);
+const LONG = new Set(['star', 'prey', 'curse', 'hold', 'dusk']);
 
 export class HudScene extends Phaser.Scene {
   private run!: RunScene;
   private bars!: Phaser.GameObjects.Graphics;
+  /** Olayın okundaki simge */
+  private hint!: Phaser.GameObjects.Image;
   private time$!: Phaser.GameObjects.BitmapText;
   private lv$!: Phaser.GameObjects.BitmapText;
   private kills$!: Phaser.GameObjects.BitmapText;
@@ -171,6 +190,7 @@ export class HudScene extends Phaser.Scene {
     this.blue = full(TEX.edge, 0x22c8ff, true);
 
     this.bars = this.add.graphics();
+    this.hint = this.add.image(0, 0, ATLAS, 'px').setVisible(false);
     const num = (
       x: number,
       yy: number,
@@ -220,14 +240,17 @@ export class HudScene extends Phaser.Scene {
     // Boss Yarışı: molada sıradaki boss ve geri sayım
     this.rest$ = text(this, cx, y + at.rest, '', 21, CSS.gold, { stroke: 6, max: 500 }).setVisible(false);
     this.soon$ = text(this, cx, y + at.boss - 2, '', 17, '#ffb3a6', { stroke: 5 }).setVisible(false);
-    this.toast = new Toast(this, () => this.top + at.toast);
+    // Yatayda ortada boss çubuğu ve duyurular durur: haber alttan çıkar
+    this.toast = wide
+      ? new Toast(this, () => view.bottom - at.toast, 1)
+      : new Toast(this, () => this.top + at.toast);
     this.banner = this.add
       .text(cx, at.say, '', {
         ...style(38, CSS.ink, true),
         stroke: '#05060c',
         strokeThickness: 8,
         align: 'center',
-        wordWrap: wrap(wide ? 620 : VIEW.w - 50),
+        wordWrap: wrap(wide ? 780 : VIEW.w - 50),
       })
       .setOrigin(0.5)
       .setAlpha(0);
@@ -382,9 +405,10 @@ export class HudScene extends Phaser.Scene {
         (k: string) =>
           this.say(
             t(`hud.${k}`),
-            GOLDEN.has(k) ? CSS.gold : k === 'ultReady' ? CSS.cyan : k === 'goldOut' ? CSS.dim : CSS.blood,
-            k === 'champion' ? 2.6 : k === 'revive' ? 2 : 1.4,
+            GOLDEN.has(k) ? CSS.gold : COOL.has(k) ? CSS.cyan : FAINT.has(k) ? CSS.dim : CSS.blood,
+            k === 'champion' ? 2.6 : k === 'revive' || LONG.has(k) ? 2 : 1.4,
             k === 'champion' || k === 'timeup' || k === 'ultReady' || k === 'goldIn' || k === 'revive',
+            LONG.has(k) ? 28 : 36,
           ),
       ],
       [
@@ -692,13 +716,32 @@ export class HudScene extends Phaser.Scene {
     // Açık dünyada sıradaki iş her zaman gösterilir
     const goal = w.land?.goal;
     if (goal && !w.boss) this.arrow(g, goal.x, goal.y, GOAL_TINT[goal.kind]);
+    // Olayın oku simgeli: hedefinkiyle karışmaz
+    const h = w.land?.happen;
+    const at = h && !w.boss ? this.arrow(g, h.x, h.y, HAPPEN_TINT[h.kind], true) : null;
+    this.hint.setVisible(at !== null);
+    if (!h || !at) return;
+    const [key, frame, k] = HAPPEN_ICON[h.kind];
+    g.fillStyle(0x05060c, 0.85).fillCircle(at[0], at[1], 22);
+    g.lineStyle(2.5, HAPPEN_TINT[h.kind], 1).strokeCircle(at[0], at[1], 21);
+    this.hint
+      .setTexture(key, frame)
+      .setPosition(at[0], at[1])
+      .setScale(SCALE[frame] * k);
   }
-  private arrow(g: Phaser.GameObjects.Graphics, ax: number, ay: number, tint: number): void {
+  /** Ekran dışındaki yeri kenarda gösterir; `badge` ise içeride simgeye yer açar ve o yeri döner. */
+  private arrow(
+    g: Phaser.GameObjects.Graphics,
+    ax: number,
+    ay: number,
+    tint: number,
+    badge = false,
+  ): [number, number] | null {
     const w = this.run.world;
     const dx = (ax - w.p.x) / w.viewHW;
     const dy = (ay - w.p.y) / w.viewHH;
     const m = Math.max(Math.abs(dx), Math.abs(dy));
-    if (m < 1) return;
+    if (m < 1) return null;
     const { cx, cy, wide } = VIEW;
     const [hw, hh] = [view.w / 2 - 34, wide ? view.h / 2 - 84 : cy - 150];
     const x = cx + (dx / m) * hw;
@@ -709,6 +752,7 @@ export class HudScene extends Phaser.Scene {
       new Phaser.Math.Vector2(x + Math.cos(a + q) * r, y + Math.sin(a + q) * r);
     g.fillStyle(0x05060c, 0.85).fillPoints([pt(s * 1.75, 0), pt(s * 1.4, 2.35), pt(s * 1.4, -2.35)], true);
     g.fillStyle(tint, 1).fillPoints([pt(s * 1.3, 0), pt(s, 2.3), pt(s, -2.3)], true);
+    return badge ? [x - Math.cos(a) * 34, y - Math.sin(a) * 34] : null;
   }
 
   // ---------- pencereler ----------

@@ -272,6 +272,7 @@
   "res.back": "사냥 계속",
   "goal.land": "오픈 월드 {n}번째 땅 도달",
   "goal.eaten": "사슬로 괴물 {n}마리 삼키기",
+  "goal.happens": "오픈 월드 이벤트 {n}회 승리",
   "hunt.shop": "천막: 금으로 힘을",
   "ad.rise": "영상 보고 부활",
   "ad.double": "영상 보고 골드 ×2",
@@ -345,5 +346,16 @@
   "suit.wear": "입기",
   "suit.on": "착용 중",
   "suit.gift": "새 의상마다 영구히: 피해 +2%, 체력 +5",
-  "suit.open": "해제"
+  "suit.open": "해제",
+  "happen.star": "유성",
+  "happen.prey": "현상금",
+  "happen.curse": "저주받은 상자",
+  "hud.star": "유성이 떨어진다!",
+  "hud.prey": "현상금 괴물이 나타났다!",
+  "hud.curse": "저주받은 상자가 나타났다",
+  "hud.hold": "저주가 시작됐다: 버텨라!",
+  "hud.won": "보상은 네 것!",
+  "hud.missed": "놓쳤다",
+  "hud.dusk": "밤이 왔다: 정수 +40%, 괴물이 날뛴다",
+  "hud.dawn": "새벽이 밝았다"
 }

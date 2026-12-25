@@ -272,6 +272,7 @@
   "res.back": "狩りに戻る",
   "goal.land": "オープンワールドで第{n}の地へ",
   "goal.eaten": "鎖で{n}体を喰らう",
+  "goal.happens": "オープンワールドのイベントを{n}回制する",
   "hunt.shop": "天幕：金で力を",
   "ad.rise": "動画を見て復活",
   "ad.double": "動画でゴールド×2",
@@ -345,5 +346,16 @@
   "suit.wear": "着る",
   "suit.on": "着用中",
   "suit.gift": "新しい衣装ごとに永続：ダメージ +2%、体力 +5",
-  "suit.open": "解放"
+  "suit.open": "解放",
+  "happen.star": "隕石",
+  "happen.prey": "懸賞首",
+  "happen.curse": "呪いの宝箱",
+  "hud.star": "隕石が落ちてくる！",
+  "hud.prey": "懸賞首の魔物が現れた！",
+  "hud.curse": "呪いの宝箱が現れた",
+  "hud.hold": "呪いが始まった：耐えろ！",
+  "hud.won": "報酬を手に入れた！",
+  "hud.missed": "逃げられた",
+  "hud.dusk": "夜が来た：精髄 +40%、魔物が荒ぶる",
+  "hud.dawn": "夜が明けた"
 }

@@ -272,6 +272,7 @@
   "res.back": "Ava dön",
   "goal.land": "Açık Dünya’da {n}. diyara ulaş",
   "goal.eaten": "Zincirle {n} canavar yut",
+  "goal.happens": "Açık Dünya’da {n} olay kazan",
   "hunt.shop": "Çadır: altınla güçlen",
   "ad.rise": "İzle ve diril",
   "ad.double": "İzle: altın ×2",
@@ -345,5 +346,16 @@
   "suit.wear": "Giy",
   "suit.on": "Üzerinde",
   "suit.gift": "Her yeni kıyafet kalıcı: hasar +%2, can +5",
-  "suit.open": "Aç"
+  "suit.open": "Aç",
+  "happen.star": "Göktaşı",
+  "happen.prey": "Ödüllü av",
+  "happen.curse": "Lanetli sandık",
+  "hud.star": "Göktaşı düşüyor!",
+  "hud.prey": "Ödüllü bir canavar göründü!",
+  "hud.curse": "Lanetli bir sandık belirdi",
+  "hud.hold": "Lanet başladı: dayan!",
+  "hud.won": "Ödül senin!",
+  "hud.missed": "Kaçırdın",
+  "hud.dusk": "Gece çöktü: öz +%40, canavarlar azgın",
+  "hud.dawn": "Şafak söktü"
 }

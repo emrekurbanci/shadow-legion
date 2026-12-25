@@ -272,6 +272,7 @@
   "res.back": "Reprendre la chasse",
   "goal.land": "Atteins la contrée {n} en Monde ouvert",
   "goal.eaten": "Dévore {n} monstres avec la chaîne",
+  "goal.happens": "Remporte {n} événements en Monde ouvert",
   "hunt.shop": "Tente : force contre or",
   "ad.rise": "Voir et revivre",
   "ad.double": "Vidéo : or ×2",
@@ -345,5 +346,16 @@
   "suit.wear": "Porter",
   "suit.on": "Portée",
   "suit.gift": "Chaque nouvelle tenue ajoute : dégâts +2 %, vie +5",
-  "suit.open": "Ouvrir"
+  "suit.open": "Ouvrir",
+  "happen.star": "Étoile tombée",
+  "happen.prey": "Prime",
+  "happen.curse": "Coffre maudit",
+  "hud.star": "Une étoile tombe !",
+  "hud.prey": "Un monstre à prime est apparu !",
+  "hud.curse": "Un coffre maudit est apparu",
+  "hud.hold": "La malédiction commence : tiens bon !",
+  "hud.won": "La récompense est à toi !",
+  "hud.missed": "Échappé",
+  "hud.dusk": "La nuit tombe : essence +40 %, monstres enragés",
+  "hud.dawn": "L’aube se lève"
 }

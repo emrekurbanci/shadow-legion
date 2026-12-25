@@ -21,6 +21,7 @@ const STATS = [
   'ult',
   'torches',
   'eaten',
+  'happens',
   'combo',
   'lv',
 ] as const;
@@ -286,6 +287,7 @@ export function reckon(s: Save, r: RunResult, more = false): Spoils {
     'ult',
     'torches',
     'eaten',
+    'happens',
   ] as const)
     stat[k] += q[k];
   stat.lv = Math.max(stat.lv, q.lv);

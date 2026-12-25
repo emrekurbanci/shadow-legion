@@ -2,14 +2,46 @@ import Phaser from 'phaser';
 import { ATLAS, FLAME_FRAMES, HOME, SCALE } from '../art/atlas';
 import { floorOf, sizeOf, TILE } from '../art/lands';
 import { TEX } from '../art/scenery';
-import { HUNT, PROPS, type PropId } from '../lands';
+import { HAPPEN, HUNT, PROPS, type BiomeId, type PropId } from '../lands';
 import type { Torch } from '../sim/entities';
+import type { HappenId, Happening } from '../sim/happen';
 import type { Land, Thing } from '../sim/land';
 import type { World } from '../sim/World';
 
 type Img = Phaser.GameObjects.Image;
 const { ADD } = Phaser.BlendModes;
 const FLAME = Array.from({ length: FLAME_FRAMES }, (_, i) => `flame_${i}`);
+/** Göktaşının süzüldüğü yol (dünya birimi) */
+const FLIGHT = 1900;
+/** Gece uçuşan ışıklar ve diyara göre renkleri */
+const FLIES = 22;
+const FLY: Record<BiomeId, number> = { garden: 0xd6ff7a, keep: 0x8ab4ff, sky: 0xffe9a8, ash: 0xff8a3a };
+/** Olayların rengi: ışık, ok ve haritadaki işaret */
+export const HAPPEN_TINT: Record<HappenId, number> = { star: 0x5fe8ff, prey: 0xffa62a, curse: 0xc06aff };
+/** Olayın simgesi: okun yanında [doku, kare, ölçek] */
+export const HAPPEN_ICON: Record<HappenId, readonly [key: string, frame: string, k: number]> = {
+  star: ['gear', 'g_star', 0.62],
+  prey: [ATLAS, 'ic_boss', 0.62],
+  curse: [ATLAS, 'gem_4', 0.78],
+};
+
+/** Gecenin perdesi: ortası beyaz (değiştirmez), kenarı koyu mavi (çarparak karartır). */
+function veil(scene: Phaser.Scene): string {
+  const key = 'veil';
+  if (scene.textures.exists(key)) return key;
+  const tex = scene.textures.createCanvas(key, 256, 256)!;
+  const c = tex.getContext();
+  const g = c.createRadialGradient(128, 128, 0, 128, 128, 128);
+  g.addColorStop(0, '#f2f4ff');
+  g.addColorStop(0.09, '#d4dcff');
+  g.addColorStop(0.24, '#8492dc');
+  g.addColorStop(0.42, '#525ca8');
+  g.addColorStop(1, '#3c4488');
+  c.fillStyle = g;
+  c.fillRect(0, 0, 256, 256);
+  tex.refresh();
+  return key;
+}
 /** Karonun yan yana ve üst üste en çok sayısı */
 const TILES = 3;
 const STAINS = 40;
@@ -48,12 +80,32 @@ export class Wild {
   /** Mühürlerden ve uyanan inden göğe çıkan ışık */
   private readonly beams: Img[] = [];
   private readonly pools: Img[] = [];
+  /** Olayın parçaları: göktaşı, başındaki ışık ve kuyruğu, zemindeki ışığı, göğe uzanan sütunu, lanetin çemberi */
+  private readonly star: Img;
+  private readonly head: Img;
+  private readonly tail: Img;
+  private readonly spot: Img;
+  private readonly pillar: Img;
+  private readonly hoop: Img;
+  /** Göktaşının geldiği yön ve hangi olaya ait olduğu */
+  private from = 0;
+  private seen: Happening | null = null;
+  /** Gece: ekranı karartan, şövalyenin çevresini aydınlık bırakan perde; üstünde ateşböcekleri */
+  private readonly night: Img;
+  private readonly flies: Img[];
   private turn = -1;
   private land: Land | null = null;
 
   constructor(
     private readonly scene: Phaser.Scene,
-    d: { floor: number; decal: number; glow: number; low: number; blade: number },
+    private readonly d: {
+      floor: number;
+      decal: number;
+      glow: number;
+      low: number;
+      blade: number;
+      night: number;
+    },
   ) {
     const many = (n: number, key: string, frame: string | undefined, depth: number): Img[] =>
       Array.from({ length: n }, () => scene.add.image(0, 0, key, frame).setVisible(false).setDepth(depth));
@@ -69,6 +121,15 @@ export class Wild {
     this.swirls = many(4, TEX.swirl, undefined, d.low).map((o) => o.setBlendMode(ADD));
     this.beams = many(4, ATLAS, 'light', d.low + 0.05).map((o) => o.setBlendMode(ADD));
     this.pools = many(4, ATLAS, 'light', d.glow).map((o) => o.setBlendMode(ADD));
+    const one = (key: string, frame: string | undefined, depth: number): Img => many(1, key, frame, depth)[0];
+    this.star = one('gear', 'g_star', d.low + 0.1);
+    this.head = one(ATLAS, 'light', d.blade + 0.45).setBlendMode(ADD);
+    this.tail = one(ATLAS, 'ray', d.blade + 0.4);
+    this.spot = one(ATLAS, 'light', d.glow).setBlendMode(ADD);
+    this.pillar = one(ATLAS, 'ray', d.low + 0.06);
+    this.hoop = one(ATLAS, 'ring', d.glow);
+    this.night = one(veil(scene), undefined, d.night).setBlendMode(Phaser.BlendModes.MULTIPLY);
+    this.flies = many(FLIES, ATLAS, 'light', d.night + 0.05).map((o) => o.setBlendMode(ADD));
   }
 
   /** Diyar değişince zemin değişir. */
@@ -102,6 +163,29 @@ export class Wild {
     this.marks(land, t);
     this.wall(land, t, cx, cy, hw, hh);
     this.chain(w, t);
+    this.happen(land, t, w.p);
+    // Gece perdesi şövalyeyle gezer; ortası açık kalır
+    const dark = land.haven ? land.night * 0.8 : land.night;
+    this.night
+      .setVisible(dark > 0.01)
+      .setPosition(w.p.x, w.p.y - 20)
+      .setDisplaySize(hw * 5.2, hw * 5.2 > hh * 5.2 ? hw * 5.2 : hh * 5.2)
+      .setAlpha(dark);
+    // Ateşböcekleri dünyada durur: ekran yürüyünce öbür kenardan girerler
+    const [fw, fh] = [hw * 2 + 120, hh * 2 + 120];
+    const tint = FLY[land.biome.id];
+    this.flies.forEach((o, i) => {
+      o.setVisible(dark > 0.05);
+      if (dark <= 0.05) return;
+      const x = i * 397.3 + Math.sin(t * 0.7 + i * 2.1) * 46;
+      const y = i * 211.9 + Math.sin(t * 0.9 + i * 1.3) * 34;
+      const wrap = (v: number, c: number, s: number): number => c + ((((v - c) % s) + s) % s) - s / 2;
+      const beat = Math.max(0, Math.sin(t * 1.6 + i * 1.7));
+      o.setPosition(wrap(x, cx, fw), wrap(y, cy, fh))
+        .setTint(i % 4 === 3 ? 0xffffff : tint)
+        .setScale(SCALE.light * (0.12 + 0.05 * (i % 3)) * (0.8 + beat * 0.5))
+        .setAlpha(dark * (0.25 + 0.75 * beat));
+    });
   }
 
   /** Görünen parçalar değişti: lekeler, yol taşları ve dizilecek eşyalar yenilenir. */
@@ -172,6 +256,76 @@ export class Wild {
       .setScale(s, s * 0.86)
       .setRotation(0)
       .setAlpha(0.3 + 0.08 * Math.sin(t * 1.6));
+  }
+
+  /** Süren olay: düşen ve yerde parlayan göktaşı, lanetli sandığın ışığı ve çemberi, ödüllü avın ışığı */
+  private happen(land: Land, t: number, p: { x: number; y: number }): void {
+    const h = land.happen;
+    const falling = h?.kind === 'star' && h.acc > 0;
+    const landed = h?.kind === 'star' && h.on;
+    const cursed = h?.kind === 'curse' && h.on;
+    this.head.setVisible(falling);
+    this.tail.setVisible(falling);
+    this.star.setVisible(falling || landed).setDepth(falling ? this.d.blade + 0.5 : this.d.low + 0.1);
+    this.hoop.setVisible(cursed || falling);
+    this.spot.setVisible(h !== null);
+    this.pillar.setVisible(h !== null && !falling);
+    if (!h) return;
+    const tint = HAPPEN_TINT[h.kind];
+    const beat = 0.85 + 0.15 * Math.sin(t * 4.2);
+    this.spot
+      .setPosition(h.x, h.y)
+      .setScale(SCALE.light * 1.7 * beat, SCALE.light * 1.05 * beat)
+      .setTint(tint)
+      .setAlpha(falling ? 0.5 : 0.8);
+    this.pillar
+      .setPosition(h.x, h.y)
+      .setScale(SCALE.ray * 2.2 * beat, SCALE.ray * 3.4)
+      .setTint(tint)
+      .setAlpha(h.kind === 'prey' ? 0.4 : 0.7);
+    if (falling) {
+      // Şövalyenin arkasından gelir, başının üstünden süzülüp düşeceği yere iner; orası büzülen halkayla belli olur
+      const k = h.acc / HAPPEN.star.fall;
+      if (h !== this.seen) {
+        this.seen = h;
+        this.from = Math.atan2(p.y - h.y, p.x - h.x);
+      }
+      const [ux, uy] = [Math.cos(this.from), Math.sin(this.from) * 0.8 - 0.22];
+      const [x, y] = [h.x + ux * k * FLIGHT, h.y - 24 + uy * k * FLIGHT];
+      const a = Math.atan2(uy, ux);
+      const len = Math.min(1, (1 - k) * 5);
+      this.star
+        .setPosition(x, y)
+        .setRotation(t * 9)
+        .setScale(SCALE.g_star * 0.9);
+      this.head
+        .setPosition(x, y)
+        .setTint(0xd8fbff)
+        .setScale(SCALE.light * 1.5);
+      this.tail
+        .setPosition(x, y)
+        .setRotation(a + Math.PI / 2)
+        .setTint(0x9fecff)
+        .setScale(SCALE.ray * 3.2, SCALE.ray * 5 * len);
+      this.hoop
+        .setPosition(h.x, h.y)
+        .setTint(0x9ff6ff)
+        .setScale(SCALE.ring * (0.7 + k * 1.4), SCALE.ring * (0.7 + k * 1.4) * 0.8)
+        .setAlpha(0.8);
+    }
+    if (landed)
+      this.star
+        .setPosition(h.x, h.y - 26)
+        .setRotation(0)
+        .setScale(SCALE.g_star * 1.55);
+    if (cursed) {
+      const r = HAPPEN.curse.r / 97;
+      this.hoop
+        .setPosition(h.x, h.y)
+        .setTint(0xb04aff)
+        .setScale(SCALE.ring * r, SCALE.ring * r)
+        .setAlpha(0.55 + 0.2 * Math.sin(t * 5));
+    }
   }
 
   /** Kapı girdapları, mühür ve in ışıkları. */

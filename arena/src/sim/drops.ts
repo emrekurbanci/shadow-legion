@@ -7,8 +7,20 @@ import type { World } from './World';
 
 const TAU = Math.PI * 2;
 
-/** Yerden sıçrayarak düşen ganimet. kind: 0/1 kristal, 2 can, 3 altın, 4 rün sandığı, 5 öz (`s` gücü), 6 eşya (`s` nadirlik) */
-export function dropAt(w: World, kind: number, x: number, y: number, v: number, spread: number, s = 0): void {
+/**
+ * Yerden sıçrayarak düşen ganimet. kind: 0/1 kristal, 2 can, 3 altın, 4 rün sandığı, 5 öz (`s` gücü), 6 eşya (`s` nadirlik).
+ * `hold`: şövalye dibindeyken bile bu süre saçılmış durur, sonra toplanır.
+ */
+export function dropAt(
+  w: World,
+  kind: number,
+  x: number,
+  y: number,
+  v: number,
+  spread: number,
+  s = 0,
+  hold = 0,
+): void {
   const g = w.gems.acquire();
   if (!g) {
     // Havuz dolu: değeri doğrudan ver
@@ -28,11 +40,20 @@ export function dropAt(w: World, kind: number, x: number, y: number, v: number, 
   g.vy = Math.sin(a) * far * 2.4;
   g.v = v;
   g.pull = false;
+  g.hold = hold;
   g.ph = w.rng.next() * TAU;
 }
 
-export function dropGem(w: World, x: number, y: number, v: number, big = v >= XP.big, spread = 16): void {
-  dropAt(w, big ? 1 : 0, x, y, v, spread);
+export function dropGem(
+  w: World,
+  x: number,
+  y: number,
+  v: number,
+  big = v >= XP.big,
+  spread = 16,
+  hold = 0,
+): void {
+  dropAt(w, big ? 1 : 0, x, y, v, spread, 0, hold);
 }
 
 export function updateDrops(w: World, dt: number): void {
@@ -46,7 +67,8 @@ export function updateDrops(w: World, dt: number): void {
     const dy = p.y - 12 - g.y;
     const d = Math.sqrt(dx * dx + dy * dy) || 0.001;
     // Öz, sıçraması bitince nerede olursa olsun şövalyeye akar
-    if (
+    if (g.hold > 0) g.hold -= dt;
+    else if (
       d < mag * (g.kind === 4 || g.kind === 6 ? 0.7 : 1) ||
       (g.kind === 5 && Math.abs(g.vx) + Math.abs(g.vy) < 30)
     )
@@ -65,7 +87,7 @@ export function updateDrops(w: World, dt: number): void {
       g.y = c.y;
       if (Math.abs(g.vx) + Math.abs(g.vy) < 2) g.vx = g.vy = 0;
     }
-    if (d > PLAYER.r + 9) continue;
+    if (g.hold > 0 || d > PLAYER.r + 9) continue;
     if (g.kind < 2) {
       p.xp += g.v * w.xpMul;
       w.ev.push(EV.GEM, g.x, g.y, g.kind);

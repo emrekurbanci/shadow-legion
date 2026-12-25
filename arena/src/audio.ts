@@ -445,6 +445,48 @@ const FX = {
       tone('sine', 60, 140, 0.9, 0.26);
     },
   ],
+  // Göktaşı: tepeden inen ıslık; çarpması `slam`
+  meteor: [
+    1,
+    () => {
+      tone('sine', 2300, 340, 1.15, 0.09);
+      tone('triangle', 3400, 520, 1.05, 0.03);
+      noise(1.2, 0.14, 6200, 600, 'bandpass', 0, undefined, 1.4);
+      noise(0.6, 0.26, 2400, 300, 'bandpass', 0.6, undefined, 0.9);
+    },
+  ],
+  // Lanet: birbirine sürtünen kalın sesler
+  curse: [
+    1,
+    () => {
+      for (const f of [98, 104, 147, 156]) tone('sawtooth', f, f * 0.96, 1.5, 0.05);
+      tone('sine', 58, 36, 1.4, 0.42);
+      noise(1.3, 0.24, 240, 2600, 'bandpass', 0, undefined, 1.6);
+      tone('triangle', 622, 587, 1.1, 0.05, 0.2);
+    },
+  ],
+  won: [
+    0.8,
+    () => {
+      [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone('triangle', f, f, 0.55, 0.12, i * 0.06));
+      tone('sine', 131, 62, 0.5, 0.34);
+      noise(0.7, 0.12, 3000, 9000, 'bandpass', 0.08, undefined, 1.5);
+    },
+  ],
+  dusk: [
+    2,
+    () => {
+      [294, 220, 175, 147].forEach((f, i) => tone('sine', f, f * 0.995, 1.7, 0.11, i * 0.32));
+      noise(2.2, 0.07, 260, 900, 'bandpass', 0, undefined, 1.2);
+    },
+  ],
+  dawn: [
+    2,
+    () => {
+      [440, 554, 659, 880, 1109].forEach((f, i) => tone('sine', f, f * 1.004, 1.2, 0.08, i * 0.16));
+      noise(1.6, 0.05, 2400, 7000, 'bandpass', 0.2, undefined, 1.6);
+    },
+  ],
   alert: [0.5, () => tone('square', 660, 990, 0.09, 0.035)],
   goal: [0.4, () => [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, 0.34, 0.13, i * 0.075))],
   // ---- ara sahneler ----
@@ -547,6 +589,10 @@ const MAP: Partial<Record<number, Sfx>> = {
   [EV.GUARD]: 'guard',
   [EV.SLIP]: 'leap',
   [EV.MEND]: 'revive',
+  [EV.CURSED]: 'curse',
+  [EV.WON]: 'won',
+  [EV.DUSK]: 'dusk',
+  [EV.DAWN]: 'dawn',
 };
 
 export function playEvents(ev: EventBuf): void {

@@ -21,6 +21,8 @@ export class Toast {
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly y: () => number,
+    /** Hangi yandan kayarak gelir: -1 üstten, 1 alttan */
+    private readonly from: -1 | 1 = -1,
   ) {}
 
   private panel(
@@ -96,7 +98,9 @@ export class Toast {
     const k = Math.min(1, this.t / 0.22);
     const out = Math.max(0, (this.t - hold) / 0.3);
     const e = 1 - (1 - k) ** 3;
-    this.cur.setPosition(VIEW.cx, this.y() - 60 * (1 - e) - 40 * out).setAlpha(Math.max(0, e * (1 - out)));
+    this.cur
+      .setPosition(VIEW.cx, this.y() + this.from * (60 * (1 - e) + 40 * out))
+      .setAlpha(Math.max(0, e * (1 - out)));
     if (out >= 1) {
       this.cur.destroy();
       this.cur = null;

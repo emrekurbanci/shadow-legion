@@ -503,6 +503,20 @@ export const HUNT = {
   raidEvery: 120,
   raidN: 26,
 } as const;
+/** Gece ve gündüz (sn). Gece öz ve deneyim artar, başıboş gezenler çoğalır, darbeler biraz sertleşir. */
+export const DAY = { len: 300, dusk: 12, night: 88, gain: 1.4, stray: 1.7, bite: 1.1 } as const;
+/** Dünyada kendiliğinden olanlar: ne zaman, ne kadar uzakta, ne kadar süreyle */
+export const HAPPEN = {
+  first: 45,
+  every: 85,
+  far: [560, 880],
+  /** Ödüldeki öz tanesi; saçılıp görünsün diye toplanmadan önce geçen süre (sn) */
+  ess: 18,
+  show: 0.55,
+  star: { life: 65, fall: 1.15, guard: 6, r: 74 },
+  prey: { life: 95, hp: 3.2, size: 1.25 },
+  curse: { life: 80, hold: 20, gap: 3.1, n: 5, r: 560 },
+} as const;
 
 /** Gölge zinciri: çeker, küçüğü yutar; ağır olana şövalye uçar */
 export const CHAIN = {

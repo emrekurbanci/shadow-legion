@@ -272,6 +272,7 @@
   "res.back": "Back to the hunt",
   "goal.land": "Reach realm {n} in Open World",
   "goal.eaten": "Devour {n} monsters with the chain",
+  "goal.happens": "Win {n} events in Open World",
   "hunt.shop": "Tent: power for gold",
   "ad.rise": "Watch & revive",
   "ad.double": "Watch: gold ×2",
@@ -345,5 +346,16 @@
   "suit.wear": "Wear",
   "suit.on": "Wearing",
   "suit.gift": "Every new outfit adds for good: damage +2%, health +5",
-  "suit.open": "Unlock"
+  "suit.open": "Unlock",
+  "happen.star": "Falling star",
+  "happen.prey": "Bounty",
+  "happen.curse": "Cursed chest",
+  "hud.star": "A star is falling!",
+  "hud.prey": "A bounty monster appeared!",
+  "hud.curse": "A cursed chest appeared",
+  "hud.hold": "The curse begins: hold out!",
+  "hud.won": "The reward is yours!",
+  "hud.missed": "It got away",
+  "hud.dusk": "Night falls: essence +40%, monsters rage",
+  "hud.dawn": "Dawn breaks"
 }

@@ -272,6 +272,7 @@
   "res.back": "Volver a la caza",
   "goal.land": "Llega a la tierra {n} en Mundo abierto",
   "goal.eaten": "Devora {n} monstruos con la cadena",
+  "goal.happens": "Gana {n} eventos en Mundo abierto",
   "hunt.shop": "Tienda: poder por oro",
   "ad.rise": "Ver y revivir",
   "ad.double": "Ver: oro ×2",
@@ -345,5 +346,16 @@
   "suit.wear": "Ponerse",
   "suit.on": "Puesto",
   "suit.gift": "Cada atuendo nuevo suma siempre: daño +2%, vida +5",
-  "suit.open": "Abrir"
+  "suit.open": "Abrir",
+  "happen.star": "Estrella caída",
+  "happen.prey": "Recompensa",
+  "happen.curse": "Cofre maldito",
+  "hud.star": "¡Cae una estrella!",
+  "hud.prey": "¡Apareció un monstruo con recompensa!",
+  "hud.curse": "Apareció un cofre maldito",
+  "hud.hold": "¡Empieza la maldición: resiste!",
+  "hud.won": "¡La recompensa es tuya!",
+  "hud.missed": "Se escapó",
+  "hud.dusk": "Cae la noche: esencia +40%, monstruos furiosos",
+  "hud.dawn": "Amanece"
 }

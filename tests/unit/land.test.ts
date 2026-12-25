@@ -6,6 +6,7 @@ import {
   BIOMES,
   biomeOf,
   CHAIN,
+  DAY,
   ESS,
   essNeed,
   FEED,
@@ -13,6 +14,7 @@ import {
   foeHp,
   guardLevel,
   guardOf,
+  HAPPEN,
   HUNT,
   newHunt,
   packsOf,
@@ -25,6 +27,7 @@ import { strike } from '../../arena/src/sim/combat';
 import { spawnAt } from '../../arena/src/sim/enemies';
 import type { Enemy } from '../../arena/src/sim/entities';
 import { EV } from '../../arena/src/sim/events';
+import { begin, finish, nightAt, nightGain, type HappenId } from '../../arena/src/sim/happen';
 import { Land } from '../../arena/src/sim/land';
 import { World, type Setup } from '../../arena/src/sim/World';
 
@@ -301,4 +304,107 @@ describe('Açık Dünya: av', () => {
     for (const v of [w.p.x, w.p.y, w.p.hp, w.st.dps, w.gold, ...w.hunt!.sl])
       expect(Number.isFinite(v)).toBe(true);
   }, 60_000);
+});
+
+describe('Açık Dünya: olaylar ve gece', () => {
+  /** Kampın dışında, sürüsüz; verilen olay başlatılmış */
+  const stage = (kind: HappenId, seed = 3): World => {
+    const w = hunt(seed);
+    go(w, 900, 900);
+    for (let i = 0; i < 40 && !w.land!.happen; i++) begin(w, w.land!, kind);
+    expect(w.land!.happen?.kind).toBe(kind);
+    w.ev.clear();
+    return w;
+  };
+
+  it('gündüz, akşam, gece ve şafak döner; gece öz artar', () => {
+    expect(nightAt(0)).toBe(0);
+    expect(nightAt(DAY.len - DAY.night / 2 - DAY.dusk)).toBe(1);
+    expect(nightAt(DAY.len)).toBe(0);
+    for (let t = 0; t < DAY.len; t += 3) {
+      expect(nightAt(t)).toBeGreaterThanOrEqual(0);
+      expect(nightAt(t)).toBeLessThanOrEqual(1);
+    }
+    const w = hunt(2);
+    w.hunt!.t = DAY.len - DAY.night - DAY.dusk * 2 - 0.5;
+    expect(run(w, 14)).toContain(EV.DUSK);
+    expect(nightGain(w.land!)).toBeCloseTo(DAY.gain);
+  });
+
+  it('göktaşı düşer, başına canavarlar üşüşür; alınca öz ve altın saçar', () => {
+    const w = stage('star');
+    const h = w.land!.happen!;
+    const n = w.enemies.count;
+    run(w, HAPPEN.star.fall + 0.2);
+    expect(h.on).toBe(true);
+    expect(w.enemies.count).toBeGreaterThan(n);
+    w.p.x = h.x + 10;
+    w.p.y = h.y;
+    const ev = run(w, 0.1);
+    expect(ev).toContain(EV.WON);
+    expect(w.land!.happen).toBeNull();
+    expect(w.tally.happens).toBe(1);
+    expect(w.gems.count).toBeGreaterThan(20);
+  });
+
+  it('ödüllü av sandıktan iyi eşya bırakır; süresi dolunca kaçar, uzaktayken yitmez', () => {
+    const w = stage('prey');
+    const e = w.land!.happen!.foe!;
+    expect(e.elite).toBe(true);
+    go(w, e.x + 1700, e.y);
+    expect(e.active).toBe(true);
+    const lost = w.finds.length;
+    strike(w, e, 1e12, 1, 0, 0);
+    expect(run(w, 0.05)).toContain(EV.WON);
+    expect(w.finds.length).toBe(lost + 1);
+
+    const q = stage('prey', 9);
+    const f = q.land!.happen!.foe!;
+    q.land!.happen!.t = 0.05;
+    expect(run(q, 0.2)).toContain(EV.MISSED);
+    expect(f.active && f.elite && q.land!.happen !== null).toBe(false);
+  });
+
+  it('lanetli sandık: dayanana açılır, kaçana kapanır', () => {
+    const w = stage('curse');
+    const h = w.land!.happen!;
+    const box = h.box!;
+    w.p.x = h.x + 40;
+    w.p.y = h.y;
+    expect(run(w, 0.1)).toContain(EV.CURSED);
+    const foes = w.enemies.count;
+    run(w, 4);
+    expect(w.enemies.count).toBeGreaterThan(foes);
+    const found = w.finds.length;
+    const ev = run(w, HAPPEN.curse.hold);
+    expect(ev).toContain(EV.WON);
+    expect(box.id).toBe('chest1_x');
+    expect(w.finds.length).toBeGreaterThan(found);
+
+    const q = stage('curse', 8);
+    const c = q.land!.happen!;
+    q.p.x = c.x + 40;
+    q.p.y = c.y;
+    run(q, 0.1);
+    q.p.x = c.x + HAPPEN.curse.r + 60;
+    expect(run(q, 0.1)).toContain(EV.MISSED);
+    expect(q.land!.chunk(Math.floor(c.x / HUNT.chunk), Math.floor(c.y / HUNT.chunk)).things).not.toContain(
+      c.box,
+    );
+  });
+
+  it('kampta olay başlamaz; dışarıda kendiliğinden başlar ve türü değişir', () => {
+    const w = hunt(4);
+    run(w, 60);
+    expect(w.land!.happen).toBeNull();
+    const kinds: string[] = [];
+    go(w, 800, -800);
+    for (let i = 0; i < 6; i++) {
+      w.land!.happenT = 0;
+      for (let k = 0; k < 30 && !w.land!.happen; k++) run(w, 1);
+      kinds.push(w.land!.happen!.kind);
+      finish(w, w.land!, false);
+    }
+    for (let i = 1; i < kinds.length; i++) expect(kinds[i]).not.toBe(kinds[i - 1]);
+  });
 });
