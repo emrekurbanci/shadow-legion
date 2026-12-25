@@ -76,3 +76,18 @@ python3 tools/wild.py          # arena/src/assets/lands
 ```
 
 Seçim ekranındaki `hunt_*.webp` resimleri oyundan alınmış karelerdir (720x265).
+
+## Şövalyenin elindeki silahlar
+
+Oyundaki silahlar kodla kurulur (`arena/src/hero3d/arms.ts`), burada yalnız çantadaki simgeleri çizilir (`src/gear.ts`):
+
+```sh
+npx esbuild src/gear.ts --bundle --format=esm --outfile=dist/gear.js
+node tools/gear.mjs 192 4 1 gear.png   # sonra 88 kalitede webp: arena/src/assets/gear.webp
+```
+
+`hero.bin` yeniden üretilirse kılıcının üçgenleri sona alınır; yoksa başka silah takılınca eski kılıç da görünür:
+
+```sh
+node tools/arms.mjs ../../arena/src/assets/hero.bin
+```

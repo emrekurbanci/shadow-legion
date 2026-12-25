@@ -350,6 +350,7 @@
   "goals.item": "+ item",
   "goal.items": "Find {n} items",
   "goal.fused": "Item merges: {n}",
+  "goal.arms": "Find {n} different weapons",
   "suit.title": "Outfits",
   "suit.moon": "Moonlit",
   "suit.rose": "Cherry Blossom",

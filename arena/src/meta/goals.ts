@@ -1,5 +1,6 @@
 import type { ArenaId } from '../arenas';
 import { ALLY_IDS, BOSS_IDS, E, soulLevel, type AllyId, type BossId, type CardId } from '../config';
+import { bladeBit, BLADES } from '../gear';
 import type { ModeId } from '../modes';
 import type { Save } from '../save';
 import type { World } from '../sim/World';
@@ -34,7 +35,9 @@ export type Metric =
   | 'mate'
   /** Bulunan eşya, yapılan birleştirme */
   | 'items'
-  | 'fused';
+  | 'fused'
+  /** Bulunan ayrı silah */
+  | 'arms';
 
 export interface Reward {
   card?: CardId;
@@ -100,10 +103,12 @@ export const GOALS: readonly Goal[] = [
   g('mate', 100, { gold: 150 }),
   g('items', 10, { gold: 150 }),
   g('fused', 1, { gold: 150 }),
+  g('arms', 3, { gold: 200 }),
   g('fused', 12, { gold: 400 }),
   g('mate', 1500, { gold: 500 }),
   g('items', 60, { gold: 500 }),
   g('fused', 50, { gold: 1200 }),
+  g('arms', 6, { gold: 800 }),
   g('mate', 10000, { gold: 1500 }),
   g('items', 250, { gold: 1500 }),
   g('eaten', 50, { gold: 120 }),
@@ -225,6 +230,8 @@ export function valueOf(m: Metric, s: Save, r?: Tally): number {
       return s.gear.got;
     case 'fused':
       return s.gear.fused;
+    case 'arms':
+      return BLADES.filter((id) => s.gear.seen & bladeBit(id)).length;
     case 'runs':
       return s.runs;
     default:

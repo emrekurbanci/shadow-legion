@@ -350,6 +350,7 @@
   "goals.item": "+ oggetto",
   "goal.items": "Trova {n} oggetti",
   "goal.fused": "Fusioni di oggetti: {n}",
+  "goal.arms": "Trova {n} armi diverse",
   "suit.title": "Completi",
   "suit.moon": "Chiaro di Luna",
   "suit.rose": "Fior di Ciliegio",

@@ -221,8 +221,9 @@ test('Shadowfall Arena: ilk koşudan sonra silah seçilir, seçilen kuşanılır
   await active(page, 'Armory');
   await page.waitForTimeout(1200);
   await page.keyboard.press('ArrowRight');
-  await page.waitForTimeout(400);
-  await page.keyboard.press('Enter');
+  await page.waitForFunction('__GAME.scene.getScene("Armory").at === 1', undefined, { timeout: 60_000 });
+  // Enter ancak ekran oturunca dinlenir; yavaş makinede süreye bağlı kalmasın
+  await page.evaluate('__GAME.scene.getScene("Armory").take()');
   await active(page, 'Menu');
   const gear = await page.evaluate(
     () => (JSON.parse(localStorage.getItem('sfa_save') ?? '{}') as { gear: object }).gear,

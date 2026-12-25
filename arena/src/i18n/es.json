@@ -350,6 +350,7 @@
   "goals.item": "+ objeto",
   "goal.items": "Encuentra {n} objetos",
   "goal.fused": "Fusiones de objetos: {n}",
+  "goal.arms": "Encuentra {n} armas distintas",
   "suit.title": "Atuendos",
   "suit.moon": "Luz de Luna",
   "suit.rose": "Flor de Cerezo",

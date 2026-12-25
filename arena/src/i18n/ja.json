@@ -350,6 +350,7 @@
   "goals.item": "+ 装備",
   "goal.items": "装備を {n} 個見つける",
   "goal.fused": "装備を {n} 回合成する",
+  "goal.arms": "武器を {n} 種類見つける",
   "suit.title": "衣装",
   "suit.moon": "月光",
   "suit.rose": "桜花",

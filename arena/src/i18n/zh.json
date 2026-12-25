@@ -350,6 +350,7 @@
   "goals.item": "+ 装备",
   "goal.items": "获得 {n} 件装备",
   "goal.fused": "合成装备 {n} 次",
+  "goal.arms": "找到 {n} 种不同的武器",
   "suit.title": "服装",
   "suit.moon": "月光",
   "suit.rose": "樱花",

@@ -350,6 +350,7 @@
   "goals.item": "+ 장비",
   "goal.items": "장비 {n}개 찾기",
   "goal.fused": "장비 {n}회 합성하기",
+  "goal.arms": "서로 다른 무기 {n}개 찾기",
   "suit.title": "의상",
   "suit.moon": "달빛",
   "suit.rose": "벚꽃",

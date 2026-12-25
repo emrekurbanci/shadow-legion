@@ -350,6 +350,7 @@
   "goals.item": "+ objet",
   "goal.items": "Trouve {n} objets",
   "goal.fused": "Fusions d’objets : {n}",
+  "goal.arms": "Trouve {n} armes différentes",
   "suit.title": "Tenues",
   "suit.moon": "Clair de Lune",
   "suit.rose": "Fleur de Cerisier",
