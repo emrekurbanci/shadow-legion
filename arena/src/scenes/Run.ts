@@ -372,6 +372,7 @@ export class RunScene extends Phaser.Scene {
       ready: (type) => (type === E.twin ? this.twin !== null : mobReady(type)),
       gear: this.outfit(),
       suits: params.bot || params.power >= 0 ? 0 : save.suits.length,
+      ult: save.runs === 0 && mode === 'war' ? 0.6 : 0,
       ally: this.partner(),
       allyReady: (id) => allyReady(this, id),
     };

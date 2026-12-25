@@ -131,6 +131,8 @@ export interface Setup {
   gear?: { worn: readonly (Item | null)[]; lv: readonly number[]; first?: boolean; seen?: number };
   /** Koleksiyondaki kıyafet sayısı: her biri kalıcı küçük bir güç */
   suits?: number;
+  /** Ultinin baştaki dolumu (0..1): ilk koşuda oyuncu onu çabuk tatsın */
+  ult?: number;
   /** Seçilmiş gölge yoldaş; yoksa koşuda ilk devrilen boss'unki kalkar */
   ally?: { id: AllyId; lv: number };
   /** Gölgenin resmi indi mi */
@@ -177,6 +179,8 @@ export class World {
   ult = 0;
   ultT = -1;
   ultUses = 0;
+  /** Açılıştaki halka çıktı mı */
+  woken = false;
   /** Katananın ultisinden kalan hız (sn) */
   rageT = 0;
   /** Tırpanın ultisinde biçilenlerin yeri [x, y, …]: ruhları şövalyeye uçar, çizim boşaltır */
@@ -341,6 +345,7 @@ export class World {
       this.ally.lv = set.ally.lv;
     }
     this.suits = set.suits ?? 0;
+    this.ult = set.ult ?? 0;
     this.first = set.gear?.first === true;
     this.seen = set.gear?.seen ?? -1;
     this.fitOut(set.gear?.worn ?? this.worn, set.gear?.lv ?? this.slotLv);

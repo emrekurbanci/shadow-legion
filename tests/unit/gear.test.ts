@@ -57,6 +57,7 @@ function field(worn: Item[], set: Setup = {}): World {
   });
   w.nextBoss = w.nextElite = w.nextRush = w.nextGold = Infinity;
   w.spawnAcc = -1e9;
+  w.woken = true;
   return w;
 }
 const run = (w: World, sec: number, ix = 0, iy = 0): void => {

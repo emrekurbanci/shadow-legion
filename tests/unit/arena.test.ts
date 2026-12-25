@@ -109,6 +109,30 @@ describe('Arena simülasyonu', () => {
     expect(w.rolls).toBe(REROLL.max);
   });
 
+  it('koşu hemen başlar: ilk saniyede çevrede bir halka iblis, birkaç saniyede ilk kart', () => {
+    const w = new World(12, { ult: 0.6 });
+    expect(w.ult).toBe(0.6);
+    const bot = new Bot();
+    for (let i = 0; i < 60; i++) w.step(DT, 0, 0);
+    const near = w.enemies.items
+      .slice(0, w.enemies.count)
+      .filter((e) => Math.hypot(e.x - w.p.x, e.y - w.p.y) < 300);
+    expect(near.length).toBeGreaterThanOrEqual(12);
+    // Dört yandan
+    expect(near.some((e) => e.x > w.p.x + 100) && near.some((e) => e.x < w.p.x - 100)).toBe(true);
+    while (w.p.lv < 2 && w.t < 30) {
+      bot.think(w, DT);
+      w.step(DT, bot.ix, bot.iy);
+    }
+    expect(w.t).toBeLessThan(8);
+    // Boss Yarışı ve Açık Dünya kendi temposunda başlar
+    for (const mode of ['boss', 'hunt'] as const) {
+      const o = new World(12, { mode });
+      for (let i = 0; i < 60; i++) o.step(DT, 0, 0);
+      expect(o.woken).toBe(false);
+    }
+  });
+
   it('ulti dolmadan atılmaz, dolunca çevredekileri biçer', () => {
     const w = new World(1);
     w.cap = 0;

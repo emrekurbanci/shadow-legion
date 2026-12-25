@@ -22,7 +22,7 @@ import { bossAi, warnCircle } from './bosses';
 import { boom, fireball, hurt, MAX_R } from './combat';
 import type { Enemy } from './entities';
 import { EV } from './events';
-import { flash, ring, smoke, sparks } from './fx';
+import { embers, flash, ring, smoke, sparks } from './fx';
 import type { World } from './World';
 
 const TAU = Math.PI * 2;
@@ -112,6 +112,24 @@ function sprout(w: World, type: number, elite = false): Enemy | null {
   e.enter = 0.7;
   smoke(w, c.x, c.y, 0x4a1a2a, 5, 1.3);
   return e;
+}
+
+/** Koşu açılır açılmaz çevreden bir halka iblis yükselir: ilk saniyeler boş geçmez. */
+function wake(w: World): void {
+  const { p } = w;
+  const off = w.rng.next() * TAU;
+  const [near, far] = SPAWN.wakeR;
+  for (let i = 0; i < SPAWN.wakeN && w.enemies.count < w.cap; i++) {
+    const a = off + (i / SPAWN.wakeN) * TAU;
+    const d = near + (far - near) * w.rng.next();
+    const c = w.clamp(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d * 0.9, 30);
+    const e = spawnAt(w, E.imp, c.x, c.y);
+    if (!e) return;
+    e.enter = 0.55 + 0.3 * w.rng.next();
+    smoke(w, c.x, c.y, 0x4a1a2a, 3, 1.1);
+    embers(w, c.x, c.y - 8, 3, 18, 0xff7a3a);
+  }
+  w.ev.push(EV.LEAP, p.x, p.y);
 }
 
 function spawnBoss(w: World, id: BossId, hp: number): boolean {
@@ -209,6 +227,10 @@ export function updateSpawner(w: World, dt: number): void {
   if (w.mode === 'boss') {
     updateDuel(w, dt);
     return;
+  }
+  if (!w.woken && w.t > SPAWN.wakeAt) {
+    w.woken = true;
+    wake(w);
   }
   const fury = w.mode === 'fury';
   const age = w.age;

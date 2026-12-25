@@ -677,10 +677,10 @@ export interface Phase {
   mix: Partial<Record<Role, number>>;
 }
 export const PHASES: readonly Phase[] = [
-  { from: 0, rate: 1.7, mix: { swarm: 1 } },
-  { from: 18, rate: 2.5, mix: { swarm: 5, fast: 1 } },
-  { from: 45, rate: 3.1, mix: { swarm: 6, fast: 1.1, lunge: 1.2 } },
-  { from: 80, rate: 3.7, mix: { swarm: 6, fast: 1.2, lunge: 1.3, shoot: 0.6 } },
+  { from: 0, rate: 2.3, mix: { swarm: 1 } },
+  { from: 18, rate: 3, mix: { swarm: 5, fast: 1 } },
+  { from: 45, rate: 3.4, mix: { swarm: 6, fast: 1.1, lunge: 1.2 } },
+  { from: 80, rate: 3.8, mix: { swarm: 6, fast: 1.2, lunge: 1.3, shoot: 0.6 } },
   { from: 125, rate: 4.4, mix: { swarm: 6, fast: 1.3, lunge: 1.5, shoot: 0.8, heavy: 0.42, odd: 0.32 } },
   { from: 200, rate: 5.2, mix: { swarm: 6, fast: 1.5, lunge: 2.3, shoot: 1.4, heavy: 0.75, odd: 0.55 } },
   { from: 300, rate: 6.1, mix: { swarm: 5, fast: 1.6, lunge: 2.9, shoot: 1.8, heavy: 1.1, odd: 0.7 } },
@@ -700,6 +700,10 @@ export const SPAWN = {
   endless: 480,
   dmgLate: 1 / 9_000,
   ratePerSec: 1 / 420,
+  /** Açılış: çevresinden bir halka iblis yükselir (kaçıncı saniyede, kaç tane, uzaklık) */
+  wakeAt: 0.4,
+  wakeN: 12,
+  wakeR: [200, 260],
   /** Oyuncuya bundan yakın kapıdan çıkmazlar */
   gateMin: 230,
   /** Baskın: tüm kapılardan aynı anda */
