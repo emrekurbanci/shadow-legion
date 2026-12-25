@@ -4,6 +4,7 @@ import { loadArena } from '../art/pictures';
 import { arenaNow } from '../arenas';
 import { setMood } from '../audio';
 import { CSS, FORGE, forgeCost, VIEW } from '../config';
+import { armOf } from '../hero3d/arms';
 import { t } from '../i18n';
 import { makeItem, pickGear, rollRarity, SELL, stash, type Item } from '../gear';
 import { biomeOf } from '../lands';
@@ -126,6 +127,8 @@ export class MenuScene extends Phaser.Scene {
     const rng = new Rng(Date.now() >>> 0);
     const it = makeItem(rng, rollRarity(rng, 'foe'), pickGear(rng, save.gear.seen));
     if (stash(save.gear, it) === 'sold') save.gold += SELL[it.r];
+    // Boş yuvaya kuşanılan silah hemen elinde görünür
+    this.hero.wield(armOf(save.gear.worn[0]));
     return it;
   }
 
