@@ -151,6 +151,7 @@
   "prize.tap": "点击继续",
   "lv.evo": "进化",
   "lv.hint": "可进化为",
+  "lv.reroll": "刷新",
   "goal.done": "目标达成",
   "goal.open": "已解锁",
   "goal.slot": "第二个魂槽",
@@ -369,5 +370,8 @@
   "ally.witch": "影子：召唤雷电",
   "ally.cerberus": "影子：喷吐蓝焰",
   "ally.king": "影子：挥出月牙",
-  "ally.joined": "{name}将与你并肩作战"
+  "ally.joined": "{name}将与你并肩作战",
+  "set.buzz": "振动",
+  "ad.try": "试用一局",
+  "souls.trial": "本局归你"
 }

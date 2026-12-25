@@ -151,6 +151,7 @@
   "prize.tap": "눌러서 계속",
   "lv.evo": "진화",
   "lv.hint": "진화 가능",
+  "lv.reroll": "다시 뽑기",
   "goal.done": "목표 달성",
   "goal.open": "해금됨",
   "goal.slot": "두 번째 영혼 칸",
@@ -369,5 +370,8 @@
   "ally.witch": "그림자: 번개를 부른다",
   "ally.cerberus": "그림자: 푸른 불을 뿜는다",
   "ally.king": "그림자: 초승달을 날린다",
-  "ally.joined": "{name} 이제 곁에서 함께 싸운다"
+  "ally.joined": "{name} 이제 곁에서 함께 싸운다",
+  "set.buzz": "진동",
+  "ad.try": "한 판 체험",
+  "souls.trial": "이번 판 동안"
 }

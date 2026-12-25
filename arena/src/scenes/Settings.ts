@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { setAudio } from '../audio';
+import { buzz, canBuzz } from '../buzz';
 import { CSS, VIEW } from '../config';
 import { getLang, LANG_NAMES, LANGS, setLang, t } from '../i18n';
 import { persist, save } from '../save';
@@ -25,18 +26,23 @@ export class SettingsScene extends Phaser.Scene {
       stroke: 7,
       max: 480,
     });
-    (['sfx', 'music', 'shake'] as const).forEach((k, i) => {
-      const label = t(k === 'sfx' ? 'set.sound' : k === 'music' ? 'set.music' : 'set.shake');
+    const keys = (['sfx', 'music', 'shake', 'buzz'] as const).filter((k) => k !== 'buzz' || canBuzz());
+    const row = keys.length > 3 ? 60 : 74;
+    keys.forEach((k, i) => {
+      const label = t(
+        ({ sfx: 'set.sound', music: 'set.music', shake: 'set.shake', buzz: 'set.buzz' } as const)[k],
+      );
       button(
         this,
         a,
-        (wide ? 150 : 200) + i * 74,
+        (wide ? 146 : 194) + i * row,
         380,
-        62,
+        row - 10,
         `${label}   ${save[k] ? '✓' : '✕'}`,
         () => {
           save[k] = !save[k];
           setAudio(save.sfx, save.music);
+          if (k === 'buzz') buzz(40);
           persist();
           this.scene.restart();
         },

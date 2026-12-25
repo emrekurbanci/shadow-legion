@@ -151,6 +151,7 @@
   "prize.tap": "Toca para seguir",
   "lv.evo": "EVOLUCIÓN",
   "lv.hint": "evoluciona a",
+  "lv.reroll": "Cambiar",
   "goal.done": "META CUMPLIDA",
   "goal.open": "DESBLOQUEADO",
   "goal.slot": "Segunda ranura de alma",
@@ -369,5 +370,8 @@
   "ally.witch": "Sombra: invoca rayos",
   "ally.cerberus": "Sombra: exhala fuego azul",
   "ally.king": "Sombra: lanza medialunas",
-  "ally.joined": "{name} ahora lucha a tu lado"
+  "ally.joined": "{name} ahora lucha a tu lado",
+  "set.buzz": "Vibración",
+  "ad.try": "Probar una partida",
+  "souls.trial": "Tuya esta partida"
 }

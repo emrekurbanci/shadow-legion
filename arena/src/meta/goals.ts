@@ -95,6 +95,8 @@ export const GOALS: readonly Goal[] = [
   g('moon', 3, { gold: 800 }),
   g('moon', 6, { gold: 1500 }),
   g('moon', 10, { gold: 3000 }),
+  g('moon', 15, { gold: 5000 }),
+  g('moon', 20, { gold: 10000 }),
   g('mate', 100, { gold: 150 }),
   g('items', 10, { gold: 150 }),
   g('fused', 1, { gold: 150 }),
@@ -262,6 +264,8 @@ export function nearest(s: Save, n: number): { q: Goal; v: number; k: number }[]
 }
 
 // ---------- Gölge yoldaş ----------
+/** Videoyla bir koşuluğuna denenen gölge (kayda yazılmaz) */
+export const trial: { ally: AllyId | '' } = { ally: '' };
 /** Yanında dövüşecek gölge: seçilen, yoksa ruhu en güçlü olan; hiç boss devrilmediyse ya da istenmiyorsa null */
 export function allyOf(s: Save): { id: AllyId; lv: number } | null {
   if (s.ally === 'off') return null;

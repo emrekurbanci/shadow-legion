@@ -151,6 +151,7 @@
   "prize.tap": "Touche pour continuer",
   "lv.evo": "ÉVOLUTION",
   "lv.hint": "évolue en",
+  "lv.reroll": "Relancer",
   "goal.done": "OBJECTIF ATTEINT",
   "goal.open": "DÉBLOQUÉ",
   "goal.slot": "Deuxième emplacement d’âme",
@@ -369,5 +370,8 @@
   "ally.witch": "Ombre : appelle la foudre",
   "ally.cerberus": "Ombre : crache un feu bleu",
   "ally.king": "Ombre : lance des croissants",
-  "ally.joined": "{name} combat désormais à tes côtés"
+  "ally.joined": "{name} combat désormais à tes côtés",
+  "set.buzz": "Vibration",
+  "ad.try": "Essayer une partie",
+  "souls.trial": "À toi cette partie"
 }

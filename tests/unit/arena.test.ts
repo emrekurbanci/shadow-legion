@@ -9,6 +9,7 @@ import {
   CARDS,
   E,
   ENEMIES,
+  REROLL,
   RISE,
   ROLES,
   ULT,
@@ -71,6 +72,28 @@ describe('Arena simülasyonu', () => {
       const e = w.enemies.items[i];
       expect(Number.isFinite(e.x + e.y + e.hp)).toBe(true);
     }
+  });
+
+  it('kartlar yenilenince az önce görünenler gelmez; hak boss devrilince artar', () => {
+    const w = new World(4);
+    const out: number[] = [];
+    for (let k = 0; k < 40; k++) {
+      roll(w, out);
+      const was = [...out];
+      roll(w, out, undefined, was);
+      expect(out.length).toBe(3);
+      expect(out.some((i) => was.includes(i))).toBe(false);
+    }
+    // Geriye az kart kaldıysa yenilemek boş dönmez
+    CARDS.forEach((c, i) => (w.picks[i] = c.from || i < 3 ? 0 : c.max));
+    roll(w, out);
+    roll(w, out, undefined, [...out]);
+    expect(out.length).toBeGreaterThan(0);
+    const n = w.rolls;
+    w.absorb(E.golem, 0, 0);
+    expect(w.rolls).toBe(n + 1);
+    for (let k = 0; k < 9; k++) w.absorb(E.king, 0, 0);
+    expect(w.rolls).toBe(REROLL.max);
   });
 
   it('ulti dolmadan atılmaz, dolunca çevredekileri biçer', () => {

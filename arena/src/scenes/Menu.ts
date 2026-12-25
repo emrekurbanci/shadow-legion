@@ -6,7 +6,7 @@ import { setMood } from '../audio';
 import { CSS, FORGE, forgeCost, VIEW } from '../config';
 import { t } from '../i18n';
 import { biomeOf } from '../lands';
-import { allyOf } from '../meta/goals';
+import { allyOf, trial } from '../meta/goals';
 import { playtime, portal } from '../portal';
 import { save } from '../save';
 import { suitNews } from '../suits';
@@ -123,7 +123,7 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private shadow(x: number, bottom: number, h: number, aside: number): void {
-    const id = allyOf(save)?.id;
+    const id = trial.ally || allyOf(save)?.id;
     this.loom = id ? new Loom(this, id, x, bottom, h, aside, -14) : null;
   }
 

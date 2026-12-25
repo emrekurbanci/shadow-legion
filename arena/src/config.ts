@@ -794,6 +794,8 @@ export const EVO = {
 } as const;
 export const CARD_INDEX = Object.fromEntries(CARDS.map((c, i) => [c.id, i])) as Record<CardId, number>;
 export const CHOICES = 3;
+/** Kartları yenileme hakkı: koşu başında, her boss'tan sonra eklenen ve en çok */
+export const REROLL = { first: 2, boss: 1, max: 5 } as const;
 
 // ---------- Kalıcı güçler (Demirhane) ----------
 export type ForgeId = 'hp' | 'dmg' | 'crit' | 'armor' | 'spd' | 'magnet' | 'gold' | 'revive';
@@ -942,7 +944,7 @@ export const CHEST = { three: 0.13, five: 0.03 } as const;
 
 // ---------- Kızıl Ay (Kral'dan sonraki zorluk basamakları) ----------
 export const MOON = {
-  max: 10,
+  max: 20,
   hp: 0.14,
   rate: 0.05,
   dmg: 0.06,

@@ -10,6 +10,7 @@ import { TEX } from '../art/scenery';
 import { ownSlash, slashFrame, SLASH_KEY, SLASH_LEN, SLASH_R } from '../art/slash';
 import { ARENAS, arenaNow, type ArenaDef } from '../arenas';
 import { play, playEvents, setMix, setMood, setPlace } from '../audio';
+import { buzz } from '../buzz';
 import {
   ALLIES,
   ALLY,
@@ -39,7 +40,7 @@ import { FURY, MODE_IDS } from '../modes';
 import { params } from '../params';
 import { canReward, cheer, interlude, playtime, reward } from '../portal';
 import { dayId, dayOf, modsOf, type Day } from '../meta/daily';
-import { allyOf, lockedCards, pending, since, tallyOf, type Tally } from '../meta/goals';
+import { allyOf, lockedCards, pending, since, tallyOf, trial, type Tally } from '../meta/goals';
 import { moonMax, persist, reckon, save, type RunResult, type Spoils } from '../save';
 import { HIT, RISING, SINK, WALK, WIND } from '../sim/ally';
 import { Bot } from '../sim/Bot';
@@ -109,6 +110,19 @@ const GEMS = [...seq('gem', 5), 'ess'];
 const TAU = Math.PI * 2;
 /** Boss'un giriş kesmesi (sn) */
 export const INTRO_SEC = 1.75;
+/** Elde hissedilen anlar: titreşim süreleri (ms; titre, sus, titre) */
+const BUZZ: Partial<Record<number, number | number[]>> = {
+  [EV.HURT]: 20,
+  [EV.KILL_BIG]: 14,
+  [EV.HOOK]: 10,
+  [EV.ULT_HIT]: [30, 30, 80],
+  [EV.BOSS]: [50, 60, 50],
+  [EV.BOSS_DEAD]: [30, 40, 110],
+  [EV.REVIVE]: 90,
+  [EV.SEAL]: 60,
+  [EV.WON]: [20, 40, 50],
+  [EV.EVO]: [20, 30, 60],
+};
 /** Aynı anda görünen en çok karakter (düşman + şövalye + meşale); açık dünyada ağaçlar ve yıkıntılar da sayılır */
 const ACTORS = LIMITS.enemies + 16;
 const WILD_ACTORS = ACTORS + 90;
@@ -229,7 +243,7 @@ export class RunScene extends Phaser.Scene {
   /** Gösterilen ikramiyeli sandığın kartları */
   prize: number[] = [];
   /** Kampta açık olan pencere ve düşünce sunulan bedel (HUD ekran dönünce yeniden kurulur) */
-  shown: 'lands' | 'shop' = 'lands';
+  shown: 'lands' | 'shop' | 'atlas' = 'lands';
   offer = 0;
   /** Düşünce ödüllü video da önerildi mi */
   offerAd = false;
@@ -380,7 +394,11 @@ export class RunScene extends Phaser.Scene {
   private partner(): Setup['ally'] {
     const [, id, n] = /^([a-z]+)(\d?)$/.exec(params.ally) ?? [];
     if (id && isAlly(id)) return { id, lv: Number(n) || 1 };
-    return params.bot || params.power >= 0 ? undefined : (allyOf(save) ?? undefined);
+    if (params.bot || params.power >= 0) return undefined;
+    // Videoyla denenen gölge yalnız bu koşuda
+    const guest = trial.ally;
+    trial.ally = '';
+    return guest ? { id: guest, lv: 1 } : (allyOf(save) ?? undefined);
   }
 
   /** Kuşam kayıttan; denemede linkteki nadirlikten gelir. */
@@ -717,10 +735,12 @@ export class RunScene extends Phaser.Scene {
     if (this.state === 'cards') {
       const i = Number(k) - 1;
       if (i >= 0 && i < this.choices.length) this.pick(i);
+      else if (k === 'r' && !e.repeat && this.world.rolls > 0) this.reroll();
     } else if (this.state === 'chest') this.events.emit('skip');
     else if (this.state === 'lands') {
-      if (k === 'escape') this.closeLands();
-    } else if (this.wild && (k === 'q' || k === 'f') && !e.repeat) this.chain();
+      if (k === 'escape' || k === 'm') this.closeLands();
+    } else if (this.wild && k === 'm') this.openMap();
+    else if (this.wild && (k === 'q' || k === 'f') && !e.repeat) this.chain();
     else if (k === 'p' || k === 'escape') this.pause();
     else if ((k === ' ' || k === 'shift') && !e.repeat) this.dash();
     else if ((k === 'e' || k === 'q') && !e.repeat) this.ult();
@@ -781,6 +801,23 @@ export class RunScene extends Phaser.Scene {
     if (this.bot) this.pick(this.world.rng.int(this.choices.length));
   }
 
+  /** Kartları yeniler: önce kalan hak, bitince (portalda) video. */
+  reroll(): void {
+    if (this.state !== 'cards') return;
+    if (this.world.rolls > 0) {
+      this.world.rolls--;
+      this.deal();
+    } else if (canReward())
+      void reward().then((ok) => {
+        if (ok && this.state === 'cards') this.deal();
+      });
+  }
+  private deal(): void {
+    roll(this.world, this.choices, undefined, [...this.choices]);
+    play('chest');
+    this.events.emit('cards');
+  }
+
   pick(i: number): void {
     if (this.state !== 'cards') return;
     take(this.world, this.choices[i]);
@@ -826,8 +863,13 @@ export class RunScene extends Phaser.Scene {
     }
     persist();
   }
+  /** Büyük harita: küçüğüne dokununca ya da M ile. */
+  openMap(): void {
+    if (this.wild && this.state === 'play' && this.intro.t < 0 && this.world.ultT < 0)
+      this.openLands('atlas');
+  }
   /** Diyar listesi kampın kapısında, tezgâh çadırda açılır. */
-  private openLands(kind: 'lands' | 'shop'): void {
+  private openLands(kind: 'lands' | 'shop' | 'atlas'): void {
     this.keep();
     this.shown = kind;
     this.state = 'lands';
@@ -1264,6 +1306,8 @@ export class RunScene extends Phaser.Scene {
     playEvents(ev);
     for (let i = 0; i < ev.count; i++) {
       const v = ev.v[i];
+      const hum = BUZZ[ev.kind[i]];
+      if (hum && !this.bot) buzz(hum);
       switch (ev.kind[i]) {
         case EV.FINISH:
           this.shake(90, 0.0022);
@@ -1734,6 +1778,7 @@ export class RunScene extends Phaser.Scene {
       this.intro.t = 0;
       this.intro.type = ally.type;
       this.risen = true;
+      buzz([40, 60, 40, 60, 120]);
       this.events.emit('ally', ally.type);
     }
     if (params.bot || params.power >= 0 || save.ally) return;

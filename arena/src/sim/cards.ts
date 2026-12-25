@@ -31,16 +31,18 @@ function weigh(w: World, i: number): number {
   return (CARDS[i].weight ?? 1) * (evoHint(w, i) >= 0 ? EVO_PULL : 1);
 }
 
-/** Ağırlıklı seçimle `n` farklı kart; hazır evrim hep başta. */
-export function roll(w: World, out: number[], n: number = CHOICES): void {
+/** Ağırlıklı seçimle `n` farklı kart; hazır evrim hep başta. `avoid`: yenilenirken az önce görünenler, yeterince başkası varsa gelmez. */
+export function roll(w: World, out: number[], n: number = CHOICES, avoid: readonly number[] = []): void {
   out.length = 0;
-  const pool: number[] = [];
+  let pool: number[] = [];
   for (let i = 0; i < CARDS.length; i++) {
     if (CARDS[i].from) {
       if (evoReady(w, i)) out.push(i);
     } else if (w.open[i] && w.picks[i] < CARDS[i].max) pool.push(i);
   }
   if (out.length > 1) out.length = Math.min(out.length, n - 1);
+  const rest = pool.filter((i) => !avoid.includes(i));
+  if (rest.length >= n - out.length) pool = rest;
   if (pool.length === 0) {
     if (!out.length) out.push(HEAL);
     return;

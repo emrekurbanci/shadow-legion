@@ -51,6 +51,7 @@ export interface Save {
   sfx: boolean;
   music: boolean;
   shake: boolean;
+  buzz: boolean;
   /** Cihaz yavaşsa inilen en yüksek çözünürlük katsayısı (0 = sınır yok) */
   maxK: number;
   /** Açılış filmi izlendi mi */
@@ -108,6 +109,7 @@ export const newSave = (): Save => ({
   sfx: true,
   music: true,
   shake: true,
+  buzz: true,
   maxK: 0,
   film: false,
   arena: '',
@@ -151,7 +153,7 @@ export function parseSave(txt: string | null): Save {
   const b = (raw.best ?? {}) as Record<string, unknown>;
   for (const k of ['t', 'kills', 'lv', 'combo'] as const) s.best[k] = num(b[k], 0);
   if (typeof raw.lang === 'string') s.lang = raw.lang;
-  for (const k of ['sfx', 'music', 'shake', 'film'] as const)
+  for (const k of ['sfx', 'music', 'shake', 'buzz', 'film'] as const)
     if (typeof raw[k] === 'boolean') s[k] = raw[k] as boolean;
   s.arena = ARENA_IDS.find((a) => a === raw.arena) ?? s.arena;
   s.mode = MODE_IDS.find((m) => m === raw.mode) ?? s.mode;

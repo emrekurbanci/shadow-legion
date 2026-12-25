@@ -200,8 +200,9 @@ export function videoButton(
   label: string,
   onClick: () => void,
   size = 20,
+  wait = 0,
 ): Phaser.GameObjects.Container {
-  const c = button(scene, x, y, w, h, '', onClick, { tone: 'video' });
+  const c = button(scene, x, y, w, h, '', onClick, { tone: 'video', wait });
   const tx = text(scene, 0, 0, label, size, TONES.video[2], { title: true, max: w - 74 });
   const left = -(tx.displayWidth + 40) / 2;
   const g = scene.add.graphics();

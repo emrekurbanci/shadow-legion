@@ -151,6 +151,7 @@
   "prize.tap": "Tap to continue",
   "lv.evo": "EVOLUTION",
   "lv.hint": "evolves into",
+  "lv.reroll": "Reroll",
   "goal.done": "GOAL REACHED",
   "goal.open": "UNLOCKED",
   "goal.slot": "Second soul slot",
@@ -369,5 +370,8 @@
   "ally.witch": "Shadow: calls down lightning",
   "ally.cerberus": "Shadow: breathes blue fire",
   "ally.king": "Shadow: hurls crescents",
-  "ally.joined": "{name} now fights by your side"
+  "ally.joined": "{name} now fights by your side",
+  "set.buzz": "Vibration",
+  "ad.try": "Try for one run",
+  "souls.trial": "Yours this run"
 }

@@ -6,6 +6,7 @@ import { TEX } from '../art/scenery';
 import { play } from '../audio';
 import {
   CARDS,
+  CHOICES,
   COMBO,
   CSS,
   E,
@@ -21,6 +22,7 @@ import { t } from '../i18n';
 import { slotOf, type Item } from '../gear';
 import { FURY } from '../modes';
 import { params } from '../params';
+import { canReward } from '../portal';
 import { save } from '../save';
 import type { Goal } from '../meta/goals';
 import { evoHint, HEAL } from '../sim/cards';
@@ -387,6 +389,15 @@ export class HudScene extends Phaser.Scene {
           this.hush();
           this.dim();
           this.wild?.shop((o) => this.put(o));
+        },
+      ],
+      [
+        'atlas',
+        () => {
+          this.close();
+          this.hush();
+          this.dim();
+          this.wild?.atlas((o) => this.put(o));
         },
       ],
       ['land', () => this.arrive()],
@@ -826,6 +837,26 @@ export class HudScene extends Phaser.Scene {
       this.tweens.add({ targets: c, scale: 1.03, duration: 80, delay: at - 60 + i * 40, yoyo: true });
       this.put(c);
     });
+    this.again(cx, wide ? 503 : 300 + n * (H + 16) - 8);
+  }
+
+  /** Kartları yenileme düğmesi: kalan hak yazar; bitince portalda videoyla açılır. */
+  private again(x: number, y: number): void {
+    const { run } = this;
+    const { rolls } = run.world;
+    // Seçilecek başka kart yoksa yenilemenin anlamı yok
+    if (run.choices.length < CHOICES || run.choices.some((i) => i === HEAL)) return;
+    const go = (): void => run.reroll();
+    if (rolls > 0) {
+      const key = isTouch() ? '' : ' [R]';
+      this.put(
+        button(this, x, y, 236, 48, `${t('lv.reroll')}${key}  ·  ${rolls}`, go, {
+          tone: 'dim',
+          size: 18,
+          wait: READ,
+        }),
+      );
+    } else if (canReward()) this.put(videoButton(this, x, y, 260, 48, t('lv.reroll'), go, 17, READ));
   }
 
   /** Kartın bilgileri: iki yerleşimde de aynı */

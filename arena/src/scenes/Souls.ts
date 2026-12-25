@@ -3,10 +3,11 @@ import { portrait } from '../art/film';
 import { play } from '../audio';
 import { BOSS_IDS, CSS, isAlly, SOUL_NEED, SOULS, soulLevel, VIEW, type BossId } from '../config';
 import { t } from '../i18n';
-import { allyOf, soulSlots } from '../meta/goals';
+import { allyOf, soulSlots, trial } from '../meta/goals';
+import { canReward, reward } from '../portal';
 import { persist, save } from '../save';
 import { backdrop, type Backdrop } from '../ui/backdrop';
-import { backButton, onTap, plate, style, text, wrap } from '../ui/kit';
+import { backButton, onTap, plate, style, text, videoButton, wrap } from '../ui/kit';
 
 const H = 178;
 const VIOLET = 0xc79bff;
@@ -53,8 +54,8 @@ export class SoulsScene extends Phaser.Scene {
     const kills = save.souls[id] ?? 0;
     const lv = soulLevel(kills);
     const on = save.worn.includes(id);
-    const mate = lv > 0 && allyOf(save)?.id === id;
-    const edge = mate ? BLUE : on ? VIOLET : lv ? 0x5a4a8a : 0x2c3358;
+    const mate = lv > 0 && !trial.ally && allyOf(save)?.id === id;
+    const edge = mate || trial.ally === id ? BLUE : on ? VIOLET : lv ? 0x5a4a8a : 0x2c3358;
     const g = this.add.graphics();
     plate(g, -W / 2, -H / 2, W, H, mate ? 0x0a1a3c : on ? 0x1d1038 : 0x0d1122, edge, {
       cut: 12,
@@ -110,7 +111,30 @@ export class SoulsScene extends Phaser.Scene {
     c.add(say);
     if (lv && isAlly(id))
       c.add(text(this, -W / 2 + 12, H / 2 - 52, t(`ally.${id}`), 13, CSS.cyan, { ox: 0, max: W - 24 }));
-    if (!lv) return;
+    if (!lv) {
+      // Portalda: henüz devrilmemiş boss'un gölgesi videoyla bir koşu denenir
+      if (!isAlly(id)) return;
+      if (trial.ally === id) text(this, x, y + H / 2 - 24, t('souls.trial'), 16, CSS.cyan, { max: W - 24 });
+      else if (canReward())
+        videoButton(
+          this,
+          x,
+          y + H / 2 - 27,
+          W - 20,
+          38,
+          t('ad.try'),
+          () => {
+            void reward().then((ok) => {
+              if (!ok || !this.scene.isActive()) return;
+              trial.ally = id;
+              play('arise');
+              this.scene.restart();
+            });
+          },
+          15,
+        );
+      return;
+    }
     // Solda gölgesi, sağda gücü: ikisi birbirinden bağımsız seçilir
     const pair = isAlly(id);
     const bw = pair ? (W - 26) / 2 : W - 20;

@@ -26,7 +26,7 @@ import type { World } from '../sim/World';
 import { play } from '../audio';
 import { button, icon, meter, onTap, plate, text, titled, videoButton } from './kit';
 import { fmt, isTouch } from './view';
-import { HAPPEN_TINT } from './Wild';
+import { HAPPEN_ICON, HAPPEN_TINT } from './Wild';
 
 type G = Phaser.GameObjects.Graphics;
 /** Küçük harita: yarıçapı (oyun birimi) ve gösterdiği uzaklık (dünya birimi) */
@@ -80,6 +80,8 @@ export class HuntHud {
   private readonly chips: { ic: Phaser.GameObjects.Image; n: Phaser.GameObjects.BitmapText; k: number }[];
   private readonly g: G;
   private readonly map: G;
+  /** Küçük haritaya dokununca büyüğü açılır */
+  private readonly tap: Phaser.GameObjects.Zone;
   private tick = 0;
   private last = '';
   private lastGoal = '';
@@ -98,6 +100,8 @@ export class HuntHud {
     this.taught = save.stat.eaten > 0;
     this.g = scene.add.graphics();
     this.map = scene.add.graphics();
+    this.tap = scene.add.zone(0, 0, MAP.r * 2 + 16, MAP.r * 2 + 16).setInteractive({ useHandCursor: true });
+    this.tap.on('pointerdown', () => this.run.openMap());
     this.place$ = text(scene, cx, top + (side ? 20 : 73), '', side ? 21 : 18, CSS.ink, {
       title: true,
       stroke: 6,
@@ -239,6 +243,7 @@ export class HuntHud {
     const [x0, y0] = this.side
       ? [this.side.right - 40 - R, this.top + R + 6]
       : [VIEW.w - 14 - R, this.top + 180];
+    this.tap.setPosition(x0, y0);
     g.fillStyle(0x05060c, 0.8).fillCircle(x0, y0, R + 4);
     g.fillStyle(land.biome.map, 0.5).fillCircle(x0, y0, R);
     const k = R / MAP.far;
@@ -405,6 +410,118 @@ export class HuntHud {
       }),
     );
     show();
+  }
+
+  /** Büyük harita: yol, mühürler, bekçi, süren olay ve uzaklaştıkça artan seviye. */
+  atlas(put: <T extends Phaser.GameObjects.GameObject>(o: T) => T): void {
+    const { scene, run } = this;
+    const w = run.world;
+    const land = w.land!;
+    const { cx, wide } = VIEW;
+    const R = wide ? 226 : 240;
+    const [x0, y0] = wide ? [cx - 176, 280] : [cx, 424];
+    const k = R / (HUNT.lair * 1.17);
+    const at = (x: number, y: number): [number, number] => [x0 + x * k, y0 + y * k];
+    const say = (x: number, y: number, s: string, size: number, color: string, max: number): void =>
+      void put(text(scene, x, y, s, size, color, { stroke: 5, max }));
+    const tx = wide ? cx + 262 : cx;
+    put(
+      text(scene, tx, wide ? 66 : 118, t(`land.${land.biome.id}`), wide ? 30 : 36, '#ffffff', {
+        title: true,
+        stroke: 7,
+        max: wide ? 360 : 480,
+      }),
+    );
+    say(tx, wide ? 100 : 156, t('hunt.range', { a: land.base, b: guardLevel(land.tier) }), 17, CSS.gold, 360);
+
+    const g = put(scene.add.graphics());
+    g.fillStyle(0x05060c, 0.96).fillCircle(x0, y0, R + 7);
+    g.fillStyle(land.biome.map, 0.42).fillCircle(x0, y0, R);
+    for (let n = 1; n * HUNT.perLevel * k < R; n++) {
+      const r = n * HUNT.perLevel * k;
+      g.lineStyle(1, 0xffffff, 0.14).strokeCircle(x0, y0, r);
+      put(
+        text(scene, x0, y0 - r, t('hunt.lv', { n: land.base + n }), 11.5, '#c3cbea', { stroke: 4 }),
+      ).setAlpha(0.8);
+    }
+    for (const s of land.road) {
+      const [x, y] = at(s.x, s.y);
+      g.fillStyle(0xffffff, 0.32).fillCircle(x, y, 1.5);
+    }
+    for (const c of land.near)
+      for (const [o, col] of [
+        [c.spring, 0x7df3ff],
+        [c.chest, 0xffd24a],
+      ] as const)
+        if (o && o.t <= w.t) g.fillStyle(col, 1).fillCircle(...at(o.x, o.y), 3);
+    g.lineStyle(3, 0x39cdf0, 1).strokeCircle(x0, y0, R + 5);
+
+    /** Yuvarlak işaret: içinde simge */
+    const pin = (x: number, y: number, tint: number, r: number, dim = false): [number, number] => {
+      const p = at(x, y);
+      g.fillStyle(0x05060c, 0.94).fillCircle(p[0], p[1], r + 1);
+      g.lineStyle(2.5, tint, dim ? 0.45 : 1).strokeCircle(p[0], p[1], r);
+      return p;
+    };
+    put(icon(scene, ...pin(0, 0, 0x39cdf0, 14), 'ic_home', 0.4));
+    land.seals.forEach((s, i) => {
+      const [x, y] = pin(s.x, s.y, GOAL_TINT.seal, 15, s.done);
+      put(text(scene, x, y, s.done ? '✓' : String(i + 1), 15, s.done ? CSS.dim : '#ff9ab8'));
+    });
+    const l = land.lair;
+    const [bx, by] = pin(l.x, l.y, l.state === 'open' ? GOAL_TINT.gate : GOAL_TINT.lair, 23);
+    const face = put(portrait(scene, w.guardian, 38).setPosition(bx, by));
+    if (l.state === 'shut') face.setTint(0x6a7196).setTintMode(Phaser.TintModes.MULTIPLY);
+    const e = land.happen;
+    if (e) {
+      const [key, frame, q] = HAPPEN_ICON[e.kind];
+      const [x, y] = pin(e.x, e.y, HAPPEN_TINT[e.kind], 17);
+      const im = put(scene.add.image(x, y, key, frame));
+      im.setScale(SCALE[frame] * q * 0.74);
+    }
+    // Şövalye: baktığı yöne ok, çevresinde atan halka
+    const [hx, hy] = at(w.p.x, w.p.y);
+    const a = w.p.moving ? Math.atan2(w.p.vy, w.p.vx) : w.p.face > 0 ? 0 : Math.PI;
+    const p = (r: number, o: number): Phaser.Math.Vector2 =>
+      new Phaser.Math.Vector2(hx + Math.cos(a + o) * r, hy + Math.sin(a + o) * r);
+    const me = put(scene.add.graphics());
+    me.fillStyle(0x05060c, 1).fillPoints([p(15, 0), p(13, 2.4), p(4, Math.PI), p(13, -2.4)], true);
+    me.fillStyle(0xffffff, 1).fillPoints([p(11, 0), p(9, 2.45), p(2.6, Math.PI), p(9, -2.45)], true);
+    const halo = put(icon(scene, hx, hy, 'ring', 0.2)).setTint(0xffffff);
+    scene.tweens.add({ targets: halo, scale: halo.scale * 2, alpha: 0, duration: 900, repeat: -1 });
+
+    // Sıradaki iş ve süren olay
+    const m = (x: number, y: number): string => `${Math.round(Math.hypot(x - w.p.x, y - w.p.y) / 10)} m`;
+    const goal = land.goal;
+    const n = land.seals.filter((s) => s.done).length;
+    const next =
+      goal.kind === 'seal'
+        ? t('hunt.goalSeal', { n: n + 1 })
+        : goal.kind === 'lair'
+          ? t('hunt.goalLair', { name: t(`boss.${w.guardian}`) })
+          : t('hunt.goalGate');
+    const ly = wide ? 168 : 706;
+    say(tx, ly, `${next}  ·  ${m(goal.x, goal.y)}`, 17, `#${GOAL_TINT[goal.kind].toString(16)}`, 360);
+    if (e)
+      say(
+        tx,
+        ly + 30,
+        `${t(`happen.${e.kind}`)}  ·  ${m(e.x, e.y)}  ·  ${fmt(Math.ceil(e.t))}`,
+        17,
+        `#${HAPPEN_TINT[e.kind].toString(16)}`,
+        360,
+      );
+    put(
+      button(scene, tx, wide ? 292 : 800, 330, 70, t('pause.resume'), () => run.closeLands(), { size: 26 }),
+    );
+    put(
+      button(scene, tx, wide ? 378 : 880, 330, 58, t('hunt.home'), () => run.goHome(), {
+        tone: 'dim',
+        size: 19,
+        icon: 'ic_home',
+        iconScale: 0.55,
+      }),
+    );
   }
 
   /** Çadır: altınla güç. */

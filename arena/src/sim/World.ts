@@ -31,6 +31,7 @@ import {
   LIMITS,
   MOON,
   PLAYER,
+  REROLL,
   RISE,
   SOUL,
   SPAWN,
@@ -233,6 +234,8 @@ export class World {
   readonly open: boolean[];
   /** Bir sonraki seçimde kesin çıkacak kart (yeni açılan) */
   fresh = -1;
+  /** Kalan kart yenileme hakkı */
+  rolls: number = REROLL.first;
   /** Açılmayı bekleyen ikramiyeli sandıklar: içindeki kartlar */
   readonly jackpots: number[][] = [];
 
@@ -577,6 +580,7 @@ export class World {
     this.derive();
     this.p.dashN = Math.max(this.p.dashN, this.st.dashMax);
     this.ev.push(EV.SOUL, this.p.x, this.p.y, type);
+    this.rolls = Math.min(REROLL.max, this.rolls + REROLL.boss);
     const { ally } = this;
     if (ally.type === type) ally.lv = Math.max(ally.lv, Math.min(3, soulLevel(n)));
     else if (ally.type < 0) {

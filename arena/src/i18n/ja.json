@@ -151,6 +151,7 @@
   "prize.tap": "タップで続ける",
   "lv.evo": "進化",
   "lv.hint": "進化先",
+  "lv.reroll": "引き直す",
   "goal.done": "目標達成",
   "goal.open": "解放された",
   "goal.slot": "二つ目の魂の枠",
@@ -369,5 +370,8 @@
   "ally.witch": "影：雷を落とす",
   "ally.cerberus": "影：蒼炎を吐く",
   "ally.king": "影：三日月を放つ",
-  "ally.joined": "{name}が共に戦う"
+  "ally.joined": "{name}が共に戦う",
+  "set.buzz": "振動",
+  "ad.try": "1回だけ試す",
+  "souls.trial": "この一戦だけ"
 }

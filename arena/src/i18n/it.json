@@ -151,6 +151,7 @@
   "prize.tap": "Tocca per continuare",
   "lv.evo": "EVOLUZIONE",
   "lv.hint": "si evolve in",
+  "lv.reroll": "Cambia",
   "goal.done": "OBIETTIVO RAGGIUNTO",
   "goal.open": "SBLOCCATO",
   "goal.slot": "Secondo slot anima",
@@ -369,5 +370,8 @@
   "ally.witch": "Ombra: evoca fulmini",
   "ally.cerberus": "Ombra: soffia fuoco blu",
   "ally.king": "Ombra: scaglia mezzelune",
-  "ally.joined": "{name} ora combatte al tuo fianco"
+  "ally.joined": "{name} ora combatte al tuo fianco",
+  "set.buzz": "Vibrazione",
+  "ad.try": "Prova per una partita",
+  "souls.trial": "Tua in questa partita"
 }

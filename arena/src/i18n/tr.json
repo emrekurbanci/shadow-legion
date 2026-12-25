@@ -151,6 +151,7 @@
   "prize.tap": "Devam için dokun",
   "lv.evo": "EVRİM",
   "lv.hint": "evrim yolu",
+  "lv.reroll": "Yenile",
   "goal.done": "HEDEF TAMAM",
   "goal.open": "YENİ AÇILDI",
   "goal.slot": "İkinci ruh yuvası",
@@ -369,5 +370,8 @@
   "ally.witch": "Gölgesi yıldırım yağdırır",
   "ally.cerberus": "Gölgesi mavi alev püskürtür",
   "ally.king": "Gölgesi hilaller savurur",
-  "ally.joined": "{name} artık yanında dövüşüyor"
+  "ally.joined": "{name} artık yanında dövüşüyor",
+  "set.buzz": "Titreşim",
+  "ad.try": "Bir koşu dene",
+  "souls.trial": "Bu koşu senin"
 }
