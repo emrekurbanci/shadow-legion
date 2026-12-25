@@ -4,7 +4,13 @@ import numpy as np, cv2
 F,out=sys.argv[1],sys.argv[2]; D=f'/tmp/vid/F_{F}'; W,H=(1920,1080) if F=='L' else (1080,1620)
 cover=cv2.cvtColor(cv2.imread({'L':'/tmp/cv/cover-landscape-1920x1080.png','P':'/tmp/cv/cover-portrait-1080x1620.png'}[F]),cv2.COLOR_BGR2RGB)
 def shot(i,a=0,b=None): return sorted(glob.glob(f'{D}/{i}/*.jpg'))[a:b]
-def rd(p): return cv2.cvtColor(cv2.imread(p),cv2.COLOR_BGR2RGB)
+BOX=(14,4,146,132) if F=='L' else (84,0,198,114)
+def tidy(im):
+    # Ulti karelerinde kosede kalan seviye rozeti: yanindaki zeminle ortulur
+    x0,y0,x1,y1=BOX; w=x1-x0; src=im[y0:y1,x1:x1+w][:,::-1].astype(np.float32); m=np.zeros((y1-y0,w),np.float32); m[(0 if y0<6 else 8):-8,8:-8]=1; m=cv2.GaussianBlur(m,(0,0),4)[...,None]
+    im[y0:y1,x0:x1]=(im[y0:y1,x0:x1]*(1-m)+src*m).astype(np.uint8); return im
+def rd(p):
+    im=cv2.cvtColor(cv2.imread(p),cv2.COLOR_BGR2RGB); return tidy(im) if '/ult/' in p else im
 enc=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r','60','-i','-','-c:v','libx264','-profile:v','high','-preset','slow','-crf','19','-maxrate','20M','-bufsize','40M','-pix_fmt','yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-vf','scale=out_color_matrix=bt709:out_range=tv','-movflags','+faststart','-an',out],stdin=subprocess.PIPE)
 N=0
 def put(im):
@@ -33,7 +39,7 @@ def split(top,under,k):
     return o
 def flash(im,a): return cv2.addWeighted(im,1-a,np.full_like(im,255),a,0) if a>0 else im
 # --- acilis: kapak durur, hafif yaklasir, kilic yarar
-seq=dict(vale=shot('vale',4,202),cards=shot('cards',10,134),horde=shot('horde',4,140),sky=shot('sky',2,76),boss=shot('boss',4,138),ult=shot('ult',2,152),king=shot('king',4,66),kill=shot('kill',4,94))
+seq=dict(vale=shot('vale',4,202),cards=shot('cards',10,134),horde=shot('horde',4,152),sky=shot('sky',12,127),boss=shot('boss',4,146),ult=shot('ult',2,152),king=shot('king',4,66),kill=shot('kill',4,94))
 hold=44
 for i in range(hold): put(zoom(cover,1+.03*(i/hold)**1.5))
 top=zoom(cover,1.03); T=22; vale=seq['vale']
