@@ -83,6 +83,33 @@ export function textStyle(
 }
 
 /** Dokunmatik uyumlu (≥48px) buton. */
+/** Ödüllü video düğmesi: solunda oynat simgesi, mavi çerçeve (yalnız portalda çıkar). */
+export function videoButton(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  label: string,
+  onClick: () => void,
+  opts: ButtonOpts = {},
+): Phaser.GameObjects.Container {
+  const w = opts.w ?? 300;
+  const h = opts.h ?? 60;
+  const c = makeButton(scene, x, y, '', onClick, { ...opts, w, h, tone: 'dim' });
+  const t = fit(
+    scene.add.text(0, 0, label, textStyle(opts.fontSize ?? 21, '#d8f4ff')).setOrigin(0.5),
+    w - 76,
+  );
+  const left = -(t.displayWidth + 40) / 2;
+  const g = scene.add.graphics();
+  g.fillStyle(0x0c2b3a, 1).fillRoundedRect(-w / 2 + 2, -h / 2 + 2, w - 4, h - 4, 12);
+  g.lineStyle(2, 0x39cdf0, 1).strokeRoundedRect(-w / 2, -h / 2, w, h, 14);
+  g.fillStyle(0x39cdf0, 1).fillRoundedRect(left, -11, 30, 22, 5);
+  g.fillStyle(0x07141c, 1).fillTriangle(left + 11, -6, left + 11, 6, left + 21, 0);
+  t.setX(left + 40 + t.displayWidth / 2);
+  c.add([g, t]);
+  return c;
+}
+
 export function makeButton(
   scene: Phaser.Scene,
   x: number,

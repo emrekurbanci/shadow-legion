@@ -291,6 +291,14 @@ export function setAudio(sfx: boolean, music: boolean): void {
   if (ctx) musBus.gain.setTargetAtTime(music ? MUSIC_VOL : 0, ctx.currentTime, 0.05);
 }
 
+/** Portalın sessiz ayarı ya da süren reklam: biri bile açıksa oyun susar */
+const silent = { site: false, ad: false };
+let master: GainNode | null = null;
+export function hush(why: 'site' | 'ad', on: boolean): void {
+  silent[why] = on;
+  if (ctx && master) master.gain.setTargetAtTime(silent.site || silent.ad ? 0 : 1, ctx.currentTime, 0.02);
+}
+
 function unlock(): void {
   if (!ctx) {
     try {
@@ -299,7 +307,9 @@ function unlock(): void {
       return; // ses desteklenmiyor: oyun sessiz devam eder
     }
     const comp = ctx.createDynamicsCompressor();
-    comp.connect(ctx.destination);
+    master = ctx.createGain();
+    master.gain.value = silent.site || silent.ad ? 0 : 1;
+    comp.connect(master).connect(ctx.destination);
     sfxBus = ctx.createGain();
     sfxBus.gain.value = SFX_VOL;
     sfxBus.connect(comp);

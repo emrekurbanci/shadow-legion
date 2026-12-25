@@ -1,18 +1,23 @@
-// Shadowfall Arena'nın CrazyGames paketi: dist-arena/ ve dist-arena.zip (index.html kökte, bütün yollar göreli).
+// CrazyGames paketi: `node scripts/pack.mjs main|arena` → dist-portal/ ya da dist-arena/ ve aynı adla zip.
+// index.html kökte durur, bütün yollar görelidir; sitemizin adresleri pakete girmez.
 import { execSync } from 'node:child_process';
-import { readFileSync, renameSync, rmSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const OUT = 'dist-arena';
+const GAME = process.argv[2];
+const OUT = { main: 'dist-portal', arena: 'dist-arena' }[GAME];
+if (!OUT) throw new Error('Kullanım: node scripts/pack.mjs main|arena');
 rmSync(OUT, { recursive: true, force: true });
 rmSync(`${OUT}.zip`, { force: true });
 execSync(`npx vite build --base ./ --outDir ${OUT}`, {
   stdio: 'inherit',
-  env: { ...process.env, GAME: 'arena', PORTAL: '1' },
+  env: { ...process.env, GAME, PORTAL: '1' },
 });
-// Vite sayfayı alt klasöre koyar; portal onu kökte ister
-renameSync(`${OUT}/arena/index.html`, `${OUT}/index.html`);
-rmSync(`${OUT}/arena`, { recursive: true });
+if (GAME === 'arena') {
+  // Vite sayfayı alt klasöre koyar; portal onu kökte ister
+  renameSync(`${OUT}/arena/index.html`, `${OUT}/index.html`);
+  rmSync(`${OUT}/arena`, { recursive: true });
+}
 // Sitemizin adresleri ve simgeleri portala gitmez
 const html = readFileSync(`${OUT}/index.html`, 'utf8')
   .replace(/\s*<!-- site:[\s\S]*?<!-- \/site -->/, '\n    <link rel="icon" href="data:," />')

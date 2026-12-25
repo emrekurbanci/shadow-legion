@@ -1,4 +1,5 @@
 import { cleanNick } from '../board/codec';
+import { store } from '../portal';
 import {
   CHAPTERS,
   GEAR_SLOTS,
@@ -149,6 +150,7 @@ export interface Store {
 const PRE = typeof location !== 'undefined' && /[?&]sayac=test\b/.test(location.search) ? 'test_' : '';
 export const webStore: Store = {
   get(k) {
+    if (__PORTAL__) return store.get(k);
     try {
       return localStorage.getItem(PRE + k);
     } catch {
@@ -156,6 +158,10 @@ export const webStore: Store = {
     }
   },
   set(k, v) {
+    if (__PORTAL__) {
+      store.set(k, v);
+      return;
+    }
     try {
       localStorage.setItem(PRE + k, v);
     } catch {

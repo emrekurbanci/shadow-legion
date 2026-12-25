@@ -185,5 +185,9 @@
   "chapter.astral": "아스트랄 코어",
   "boss.final.galata": "안개의 군주",
   "boss.final.kiln": "불씨의 군주",
-  "boss.final.astral": "공허의 군주"
+  "boss.final.astral": "공허의 군주",
+  "ad.rise": "영상 보고 부활",
+  "ad.double": "영상 보고 골드 ×2",
+  "ad.none": "지금은 영상이 없습니다. 잠시 후 다시 시도하세요.",
+  "ad.end": "도전 종료"
 }

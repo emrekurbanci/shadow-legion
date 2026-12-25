@@ -3,7 +3,7 @@ import { defineConfig } from 'vitest/config';
 // İki oyun, tek site: Gölge Lejyonu kökte, Shadowfall Arena /arena/ altında. Portal paketinde yalnızca GAME.
 const GAMES: Record<string, string> = { main: 'index.html', arena: 'arena/index.html' };
 const only = process.env.GAME;
-// Portal paketi CrazyGames'in betiğiyle konuşur (arena/src/portal.ts)
+// Portal paketi CrazyGames'in betiğiyle konuşur (src/portal.ts)
 const portal = process.env.PORTAL === '1';
 
 export default defineConfig({

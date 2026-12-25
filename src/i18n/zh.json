@@ -185,5 +185,9 @@
   "chapter.astral": "星界核心",
   "boss.final.galata": "迷雾领主",
   "boss.final.kiln": "余烬领主",
-  "boss.final.astral": "虚空领主"
+  "boss.final.astral": "虚空领主",
+  "ad.rise": "看视频复活",
+  "ad.double": "看视频：金币×2",
+  "ad.none": "暂无视频，请稍后再试。",
+  "ad.end": "结束本局"
 }

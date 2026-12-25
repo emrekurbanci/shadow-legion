@@ -185,5 +185,9 @@
   "chapter.astral": "Nucleo Astrale",
   "boss.final.galata": "Signore della Nebbia",
   "boss.final.kiln": "Signore delle Braci",
-  "boss.final.astral": "Signore del Vuoto"
+  "boss.final.astral": "Signore del Vuoto",
+  "ad.rise": "Guarda e risorgi",
+  "ad.double": "Guarda: oro ×2",
+  "ad.none": "Nessun video ora. Riprova tra poco.",
+  "ad.end": "Termina la partita"
 }

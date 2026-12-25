@@ -185,5 +185,9 @@
   "chapter.astral": "Astral Core",
   "boss.final.galata": "Fog Lord",
   "boss.final.kiln": "Ember Lord",
-  "boss.final.astral": "Void Lord"
+  "boss.final.astral": "Void Lord",
+  "ad.rise": "Watch & revive",
+  "ad.double": "Watch: gold ×2",
+  "ad.none": "No video right now. Try again soon.",
+  "ad.end": "End run"
 }

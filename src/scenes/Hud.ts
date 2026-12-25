@@ -9,7 +9,7 @@ import { centerColumn, MAX_W, noTint } from '../ui/screen';
 import { t } from '../i18n';
 import { fmtTime } from '../meta/time';
 import { HEAL_CARD } from '../systems/LevelUp';
-import { fit, makeButton, onTap, textStyle, wrap } from '../ui/Button';
+import { fit, makeButton, onTap, textStyle, wrap, videoButton } from '../ui/Button';
 import { safeTopGame } from '../ui/safeArea';
 import type { RunScene } from './Run';
 
@@ -172,6 +172,7 @@ export class HudScene extends Phaser.Scene {
     this.run.events.on('boss', this.onBoss, this);
     this.run.events.on('victory', this.onVictory, this);
     this.run.events.on('floor', this.onFloor, this);
+    this.run.events.on('fallen', this.openFallen, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.run.events.off('levelup-open', this.openLevelUp, this);
       this.run.events.off('levelup-close', this.closeOverlay, this);
@@ -182,6 +183,7 @@ export class HudScene extends Phaser.Scene {
       this.run.events.off('boss', this.onBoss, this);
       this.run.events.off('victory', this.onVictory, this);
       this.run.events.off('floor', this.onFloor, this);
+      this.run.events.off('fallen', this.openFallen, this);
     });
   }
 
@@ -425,6 +427,42 @@ export class HudScene extends Phaser.Scene {
     this.tweens.add({ targets: cont, alpha: 1, delay: at - 90, duration: 90 });
     this.tweens.add({ targets: cont, scale: 1.03, delay: at - 60 + i * 40, duration: 80, yoyo: true });
     return cont;
+  }
+
+  /** Düşen şövalye portalda bir kez videoyla kalkabilir. */
+  private openFallen(): void {
+    this.closeOverlay();
+    this.dim();
+    const cx = VIEW.w / 2;
+    this.addText(cx, 330, t('results.title'), {
+      ...textStyle(54, CSS.blood, true),
+      stroke: '#000',
+      strokeThickness: 6,
+    });
+    const rise = videoButton(this, cx, 470, t('ad.rise'), () => this.run.answer(true), {
+      w: 330,
+      h: 76,
+      fontSize: 25,
+      wait: 0.5,
+    });
+    this.tweens.add({
+      targets: rise,
+      scale: 1.03,
+      duration: 620,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.inOut',
+    });
+    this.overlay.push(rise);
+    this.overlay.push(
+      makeButton(this, cx, 572, t('ad.end'), () => this.run.answer(false), {
+        w: 300,
+        h: 56,
+        fontSize: 20,
+        tone: 'dim',
+        wait: 0.5,
+      }),
+    );
   }
 
   private openPause(): void {

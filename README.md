@@ -140,7 +140,7 @@ Simülasyon ile render ayrıdır: `World.step(dt, ix, iy)` verilen süre kadar i
 - **Hitstop yalnızca elit/boss ölümünde:** vuruşta da olunca ordu eliti her dövdüğünde oyun üst üste 40 ms donuyordu.
 - **Adım = gerçek kare süresi** (en fazla 1/40 sn'lik parçalar). Sabit 1/60 adım bazı karelerde 0, bazılarında 2 adım ilerleyip titretiyordu.
 - **Partiküller NORMAL karışım modunda:** ADD/NORMAL karışınca her geçiş yeni bir çizim çağrısıydı.
-- **Önce CrazyGames (ücretsiz), sonra Play Store.** Portal paketi: `npm run build:portal` → `dist-portal/` (göreli yollar). Kapaklar ve İngilizce tanıtım `store/` içinde. Yeni başvurular 10 Ocak 2027'de açılıyor.
+- **Önce CrazyGames (ücretsiz), sonra Play Store.** Portal paketi: `npm run build:portal` → `dist-portal/` ve `dist-portal.zip` (göreli yollar; portalın reklamı, bulut kaydı ve ses ayarı `src/portal.ts` ile bağlı). Kapaklar ve İngilizce tanıtım `store/` içinde. Yeni başvurular 10 Ocak 2027'de açılıyor.
 - **9 dil** (`src/i18n/*.json`): anahtar ve `{parametre}` eşitliği testte. Yeni metni 9 dosyaya da ekle. Uzun çeviriler `fit()` ile küçülür, satır kaydırma için `wrap()` kullan. HUD'da yalnızca sayılar bitmap font.
 - **Ses/müzik** `src/audio.ts`: tamamı WebAudio ile üretilir. Olay → ses eşlemesi `EV_SFX`.
 - **Geniş ekran:** yükseklik sabit 960, genişlik 540–1707. Arayüz ortadaki 540'lık sütunda (`centerColumn`), dünya 1.3x yakın. Düşmanlar görüş dikdörtgeninin dışında doğar.

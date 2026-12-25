@@ -7,6 +7,7 @@ import zh from './zh.json';
 import ja from './ja.json';
 import ko from './ko.json';
 import hi from './hi.json';
+import { portal } from '../portal';
 
 type Dict = Record<string, string>;
 const dicts = { en, tr, es, it, fr, zh, ja, ko, hi } satisfies Record<string, Dict>;
@@ -37,7 +38,7 @@ export function detectLang(search = '', navLang = '', saved = ''): Lang {
 
 export function initLang(saved = ''): Lang {
   const search = typeof location !== 'undefined' ? location.search : '';
-  const nav = typeof navigator !== 'undefined' ? navigator.language || '' : '';
+  const nav = portal.lang || (typeof navigator !== 'undefined' ? navigator.language || '' : '');
   setLang(detectLang(search, nav, saved));
   return current;
 }

@@ -184,6 +184,24 @@ export class World {
     this.ev.push(EV.VICTORY, x, y);
   }
 
+  /** Videoyla bir kez: şövalye kalkar, yakınındakiler dağılır, kısa süre dokunulmaz. */
+  revive(): void {
+    const p = this.p;
+    this.over = false;
+    this.killer = -1;
+    p.hp = p.maxHp * 0.7;
+    p.inv = 3;
+    // İki tur: bölünenlerin yavruları da dağılır; arkalarında bıraktıkları ateş ve mermi en son silinir
+    for (let k = 0; k < 2; k++) {
+      for (let i = this.enemies.count - 1; i >= 0; i--) {
+        const e = this.enemies.items[i];
+        if (e && e !== this.boss && Math.hypot(e.x - p.x, e.y - p.y) < 280) killEnemy(this, e);
+      }
+    }
+    this.clearThreats();
+    spawnSparks(this, p.x, p.y, 0xffe08a, 24);
+  }
+
   reset(seed?: number): void {
     this.rng = new Rng(seed);
     this.t = 0;

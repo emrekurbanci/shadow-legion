@@ -166,3 +166,33 @@ describe('Bot simülasyonu (headless, 5 dk)', () => {
     expect(ms).toBeLessThan(8);
   });
 });
+
+describe('videoyla diriliş', () => {
+  it('düşen kalkar, çevresi açılır, koşu kaldığı yerden sürer', () => {
+    const w = new World(21);
+    const bot = new Bot();
+    while (w.t < 90) {
+      bot.think(w);
+      w.p.hp = w.p.maxHp;
+      w.pendingLevelUps = 0;
+      w.step(SIM.step, bot.ix, bot.iy);
+      w.ev.clear();
+    }
+    w.p.inv = 0;
+    w.p.hp = 0;
+    w.step(SIM.step, 0, 0);
+    expect(w.over).toBe(true);
+    const t = w.t;
+    w.revive();
+    expect(w.over).toBe(false);
+    expect(w.p.hp).toBeGreaterThan(w.p.maxHp * 0.5);
+    for (let i = 0; i < w.enemies.count; i++) {
+      const e = w.enemies.items[i];
+      if (e !== w.boss) expect(Math.hypot(e.x - w.p.x, e.y - w.p.y)).toBeGreaterThan(250);
+    }
+    // Kalkınca hemen yeniden düşmez
+    for (let i = 0; i < 120; i++) w.step(SIM.step, 0, 0);
+    expect(w.over).toBe(false);
+    expect(w.t).toBeGreaterThan(t + 1.5);
+  });
+});

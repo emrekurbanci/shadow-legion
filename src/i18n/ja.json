@@ -185,5 +185,9 @@
   "chapter.astral": "アストラル・コア",
   "boss.final.galata": "霧の王",
   "boss.final.kiln": "残り火の王",
-  "boss.final.astral": "虚無の王"
+  "boss.final.astral": "虚無の王",
+  "ad.rise": "動画を見て復活",
+  "ad.double": "動画でゴールド×2",
+  "ad.none": "今は動画がありません。少し後でお試しください。",
+  "ad.end": "挑戦を終える"
 }

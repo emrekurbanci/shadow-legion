@@ -7,6 +7,7 @@ import { t } from '../i18n';
 import { CHAPTERS, SEALS } from '../meta/data';
 import { badge } from '../meta/progress';
 import { persist, save } from '../meta/save';
+import { playtime } from '../portal';
 import { tele } from '../telemetry';
 import { fmtTime } from '../meta/time';
 import { rankOf } from '../meta/tower';
@@ -25,6 +26,7 @@ export class MenuScene extends Phaser.Scene {
 
   create(): void {
     setMood('menu');
+    playtime(false);
     this.ground = backdrop(this, groundKey(save.chapters.selected));
 
     // Süs: muhafız, etrafında gölge ordusu, arkada bölümün lordu

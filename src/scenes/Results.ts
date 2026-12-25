@@ -6,14 +6,15 @@ import { boardOn, loadBoard, myEntry, setNick, submitBest, withMe } from '../boa
 import { t } from '../i18n';
 import { CHAPTERS, RARITY_COLORS } from '../meta/data';
 import { badge, type RunReward } from '../meta/progress';
-import { save } from '../meta/save';
+import { persist, save } from '../meta/save';
+import { canReward, interlude, playtime, reward } from '../portal';
 import { fmtTime } from '../meta/time';
 import { rankOf, RANKS, sectionOf, TOWER } from '../meta/tower';
 import { tele } from '../telemetry';
 import { askNick } from '../ui/nickPrompt';
 import { backdrop } from '../ui/screen';
 import { addDot, challengeButton, rankBadge, sealRow, SLOT_ICON } from '../ui/widgets';
-import { fit, makeButton, textStyle, wrap } from '../ui/Button';
+import { fit, makeButton, textStyle, videoButton, wrap } from '../ui/Button';
 
 export interface ResultsData {
   tower: boolean;
@@ -47,8 +48,21 @@ export class ResultsScene extends Phaser.Scene {
     else this.chapterTop(data);
 
     const cx = VIEW.w / 2;
-    if (data.reward) this.rewards(data.reward, cx, 580);
-    const again = (): void => void this.scene.start('Run', { tower: data.tower });
+    playtime(false);
+    if (data.reward) {
+      // Portalda altını ikiye katlayan video düğmesi çıkınca kart ona yer açar
+      const twice = data.reward.gold >= 20 && canReward();
+      this.rewards(data.reward, cx, twice ? 570 : 580, twice);
+    }
+    // Yeni koşudan önce portalın molası: reklam yoksa beklemeden başlar
+    let busy = false;
+    const again = (): void => {
+      if (busy) return;
+      busy = true;
+      void interlude().then(() => {
+        if (this.scene.isActive()) this.scene.start('Run', { tower: data.tower });
+      });
+    };
     makeButton(
       this,
       cx,
@@ -144,7 +158,7 @@ export class ResultsScene extends Phaser.Scene {
         ? t('results.left', { boss, t: fmtTime(Math.ceil(left)) })
         : t('results.bossLeft', { boss });
     this.add
-      .text(cx, data.won ? 500 : 370, msg, {
+      .text(cx, data.won ? 493 : 370, msg, {
         ...textStyle(data.won ? 17 : 19, CSS.shadowLight),
         align: 'center',
         wordWrap: wrap(VIEW.w - 80),
@@ -268,13 +282,19 @@ export class ResultsScene extends Phaser.Scene {
     );
   }
 
-  private rewards(r: RunReward, cx: number, y: number): void {
+  private rewards(r: RunReward, cx: number, y: number, video: boolean): void {
     const bg = this.add.graphics();
     bg.fillStyle(0x1a1424, 0.92);
     bg.fillRoundedRect(40, y - 48, VIEW.w - 80, 186, 16);
     bg.lineStyle(2, 0x5b4630, 1);
     bg.strokeRoundedRect(40, y - 48, VIEW.w - 80, 186, 16);
-    this.add.text(cx, y - 24, t('results.earned'), textStyle(16, CSS.inkDim)).setOrigin(0.5);
+    const opened =
+      r.unlocked >= 0 ? t('results.unlocked', { name: t(`chapter.${CHAPTERS[r.unlocked].id}`) }) : '';
+    const head = video && opened ? opened : t('results.earned');
+    fit(
+      this.add.text(cx, y - 24, head, textStyle(16, head === opened ? CSS.gold : CSS.inkDim)).setOrigin(0.5),
+      VIEW.w - 110,
+    );
 
     this.time.delayedCall(250, () => play('coin'));
     // Altın sayarak artar
@@ -311,10 +331,29 @@ export class ResultsScene extends Phaser.Scene {
         gap - 6,
       );
     });
-    if (r.unlocked >= 0) {
+    if (video) {
+      const twice = videoButton(
+        this,
+        cx,
+        y + 168,
+        t('ad.double'),
+        () => {
+          void reward().then((ok) => {
+            if (!ok || !twice.active) return;
+            save.gold += r.gold;
+            persist();
+            play('coin');
+            g.setText(`+${r.gold * 2}`);
+            twice.destroy();
+          });
+        },
+        { w: 280, h: 42, fontSize: 18, wait: 0.5 },
+      );
+    }
+    if (opened && !video) {
       fit(
         this.add
-          .text(cx, y + 160, t('results.unlocked', { name: t(`chapter.${CHAPTERS[r.unlocked].id}`) }), {
+          .text(cx, y + 160, opened, {
             ...textStyle(17, CSS.gold),
             stroke: '#000',
             strokeThickness: 4,

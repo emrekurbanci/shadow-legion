@@ -20,6 +20,7 @@ import { TOWER } from '../meta/tower';
 import { persist, save } from '../meta/save';
 import { tele } from '../telemetry';
 import { params } from '../params';
+import { canReward, cheer, playtime, reward } from '../portal';
 import { Bot } from '../systems/Bot';
 import { EV } from '../systems/Events';
 import { applyCard, rollChoices } from '../systems/LevelUp';
@@ -29,6 +30,8 @@ import { MAX_W } from '../ui/screen';
 import { Joystick } from '../ui/Joystick';
 import type { ResultsData } from './Results';
 
+/** Bundan erken düşene video sorulmaz (sn) */
+const REVIVE_FROM = 45;
 export type RunState = 'play' | 'slow' | 'levelup' | 'paused' | 'dead' | 'victory';
 
 const SHOT_FR = [FR.dagger, FR.arrow, FR.fireball];
@@ -98,6 +101,8 @@ export class RunScene extends Phaser.Scene {
   private swSpr: Phaser.GameObjects.Image[] = [];
   private zSpr: Phaser.GameObjects.Image[] = [];
   private tSpr: Phaser.GameObjects.BitmapText[] = [];
+  /** Bu koşuda videoyla dirilindi mi */
+  private revived = false;
   private onVis = (): void => {
     if (document.hidden && this.state === 'play') this.togglePause();
   };
@@ -114,6 +119,7 @@ export class RunScene extends Phaser.Scene {
 
   init(data: { tower?: boolean }): void {
     this.tower = data.tower === true;
+    this.revived = false;
   }
 
   create(): void {
@@ -199,6 +205,7 @@ export class RunScene extends Phaser.Scene {
     this.scale.on('resize', this.fitView, this);
     this.input.keyboard?.on('keydown', this.onKey);
     this.render(0);
+    playtime(true);
   }
 
   /** Diyarın zemini ve düşman renkleri (kulede 10 katta bir değişir). */
@@ -247,10 +254,13 @@ export class RunScene extends Phaser.Scene {
       this.state = 'paused';
       this.joy.setEnabled(false);
       this.events.emit('pause-open');
+      // Sekme arkaya geçtiyse molayı portal kendisi sayar
+      if (!document.hidden) playtime(false);
     } else if (this.state === 'paused') {
       this.state = 'play';
       this.joy.setEnabled(true);
       this.events.emit('pause-close');
+      playtime(true);
     }
   }
 
@@ -261,6 +271,7 @@ export class RunScene extends Phaser.Scene {
 
   /** Yarıda bırakılan koşunun kazancı da verilir; sonuç ekranına gider. */
   toMenu(): void {
+    playtime(false);
     this.scene.start('Results', this.results());
   }
 
@@ -422,11 +433,38 @@ export class RunScene extends Phaser.Scene {
     setMood('off');
     this.joy.setEnabled(false);
     this.cameras.main.shake(300, 0.012);
-    this.finish(1100);
+    if (!this.revived && !this.bot && this.world.t >= REVIVE_FROM && canReward()) {
+      playtime(false);
+      this.events.emit('fallen');
+    } else this.finish(1100);
+  }
+  /** Düşen şövalyeye portalda bir kez sorulur: videoyla kalkar ya da koşu biter. */
+  answer(yes: boolean): void {
+    if (this.state !== 'dead' || this.settled) return;
+    if (!yes) {
+      this.finish(700);
+      return;
+    }
+    void reward().then((ok) => {
+      if (this.state !== 'dead' || this.settled) return;
+      if (!ok) {
+        this.finish(700);
+        return;
+      }
+      this.revived = true;
+      this.world.revive();
+      this.events.emit('levelup-close');
+      this.state = 'play';
+      this.joy.setEnabled(true);
+      this.cameras.main.flash(420, 255, 236, 190);
+      setMood(this.world.boss ? 'boss' : 'run');
+      playtime(true);
+    });
   }
 
   private finish(ms: number): void {
     const cam = this.cameras.main;
+    playtime(false);
     this.joy.setEnabled(false);
     // Ödül hemen kaydedilir: oyuncu kararma sırasında uygulamayı kapatsa da kazancı durur
     const data = this.results();
@@ -455,6 +493,7 @@ export class RunScene extends Phaser.Scene {
           break;
         case EV.VICTORY:
           setMood('off');
+          cheer();
           cam.shake(600, 0.01);
           cam.flash(400, 200, 170, 255);
           this.events.emit('victory');
