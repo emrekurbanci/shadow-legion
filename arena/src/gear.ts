@@ -294,6 +294,9 @@ export function bonusOf(worn: readonly (Item | null)[], lv: readonly number[]): 
   return out;
 }
 
+/** Her kıyafetin koleksiyona kattığı kalıcı güç: hasar payı ve can */
+export const SUIT_GIFT = { dmg: 0.02, hp: 5 } as const;
+
 /** Eşya etkilerinin simülasyondaki ölçüleri */
 export const GEARED = {
   /** Kurt Dişi'nin verdiği can (en yüksek canın payı) */

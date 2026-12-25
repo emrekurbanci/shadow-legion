@@ -333,5 +333,17 @@
   "bag.got": "Objets trouvés",
   "goals.item": "+ objet",
   "goal.items": "Trouve {n} objets",
-  "goal.fused": "Fusions d’objets : {n}"
+  "goal.fused": "Fusions d’objets : {n}",
+  "suit.title": "Tenues",
+  "suit.moon": "Clair de Lune",
+  "suit.rose": "Fleur de Cerisier",
+  "suit.ember": "Garde de Braise",
+  "suit.night": "Chasseuse de Nuit",
+  "suit.jade": "Dame de Jade",
+  "suit.sun": "Dame du Soleil",
+  "suit.blood": "Lune Écarlate",
+  "suit.wear": "Porter",
+  "suit.on": "Portée",
+  "suit.gift": "Chaque nouvelle tenue ajoute : dégâts +2 %, vie +5",
+  "suit.open": "Ouvrir"
 }

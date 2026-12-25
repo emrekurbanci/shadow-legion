@@ -18,6 +18,7 @@ import { RunScene } from './scenes/Run';
 import { SettingsScene } from './scenes/Settings';
 import { SoulsScene } from './scenes/Souls';
 import { StoryScene } from './scenes/Story';
+import { WardrobeScene } from './scenes/Wardrobe';
 import { applySize, measure, view } from './ui/view';
 
 setLang(pickLang(params.lang, save.lang, portal.lang || navigator.language || ''));
@@ -47,6 +48,7 @@ const game = new Phaser.Game({
     RunScene,
     HudScene,
     BagScene,
+    WardrobeScene,
     ResultsScene,
     StoryScene,
   ],

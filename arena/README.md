@@ -11,6 +11,7 @@ Kılıcı kendi savrulan bir şövalye, dört yandan gelen iblis sürüsü. Dikt
 | `src/sim`                             | Phaser'sız simülasyon: sürü, silahlar, boss'lar, Açık Dünya. Aynı tohum aynı koşu        |
 | `src/config.ts`, `lands.ts`           | Canavarlar, kartlar, kalıcı güçler; diyarlar ve avın dengesi                             |
 | `src/gear.ts`                         | Eşyalar: dört yuva, on iki eşya, altı nadirlik; düşme, birleştirme, sandık, etki toplamı |
+| `src/suits.ts`                        | Kıyafetler: renk aralıkları, bedeli ya da koşulu; şövalye gölgelendiricisi bunları okur  |
 | `src/scenes`, `src/ui`                | Ekranlar ve göstergeler. Koşu `scenes/Run.ts`, göstergeler `scenes/Hud.ts`               |
 | `src/art`, `src/hero3d`, `src/assets` | Kodla çizilen atlas, gerçek zamanlı üç boyutlu şövalye, önceden basılmış resimler        |
 | `src/portal.ts`                       | CrazyGames: reklam, bulut kaydı, oyuncu adı. Yalnız portal paketinde açılır              |

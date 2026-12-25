@@ -389,6 +389,57 @@ function fuse(): THREE.Group {
   return g;
 }
 
+/** Kiyafet: altin yakali, dalgali pelerin. */
+function cape(): THREE.Group {
+  const g = new THREE.Group();
+  const [N, M] = [44, 30];
+  const P: number[] = [];
+  const C: number[] = [];
+  const I: number[] = [];
+  const at2 = (u: number, w: number): [number, number, number] => {
+    const wide = 0.13 + 0.27 * Math.pow(w, 0.8);
+    const fold = Math.sin(u * 8.2 + w * 1.4) * 0.05 * Math.pow(w, 0.7);
+    return [u * wide + 0.05 * w * w, 0.36 - 0.82 * w - 0.035 * Math.abs(Math.sin(u * 5.5)) * w, 0.1 * Math.cos(u * 1.4) + fold];
+  };
+  for (let j = 0; j <= M; j++)
+    for (let i = 0; i <= N; i++) {
+      const [u, w] = [(i / N) * 2 - 1, j / M];
+      P.push(...at2(u, w));
+      const k = 0.75 + 0.45 * w;
+      C.push(0.12 * k, 0.34 * k, 0.86 * k);
+    }
+  for (let j = 0; j < M; j++)
+    for (let i = 0; i < N; i++) {
+      const q = j * (N + 1) + i;
+      I.push(q, q + N + 1, q + 1, q + 1, q + N + 1, q + N + 2);
+    }
+  const m = new THREE.BufferGeometry();
+  m.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  m.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  m.setIndex(I);
+  m.computeVertexNormals();
+  add(g, m, toon({ vcol: true, s1: [0.6, 0.6, 0.82], s2: [0.34, 0.34, 0.6], rim: 0.5, line: 2.1, side: THREE.DoubleSide, ink: [0.03, 0.05, 0.18] }));
+  for (const u of [-1, 1]) add(g, tube(Array.from({ length: 9 }, (_, i) => { const q = at2(u, i / 8); return [q[0], q[1], q[2] + 0.004]; }), 0.017, 30), GOLD);
+  add(g, tube(Array.from({ length: 23 }, (_, i) => at2((i / 22) * 2 - 1, 1)), 0.015, 60), GOLD);
+  // Yaka ve toka
+  add(g, new THREE.TorusGeometry(0.13, 0.04, 12, 40).rotateX(Math.PI / 2).scale(1.05, 1, 0.8).translate(0, 0.37, 0.02), GOLD);
+  for (const k of [-1, 1]) add(g, ex(shape((q) => { q.moveTo(0, -0.03); q.quadraticCurveTo(k * 0.12, -0.05, k * 0.2, 0.09); q.quadraticCurveTo(k * 0.1, 0.05, 0, 0.05); }), 0.03, 0.012).translate(k * 0.05, 0.36, 0.13), GOLD);
+  add(g, cut(0.055, 1.15, 0.9).translate(0, 0.36, 0.16), CYAN);
+  // Rün halkasi
+  add(g, new THREE.TorusGeometry(0.1, 0.011, 8, 40).translate(0.03, -0.1, 0.165), CYAN);
+  add(g, new THREE.TorusGeometry(0.075, 0.009, 6, 4).translate(0.03, -0.1, 0.168), CYAN);
+  return g;
+}
+/** Kilit */
+function lock(): THREE.Group {
+  const g = new THREE.Group();
+  add(g, tube([[-0.15, 0.02, 0], [-0.15, 0.2, 0], [-0.1, 0.33, 0], [0, 0.38, 0], [0.1, 0.33, 0], [0.15, 0.2, 0], [0.15, 0.02, 0]], 0.042, 40), STEEL);
+  add(g, ex(shape((q) => { q.moveTo(-0.24, 0.06); q.quadraticCurveTo(0, 0.1, 0.24, 0.06); q.lineTo(0.22, -0.24); q.quadraticCurveTo(0, -0.42, -0.22, -0.24); }), 0.13, 0.03, 3), GOLD);
+  add(g, new THREE.CylinderGeometry(0.05, 0.05, 0.04, 24).rotateX(Math.PI / 2).translate(0, -0.08, 0.09), DARK);
+  add(g, ex(shape((q) => { q.moveTo(-0.022, 0); q.lineTo(0.022, 0); q.lineTo(0.035, -0.12); q.lineTo(-0.035, -0.12); }), 0.02, 0.004).translate(0, -0.1, 0.095), DARK);
+  return g;
+}
+
 /** ad: kurulus, donus (y, x, z) */
 const ITEMS: Record<string, [() => THREE.Group, number, number, number]> = {
   moon: [moon, 0.25, 0.1, -0.72],
@@ -405,6 +456,8 @@ const ITEMS: Record<string, [() => THREE.Group, number, number, number]> = {
   tear: [tear, 0.2, 0.1, 0],
   bag: [bag, 0.34, 0.2, 0],
   fuse: [fuse, 0.2, 0.1, 0],
+  cape: [cape, 0.3, 0.08, 0],
+  lock: [lock, 0.35, 0.15, 0],
 };
 
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
@@ -416,10 +469,10 @@ G.uR1C.value.setRGB(1, 0.62, 0.36, THREE.LinearSRGBColorSpace);
 G.uR2.value.set(-0.85, 0.2, -0.5).normalize();
 G.uR2C.value.setRGB(0.35, 0.6, 1.1, THREE.LinearSRGBColorSpace);
 const W = window as any;
-/** Butun sayfa: satirda yedi kare, kare kenari `px` */
+/** Butun sayfa: satirda sekiz kare, kare kenari `px` */
 W.sheet = (px: number, ss = 3, line = 1, only = ''): string => {
   const names = Object.keys(ITEMS).filter((k) => !only || only.split(',').includes(k));
-  const cols = 7;
+  const cols = 8;
   const c = document.createElement('canvas');
   c.width = cols * px;
   c.height = Math.ceil(names.length / cols) * px;

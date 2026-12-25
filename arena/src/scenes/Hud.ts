@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { SCALE } from '../art/atlas';
+import { ownEyes } from '../art/film';
 import { FONT } from '../art/font';
 import { TEX } from '../art/scenery';
 import { play } from '../audio';
@@ -270,7 +271,7 @@ export class HudScene extends Phaser.Scene {
     this.joyKnob.lineStyle(2, 0xd9fdff, 0.85).strokeCircle(0, 0, 25);
 
     this.wild = wild ? new HuntHud(this, this.run, y, wide ? { x: at.lv, right: at.pause } : null) : null;
-    this.cut = new CutIn(this);
+    this.cut = new CutIn(this, ownEyes(this, save.suit));
     this.dbg = params.debug ? num(view.left + 14, view.bottom - 30, 14, 0, 0x9dff9d) : null;
 
     // Ekranın boyu değişirse (tarayıcı çubuğu, dönme) üst grup birlikte kayar

@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
 import { Rng } from '../../../src/systems/Rng';
-import { picture } from '../art/pictures';
 import { play } from '../audio';
 import { CSS, VIEW } from '../config';
 import {
@@ -31,9 +30,11 @@ import { t } from '../i18n';
 import { turnDay } from '../meta/daily';
 import { canReward, reward } from '../portal';
 import { persist, save } from '../save';
+import { suitNews } from '../suits';
 import { backdrop, type Backdrop } from '../ui/backdrop';
 import { gearSheet, gearTile, reveal } from '../ui/Gear';
 import { backButton, button, icon, onTap, plate, text, videoButton } from '../ui/kit';
+import { Stand } from '../ui/Night';
 import { safeTop, uiCamera, view } from '../ui/view';
 import { purse } from './Menu';
 import type { RunScene } from './Run';
@@ -74,6 +75,7 @@ function plan(): Plan {
 /** Çanta: kuşanılanlar, yuva güçlendirme, birleştirme, sandık. Dövüşün üstünde de açılır (Açık Dünya). */
 export class BagScene extends Phaser.Scene {
   private bg: Backdrop | null = null;
+  private hero!: Stand;
   private run: RunScene | null = null;
   private page = 0;
   private readonly rng = new Rng();
@@ -102,11 +104,10 @@ export class BagScene extends Phaser.Scene {
       this.add.rectangle(VIEW.cx, VIEW.cy, 2400, 1240, 0x060812, 0.97).setInteractive();
       this.bg = null;
     } else this.bg = backdrop(this, 0.74);
-    void picture(this, 'stand')
-      .catch(() => undefined)
-      .then(() => {
-        if (this.scene.isActive()) this.refresh();
-      });
+    // Şövalye levhanın önünde, karoların arkasında durur
+    const { hero: H } = plan();
+    this.hero = new Stand(this, H.x, H.y + H.foot, H.upm, 1, 0.3);
+    this.hero.soft();
     this.refresh();
     this.input.keyboard?.on('keydown-ESC', () => (this.open ? this.close() : this.leave()));
     // Bakılan eşyalar artık yeni değil
@@ -145,31 +146,29 @@ export class BagScene extends Phaser.Scene {
     this.grid();
     backButton(this, t('set.back'), view.bottom - 48, () => this.leave(), { w: 240, h: 56, size: 21 });
     this.parts = this.children.list.slice(from);
+    for (const o of this.parts as Phaser.GameObjects.Image[]) if (o.depth === 0) o.setDepth(2);
   }
 
   // ---------- kuşam ----------
   private suit(): void {
     const { hero: H, slot: S } = plan();
     const b = save.gear;
-    const g = this.add.graphics();
+    const g = this.add.graphics().setDepth(0.5);
     plate(g, H.x - H.w / 2, H.y, H.w, H.h, 0x0a0e1e, 0x3a4470, { cut: 16, alpha: 0.9 });
     const best = Math.max(-1, ...b.worn.map((it) => it?.r ?? -1));
     icon(this, H.x, H.y + H.foot - 130, 'light', H.h / 215)
       .setTint(best < 0 ? 0x2a6aa0 : RARE[best].color)
       .setBlendMode(Phaser.BlendModes.ADD)
-      .setAlpha(0.5);
-    icon(this, H.x, H.y + H.foot, 'shade', 2.6);
-    if (this.textures.exists('stand'))
-      this.add
-        .image(H.x - 6, H.y + H.foot, 'stand')
-        .setOrigin(0.4, 0.985)
-        .setScale(H.upm / 593);
+      .setAlpha(0.5)
+      .setDepth(0.6);
+    icon(this, H.x, H.y + H.foot, 'shade', 2.6).setDepth(0.7);
     const total = b.worn.reduce((a, it, s) => a + (it ? scoreOf(it, b.lv[s]) : 0), 0);
-    text(this, H.x, H.y + H.h - 22, `${t('bag.power')}  ${total}`, 22, CSS.gold, {
+    text(this, H.x, H.y + H.h - 24, `${t('bag.power')}  ${total}`, 22, CSS.gold, {
       title: true,
       stroke: 6,
       max: 200,
     });
+    if (!this.run) this.closet();
     SLOTS.forEach((id, s) => {
       const x = H.x + (s % 2 ? S.dx : -S.dx);
       const y = H.y + S.y[s < 2 ? 0 : 1];
@@ -181,6 +180,18 @@ export class BagScene extends Phaser.Scene {
       } else
         text(this, x, y + S.size / 2 - 14, t(`slot.${id}`), 14, CSS.dim, { max: S.size - 12, stroke: 4 });
       this.lift(x, y + S.size / 2 + 21, S.size, s);
+    });
+  }
+  /** Kıyafet odası: yanındaki düğmeden ya da şövalyeye dokununca */
+  private closet(): void {
+    const { hero: H, slot: S } = plan();
+    const room = (): void => void this.scene.start('Wardrobe', { back: 'Bag' });
+    const x = H.x + S.dx - S.size / 2 - 32;
+    const b = button(this, x, H.y + 36, 48, 48, '', room, { tone: 'gold', icon: 'g_cape', iconScale: 0.56 });
+    if (suitNews(save)) b.add(this.add.circle(20, -20, 7, 0xff3d4e).setStrokeStyle(2, 0xffffff));
+    const z = this.add.zone(H.x, H.y + H.foot * 0.55, 110, H.foot * 0.85).setInteractive();
+    z.on('pointerup', (p: Phaser.Input.Pointer) => {
+      if (!this.busy && !this.open && p.getDistance() < 20 * view.k) room();
     });
   }
   /** Yuvayı altınla güçlendirme düğmesi */
@@ -368,6 +379,7 @@ export class BagScene extends Phaser.Scene {
     const { cx, cy } = VIEW;
     const put = <T extends Phaser.GameObjects.GameObject>(o: T): T => {
       this.pop.push(o);
+      (o as unknown as Phaser.GameObjects.Components.Depth).setDepth(6);
       return o;
     };
     const shade = put(this.add.rectangle(cx, cy, 2400, 1240, 0x04050b, 0.72).setInteractive());
@@ -459,8 +471,9 @@ export class BagScene extends Phaser.Scene {
     );
   }
 
-  update(time: number): void {
+  update(time: number, ms: number): void {
     this.bg?.update(time / 1000);
+    this.hero.update(Math.min(ms, 60) / 1000);
   }
 }
 

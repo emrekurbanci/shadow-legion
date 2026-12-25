@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { SCALE } from '../art/atlas';
 import still from '../assets/stand.webp?url';
 import { VIEW } from '../config';
+import { save } from '../save';
+import { dye, type SuitId } from '../suits';
 import { VIGIL } from '../hero3d/act';
 import { HeroModel, type HeroFile } from '../hero3d/Model';
 import { heroFile } from './Hero3D';
@@ -74,7 +76,8 @@ export class Stand {
     /** Metre başına birim */
     upm: number,
     depth: number,
-    private readonly yaw = 0.2,
+    /** Bakış açısı; giyinme odasında parmakla döner */
+    public yaw = 0.2,
   ) {
     const f: HeroFile | null = heroFile();
     if (!f) {
@@ -85,6 +88,7 @@ export class Stand {
     this.line = px;
     const m = new HeroModel(f, px, upm, 0.07, { w: 2.5, up: 1.95, down: 0.32 });
     this.model = m;
+    m.suit = dye(save.suit);
     // Ay arkada: gövdenin yarısı gölgede, kenarları kızıl parlar
     m.light.set(-0.72, 0.5, 0.42).normalize();
     m.rim1.set(0.8, 0.35, -0.5).normalize();
@@ -133,6 +137,18 @@ export class Stand {
       if (open) show();
     };
     im.src = still;
+  }
+
+  /** Kıyafet değiştirir; sahne ışığı `soft` ise kızıl ay yerine düz ışık kullanır. */
+  dress(id: SuitId): void {
+    if (this.model) this.model.suit = dye(id);
+  }
+  soft(): void {
+    const m = this.model;
+    if (!m) return;
+    m.light.set(-0.42, 0.62, 0.66).normalize();
+    [m.rim1C[0], m.rim1C[1], m.rim1C[2]] = [0.5, 0.45, 0.6];
+    [m.rim2C[0], m.rim2C[1], m.rim2C[2]] = [0.25, 0.45, 0.7];
   }
 
   private step(dt: number): void {

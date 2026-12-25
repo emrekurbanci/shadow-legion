@@ -48,6 +48,7 @@ import { EV } from '../sim/events';
 import { Rng } from '../../../src/systems/Rng';
 import { updateFx as stepFx } from '../sim/fx';
 import type { ForgeLevels } from '../sim/stats';
+import { dye } from '../suits';
 import { World, type Setup } from '../sim/World';
 import { Air } from '../ui/Air';
 import { Film } from '../ui/Film';
@@ -338,6 +339,7 @@ export class RunScene extends Phaser.Scene {
       noTwin: known !== undefined,
       ready: (type) => (type === E.twin ? this.twin !== null : mobReady(type)),
       gear: this.outfit(),
+      suits: params.bot || params.power >= 0 ? 0 : save.suits.length,
     };
     if (mode === 'hunt') return { ...base, hunt: save.hunt };
     if (params.boss) base.bosses = [params.boss as BossId, ...base.bosses!.filter((b) => b !== params.boss)];
@@ -612,6 +614,7 @@ export class RunScene extends Phaser.Scene {
     this.film = new Film(this, { body: D.blade - 0.1, night: D.front + 0.5, top: D.text + 0.5 });
     if (this.hero instanceof Hero3D) {
       const m = this.hero.model;
+      m.suit = dye(save.suit);
       this.film.figure = { keys: this.hero.poses(), ox: m.ox, oy: m.oy, k: this.hero.ghostScale };
     }
     this.gloom = mk('px', D.front + 0.5).setTint(0x04030a);

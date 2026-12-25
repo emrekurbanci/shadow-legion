@@ -333,5 +333,17 @@
   "bag.got": "찾은 장비",
   "goals.item": "+ 장비",
   "goal.items": "장비 {n}개 찾기",
-  "goal.fused": "장비 {n}회 합성하기"
+  "goal.fused": "장비 {n}회 합성하기",
+  "suit.title": "의상",
+  "suit.moon": "달빛",
+  "suit.rose": "벚꽃",
+  "suit.ember": "불씨의 수호자",
+  "suit.night": "밤의 사냥꾼",
+  "suit.jade": "비취의 기사",
+  "suit.sun": "태양의 기사",
+  "suit.blood": "진홍의 달",
+  "suit.wear": "입기",
+  "suit.on": "착용 중",
+  "suit.gift": "새 의상마다 영구히: 피해 +2%, 체력 +5",
+  "suit.open": "해제"
 }

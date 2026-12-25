@@ -2,7 +2,17 @@ import { Pool } from '../../../src/systems/Pools';
 import { EventBuf } from '../../../src/systems/Events';
 import { Rng } from '../../../src/systems/Rng';
 import { SpatialHash } from '../../../src/systems/SpatialHash';
-import { bonusOf, GEARED, makeItem, newBonus, rollRarity, slotOf, type Item, type Source } from '../gear';
+import {
+  bonusOf,
+  GEARED,
+  makeItem,
+  newBonus,
+  rollRarity,
+  slotOf,
+  type Item,
+  type Source,
+  SUIT_GIFT,
+} from '../gear';
 import { essNeed, fellGuards, guardOf, HUNT, huntXp, newHunt, type HuntSave } from '../lands';
 import { DUEL, FURY, type ModeId } from '../modes';
 import {
@@ -109,6 +119,8 @@ export interface Setup {
   noTwin?: boolean;
   /** Kuşanılan eşyalar ve yuva seviyeleri; `first`: hiç eşyası olmayana ilk şampiyondan kesin düşer */
   gear?: { worn: readonly (Item | null)[]; lv: readonly number[]; first?: boolean };
+  /** Koleksiyondaki kıyafet sayısı: her biri kalıcı küçük bir güç */
+  suits?: number;
 }
 
 /** Saf (Phaser'sız) simülasyon. Çizim, ses ve his yalnızca bunu okur. */
@@ -196,6 +208,7 @@ export class World {
   readonly finds: Item[] = [];
   readonly loot: Item[] = [];
   private bonus = newBonus();
+  private readonly suits: number;
   private first: boolean;
   /** Kale Zırhı'nın kalkanının dolmasına, Ruh Zırhı'nın dinlenmesine, Rüzgâr Botu'nun esintisine kalan (sn) */
   guardT = 0;
@@ -288,8 +301,9 @@ export class World {
     this.nextGold *= mods.goblin;
     this.noTwin = set.noTwin === true;
     if (set.ready) this.ready = set.ready;
+    this.suits = set.suits ?? 0;
     this.first = set.gear?.first === true;
-    if (set.gear) this.fitOut(set.gear.worn, set.gear.lv);
+    this.fitOut(set.gear?.worn ?? this.worn, set.gear?.lv ?? this.slotLv);
     if (mode === 'hunt') {
       const h = (this.hunt = structuredClone(set.hunt ?? newHunt()));
       CARDS.forEach((c, i) => (this.picks[i] = Math.min(c.max, h.cards[c.id] ?? 0)));
@@ -361,6 +375,8 @@ export class World {
     worn.forEach((it, s) => (this.worn[s] = it ? { ...it, a: [...it.a] } : null));
     lv.forEach((n, s) => (this.slotLv[s] = n));
     this.bonus = bonusOf(this.worn, this.slotLv);
+    this.bonus.dmg += this.suits * SUIT_GIFT.dmg;
+    this.bonus.hp += this.suits * SUIT_GIFT.hp;
   }
   /** Çantada değişen kuşam sahaya yansır. */
   wear(worn: readonly (Item | null)[], lv: readonly number[]): void {

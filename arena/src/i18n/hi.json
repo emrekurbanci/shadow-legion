@@ -333,5 +333,17 @@
   "bag.got": "मिला सामान",
   "goals.item": "+ सामान",
   "goal.items": "{n} सामान खोजो",
-  "goal.fused": "{n} बार सामान मिलाओ"
+  "goal.fused": "{n} बार सामान मिलाओ",
+  "suit.title": "पोशाकें",
+  "suit.moon": "चाँदनी",
+  "suit.rose": "चेरी फूल",
+  "suit.ember": "अंगारा रक्षक",
+  "suit.night": "रात की शिकारी",
+  "suit.jade": "जेड योद्धा",
+  "suit.sun": "सूर्य योद्धा",
+  "suit.blood": "लाल चाँद",
+  "suit.wear": "पहनो",
+  "suit.on": "पहनी हुई",
+  "suit.gift": "हर नई पोशाक हमेशा के लिए: नुक़सान +2%, सेहत +5",
+  "suit.open": "खोलो"
 }

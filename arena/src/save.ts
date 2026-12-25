@@ -7,6 +7,7 @@ import { claim, GOALS, pending, soulSlots, type Goal, type Metric, type Tally } 
 import { MODE_IDS, type ModeId } from './modes';
 import { store } from './portal';
 import { NO_FORGE, type ForgeLevels } from './sim/stats';
+import { SUIT_IDS, type SuitId } from './suits';
 
 /** Ömür boyu sayaçlar (kombo ve seviye: bütün modlardaki en iyi) */
 const STATS = [
@@ -49,6 +50,9 @@ export interface Save {
   hunt: HuntSave;
   /** Eşyalar: çanta, kuşanılanlar, yuva seviyeleri */
   gear: Bag;
+  /** Giyilen ve alınan kıyafetler */
+  suit: SuitId;
+  suits: SuitId[];
   /** Öteki modların rekorları: devrilen boss (ve sonuncusunun devrildiği an), 3 dakikada leş */
   rec: { boss: { n: number; t: number }; fury: number };
   stat: Stat;
@@ -96,6 +100,8 @@ export const newSave = (): Save => ({
   mode: 'war',
   hunt: newHunt(),
   gear: newBag(),
+  suit: 'moon',
+  suits: [],
   rec: { boss: { n: 0, t: 0 }, fury: 0 },
   stat: zero(),
   souls: {},
@@ -155,6 +161,8 @@ export function parseSave(txt: string | null): Save {
     .filter((id): id is BossId => (s.souls[id as BossId] ?? 0) > 0)
     .slice(0, soulSlots(s));
   s.gear = parseBag(raw.gear);
+  s.suits = SUIT_IDS.filter((id) => id !== 'moon' && list(raw.suits).includes(id));
+  s.suit = s.suits.find((id) => id === raw.suit) ?? 'moon';
   const hu = obj(raw.hunt);
   const h = s.hunt;
   const int = (v: unknown, d: number): number => Math.floor(num(v, d));

@@ -333,5 +333,17 @@
   "bag.got": "Oggetti trovati",
   "goals.item": "+ oggetto",
   "goal.items": "Trova {n} oggetti",
-  "goal.fused": "Fusioni di oggetti: {n}"
+  "goal.fused": "Fusioni di oggetti: {n}",
+  "suit.title": "Completi",
+  "suit.moon": "Chiaro di Luna",
+  "suit.rose": "Fior di Ciliegio",
+  "suit.ember": "Guardia di Brace",
+  "suit.night": "Cacciatrice Notturna",
+  "suit.jade": "Dama di Giada",
+  "suit.sun": "Dama del Sole",
+  "suit.blood": "Luna Cremisi",
+  "suit.wear": "Indossa",
+  "suit.on": "Indossato",
+  "suit.gift": "Ogni nuovo completo resta: danni +2%, vita +5",
+  "suit.open": "Sblocca"
 }

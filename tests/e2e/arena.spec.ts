@@ -86,7 +86,7 @@ test('Shadowfall Arena: ilk koşudan sonra film oynar, sonuçta hedefler görün
   );
   expect([s.film, s.runs]).toEqual([true, 2]);
   expect(s.goals).toEqual(expect.arrayContaining(['time60', 'kills150', 'time150']));
-  for (const k of ['Souls', 'Goals', 'Forge']) {
+  for (const k of ['Souls', 'Goals', 'Forge', 'Bag', 'Wardrobe']) {
     await page.evaluate(`__GAME.scene.getScenes(true)[0].scene.start('${k}')`);
     await active(page, k);
     await page.waitForTimeout(500);

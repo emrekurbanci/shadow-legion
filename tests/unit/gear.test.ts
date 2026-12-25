@@ -39,6 +39,7 @@ import { hurt, strike } from '../../arena/src/sim/combat';
 import { spawnAt } from '../../arena/src/sim/enemies';
 import { EV } from '../../arena/src/sim/events';
 import { World, type Setup } from '../../arena/src/sim/World';
+import { dye, getSuit, owned, SUIT_IDS, SUITS, suitNews } from '../../arena/src/suits';
 import { Rng } from '../../src/systems/Rng';
 
 const DT = 1 / 60;
@@ -360,5 +361,37 @@ describe('Eşyalar: sahada', () => {
     expect(w.p.maxHp).toBeGreaterThan(hp);
     w.wear([null, null, null, null], [0, 10, 0, 0]);
     expect(w.st.g.bastion).toBe(0);
+  });
+});
+
+describe('Kıyafetler', () => {
+  it('altınla alınır ya da başarıyla açılır; alınan giyilir ve kayda gider', () => {
+    const s = newSave();
+    expect(SUITS.map((q) => q.id)).toEqual([...SUIT_IDS]);
+    expect(owned(s, 'moon')).toBe(true);
+    s.gold = 1600;
+    expect(getSuit(s, 'ember')).toBe(false);
+    expect(getSuit(s, 'rose')).toBe(true);
+    expect([s.gold, s.suit, s.suits]).toEqual([100, 'rose', ['rose']]);
+    expect(getSuit(s, 'rose')).toBe(false);
+    expect(getSuit(s, 'jade')).toBe(false);
+    s.hunt.top = 5;
+    expect(suitNews(s)).toBe(true);
+    expect(getSuit(s, 'jade')).toBe(true);
+    const back = parseSave(JSON.stringify(s));
+    expect([back.suit, back.suits]).toEqual(['jade', ['rose', 'jade']]);
+    const bad = parseSave('{"suit":"night","suits":["yok",3,"rose"]}');
+    expect([bad.suit, bad.suits]).toEqual(['moon', ['rose']]);
+  });
+
+  it('her kıyafetin on rengi ve adı var; koleksiyon kalıcı güç verir', () => {
+    expect(dye('moon')).toBeNull();
+    for (const id of SUIT_IDS) {
+      expect(dicts.tr).toHaveProperty([`suit.${id}`]);
+      if (id !== 'moon') expect(dye(id)).toHaveLength(30);
+    }
+    const w = new World(1, { suits: 3 });
+    expect(w.st.dmg).toBeCloseTo(1.06);
+    expect(w.p.maxHp).toBe(115);
   });
 });

@@ -88,7 +88,7 @@ void main(){
 const FS = `#version 300 es
 precision highp float;
 in vec3 vN; in vec2 vU; in vec3 vC; flat in int vT; in vec3 vV;
-uniform sampler2D uT; uniform vec2 uInk; uniform vec3 uL; uniform vec3 uR1; uniform vec3 uR1C; uniform vec3 uR2; uniform vec3 uR2C; uniform float uGlow; uniform float uDark; uniform vec3 uAura;
+uniform sampler2D uT; uniform vec2 uInk; uniform vec3 uL; uniform vec3 uR1; uniform vec3 uR1C; uniform vec3 uR2; uniform vec3 uR2C; uniform float uGlow; uniform float uDark; uniform vec3 uAura; uniform float uSuit; uniform vec3 uDye[10];
 out vec4 o;
 vec3 metal(vec3 N, vec3 V, float nl, vec3 a, vec3 b, vec3 c, vec3 d){
   vec3 R = reflect(-V, N); float h = R.y*.5+.5 + (nl-.5)*.5;
@@ -128,6 +128,20 @@ void main(){
     else c = mix(vec3(.05,.015,.10), vec3(.52,.16,.62), q);
     if (vT != 6) rim = max(rim, .45);
   }
+  // Kıyafet: her malzemenin parlaklığı kendi renk aralığına dağılır
+  if (uSuit > .5) {
+    float L = dot(c, vec3(.3,.59,.11));
+    vec3 g = mix(uDye[4], uDye[5], smoothstep(.12,.95,L));
+    if (vT == 2) c = mix(uDye[0], uDye[1], smoothstep(.18,.95,L));
+    else if (vT == 3) c = mix(uDye[2], uDye[3], smoothstep(.1,1.02,L));
+    else if (vT == 4) c = g;
+    else if (vT == 5) c = uDye[8] * (.72 + .5 * L);
+    else if (vT == 6) { if (t.b > t.r + .1) c = mix(vec3(L), uDye[9], .82) * (.55 + .75 * L); }
+    else if (vT == 0 || vT == 8) {
+      if (t.r > t.b + .06) c = g;
+      else { c = mix(uDye[6], uDye[7], smoothstep(.02,.42,L)); c = mix(c, uDye[8], smoothstep(.5,.8,L)); }
+    }
+  }
   float e = smoothstep(.52,.68, 1. - max(dot(N,V),0.)) * rim;
   c += (uR1C * smoothstep(.02,.35,dot(N,uR1)) + uR2C * smoothstep(.02,.35,dot(N,uR2))) * e;
   o = vec4(min(c, vec3(1.)), 1.);
@@ -156,6 +170,8 @@ export class HeroModel {
   glow = 0.6;
   /** Namludaki rünlerin rengi (0..1); ilki eksiyse Ula'nın kendi camgöbeği */
   readonly aura = [-1, 0, 0];
+  /** Kıyafetin on rengi (suits.ts); yoksa kendi renkleri */
+  suit: Float32Array | null = null;
   readonly wind = new Vector3();
   readonly light = new Vector3(-0.42, 0.78, 0.5).normalize();
   readonly rim1 = new Vector3(0.85, 0.35, -0.55).normalize();
@@ -609,6 +625,8 @@ export class HeroModel {
       gl.uniform1f(this.u(p, 'uGlow'), this.glow);
       gl.uniform1f(this.u(p, 'uDark'), this.dark ? 1 : 0);
       gl.uniform3fv(this.u(p, 'uAura'), this.aura);
+      gl.uniform1f(this.u(p, 'uSuit'), this.suit ? 1 : 0);
+      if (this.suit) gl.uniform3fv(this.u(p, 'uDye'), this.suit);
     };
     const ink = [(line * 2.6) / W, (line * 2.6) / H];
     gl.useProgram(this.body);

@@ -333,5 +333,17 @@
   "bag.got": "見つけた装備",
   "goals.item": "+ 装備",
   "goal.items": "装備を {n} 個見つける",
-  "goal.fused": "装備を {n} 回合成する"
+  "goal.fused": "装備を {n} 回合成する",
+  "suit.title": "衣装",
+  "suit.moon": "月光",
+  "suit.rose": "桜花",
+  "suit.ember": "残り火の守護者",
+  "suit.night": "夜の狩人",
+  "suit.jade": "翡翠の騎士",
+  "suit.sun": "太陽の騎士",
+  "suit.blood": "紅の月",
+  "suit.wear": "着る",
+  "suit.on": "着用中",
+  "suit.gift": "新しい衣装ごとに永続：ダメージ +2%、体力 +5",
+  "suit.open": "解放"
 }

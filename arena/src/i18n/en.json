@@ -333,5 +333,17 @@
   "bag.got": "Items found",
   "goals.item": "+ item",
   "goal.items": "Find {n} items",
-  "goal.fused": "Item merges: {n}"
+  "goal.fused": "Item merges: {n}",
+  "suit.title": "Outfits",
+  "suit.moon": "Moonlit",
+  "suit.rose": "Cherry Blossom",
+  "suit.ember": "Ember Guard",
+  "suit.night": "Night Hunter",
+  "suit.jade": "Jade Knight",
+  "suit.sun": "Sun Knight",
+  "suit.blood": "Crimson Moon",
+  "suit.wear": "Wear",
+  "suit.on": "Wearing",
+  "suit.gift": "Every new outfit adds for good: damage +2%, health +5",
+  "suit.open": "Unlock"
 }

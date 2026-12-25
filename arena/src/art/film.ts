@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { BOSS_IDS, type BossId } from '../config';
+import { suitOf, type SuitId } from '../suits';
 import { poly, type Ctx } from './pen';
 import { picture } from './pictures';
 import { seeded } from './runes';
@@ -27,7 +28,7 @@ const FACE: Record<BossId, readonly [x: number, y: number, r: number]> = {
   king: [600, 196, 172],
 };
 export async function loadBands(scene: Phaser.Scene): Promise<void> {
-  await picture(scene, FILM.bands);
+  await Promise.all([picture(scene, FILM.bands), picture(scene, MASK).catch(() => undefined)]);
   const t = scene.textures.get(FILM.bands);
   CELLS.forEach((n, i) => {
     const [x, y] = [1140 * (i % 2), 375 * (i >> 1)];
@@ -35,6 +36,50 @@ export async function loadBands(scene: Phaser.Scene): Promise<void> {
     const f = FACE[n as BossId];
     if (f) t.add(`p_${n}`, 0, x + f[0] - f[2], y + f[1] - f[2], f[2] * 2, f[2] * 2);
   });
+}
+const OWN = 'bands_own';
+const MASK = 'eyes_mask';
+let dyed: SuitId = 'moon';
+/**
+ * Ulti kesmesindeki saç ve gözler de kıyafetin renginde. Saçın yeri maskeden okunur, göz yüzdeki doygun
+ * mavidir; ten olduğu gibi kalır. Dönen değer kullanılacak doku.
+ */
+export function ownEyes(scene: Phaser.Scene, id: SuitId): string {
+  const { look } = suitOf(id);
+  if (!look || !scene.textures.exists(MASK)) return FILM.bands;
+  const has = scene.textures.exists(OWN);
+  if (has && dyed === id) return OWN;
+  const [w, h] = [1140 * 2, 375];
+  const tex = has
+    ? (scene.textures.get(OWN) as Phaser.Textures.CanvasTexture)
+    : scene.textures.createCanvas(OWN, w, h)!;
+  const c = tex.getContext();
+  c.clearRect(0, 0, w, h);
+  c.drawImage(scene.textures.get(MASK).getSourceImage() as HTMLImageElement, 0, 0, w, h);
+  const mask = c.getImageData(0, 0, w, h).data;
+  c.clearRect(0, 0, w, h);
+  c.drawImage(scene.textures.get(FILM.bands).getSourceImage() as HTMLImageElement, 0, 0, w, h, 0, 0, w, h);
+  const im = c.getImageData(0, 0, w, h);
+  const d = im.data;
+  const [a, b] = look.hair;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] === 0) continue;
+    const [r, g, u] = [d[i], d[i + 1], d[i + 2]];
+    const L = (0.3 * r + 0.59 * g + 0.11 * u) / 255;
+    const m = mask[i] / 255;
+    if (m > 0.04) {
+      const q = Math.max(0, Math.min(1, (L - 0.14) / 0.76));
+      const s = q * q * (3 - 2 * q);
+      for (let k = 0; k < 3; k++)
+        d[i + k] = d[i + k] * (1 - m) + Math.min(1, a[k] + (b[k] - a[k]) * s) * 255 * m;
+    } else if (g - r > 46 && u > r + 60)
+      for (let k = 0; k < 3; k++) d[i + k] = Math.min(255, (L * 0.3 + look.eye[k] * 0.7) * (0.35 + L) * 255);
+  }
+  c.putImageData(im, 0, 0);
+  tex.refresh();
+  if (!has) ['e0', 'e1'].forEach((n, i) => tex.add(n, 0, 1140 * i, 0, 1140, 375));
+  dyed = id;
+  return OWN;
 }
 /** Boss'un kare portresi */
 export const portrait = (scene: Phaser.Scene, id: BossId, size: number): Phaser.GameObjects.Image =>

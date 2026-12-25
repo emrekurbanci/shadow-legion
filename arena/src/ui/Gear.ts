@@ -10,8 +10,8 @@ import { icon, plate, style, text, wrap } from './kit';
 /** Eşya resimleri: üç boyutlu kurulup tek sayfaya basıldı (kod: tools/forge3d/src/gear.ts). */
 const SHEET = 'gear';
 const CELL = 192;
-const COLS = 7;
-const NAMES = [...GEAR.map((g) => g.id), 'bag', 'fuse'];
+const COLS = 8;
+const NAMES = [...GEAR.map((g) => g.id), 'bag', 'fuse', 'cape', 'lock'];
 type Box = Phaser.GameObjects.Container;
 type Obj = Phaser.GameObjects.GameObject;
 
@@ -212,6 +212,7 @@ export function reveal(
   const parts: Obj[] = [];
   const put = <T extends Obj>(o: T): T => {
     parts.push(o);
+    (o as unknown as Phaser.GameObjects.Components.Depth).setDepth(10);
     return o;
   };
   const best = items.reduce((a, b) => (b.r > a.r ? b : a));

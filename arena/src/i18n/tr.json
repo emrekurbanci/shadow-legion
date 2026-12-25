@@ -333,5 +333,17 @@
   "bag.got": "Bulunan eşyalar",
   "goals.item": "+ eşya",
   "goal.items": "{n} eşya bul",
-  "goal.fused": "{n} kez birleştir"
+  "goal.fused": "{n} kez birleştir",
+  "suit.title": "Kıyafetler",
+  "suit.moon": "Ay Işığı",
+  "suit.rose": "Kiraz Çiçeği",
+  "suit.ember": "Kor Muhafızı",
+  "suit.night": "Gece Avcısı",
+  "suit.jade": "Yeşim Şövalyesi",
+  "suit.sun": "Güneş Şövalyesi",
+  "suit.blood": "Kızıl Ay",
+  "suit.wear": "Giy",
+  "suit.on": "Üzerinde",
+  "suit.gift": "Her yeni kıyafet kalıcı: hasar +%2, can +5",
+  "suit.open": "Aç"
 }

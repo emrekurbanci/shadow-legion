@@ -51,7 +51,8 @@ const shoot = (scene: THREE.Scene, at: THREE.Vector3, from: THREE.Vector3, fov: 
   return o.toDataURL('image/png');
 };
 const Wn = window as any;
-Wn.eyes = async (k: number, dark = false): Promise<string> => {
+/** `mask`: sacin kirmizi, irisin yesil, gerisinin siyah oldugu boya maskesi (kiyafetler oyunda bununla renklenir). */
+Wn.eyes = async (k: number, dark = false, mask = false): Promise<string> => {
   const scene = new THREE.Scene();
   const a = new Actor();
   await a.init(scene);
@@ -89,6 +90,20 @@ Wn.eyes = async (k: number, dark = false): Promise<string> => {
         else set(0.35, 0.22, 0.5);
       }
     });
+  }
+  if (mask)
+    scene.traverse((o: any) => {
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        if (!m?.uniforms) continue;
+        const n = `${o.name}|${m.name ?? ''}`;
+        const c = /Iris/i.test(n) ? V(0, 1, 0) : /HAIR/i.test(n) ? V(1, 0, 0) : V(0, 0, 0);
+        m.uniforms.uSil = { value: 1 };
+        m.uniforms.uSilC = { value: c };
+      }
+    });
+  if (mask) {
+    G.uR1C.value.setRGB(0, 0, 0);
+    G.uR2C.value.setRGB(0, 0, 0);
   }
   const h = a.at('head', 0, 0.066, -0.1);
   return shoot(scene, h, h.clone().add(V(-0.03, 0.0, 0.62)), k ? 9.4 : 10.4, 0.0, 0.3, 1.7);

@@ -22,7 +22,11 @@ export class CutIn {
   private readonly sub: Phaser.GameObjects.Text;
   private kind: Kind = 'ult';
 
-  constructor(scene: Phaser.Scene) {
+  constructor(
+    scene: Phaser.Scene,
+    /** Şövalyenin gözlerinin dokusu: kıyafetin renginde */
+    private readonly eyes: string = FILM.bands,
+  ) {
     const rect = (h: number, c: number): Phaser.GameObjects.Rectangle =>
       scene.add.rectangle(0, 0, WIDE, h, c);
     this.bg = rect(H, 0x050a1c);
@@ -59,7 +63,7 @@ export class CutIn {
     const ult = kind === 'ult';
     const tint = ult ? 0x39cdf0 : 0xff3a2a;
     this.bg.setFillStyle(ult ? 0x050f26 : 0x16040a);
-    this.pic.setTexture(FILM.bands, ult ? 'e0' : frame);
+    this.pic.setTexture(ult ? this.eyes : FILM.bands, ult ? 'e0' : frame);
     this.wind.setTint(ult ? 0x5fdcff : 0xff7a3a);
     this.edges.forEach((e, i) => e.setFillStyle(i < 2 ? tint : 0xffffff));
     this.name

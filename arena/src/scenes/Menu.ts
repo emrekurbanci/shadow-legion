@@ -8,12 +8,13 @@ import { t } from '../i18n';
 import { biomeOf } from '../lands';
 import { playtime, portal } from '../portal';
 import { save } from '../save';
+import { suitNews } from '../suits';
 import { button, fade, icon, plate, text, tile } from '../ui/kit';
 import { Motes, Night, Stand } from '../ui/Night';
 import { bagNews } from './Bag';
 import { giftReady } from './Goals';
 import { hasFilm, warmFilm } from './Story';
-import { fmt, isTouch, safeTop, uiCamera, view } from '../ui/view';
+import { fmt, isTouch, safeSide, safeTop, uiCamera, view } from '../ui/view';
 
 /** Alınabilecek kalıcı güç var mı (Demirhane düğmesindeki nokta). */
 export const canForge = (): boolean =>
@@ -90,6 +91,7 @@ export class MenuScene extends Phaser.Scene {
     shade.fillStyle(0x04050b, 0.95).fillRect(cx - 1200, 750 + low, 2400, 240);
     fade(shade, cx - 1200, view.top - 10, 2400, 250, 0x04050b, 0.86, 0);
     this.logo(cx, 88 + safeTop(), 62, VIEW.w - 24);
+    this.closet(VIEW.w - 52, 640 + low);
     this.lines(cx, 704 + low, 510);
     this.buttons(cx, 772 + low, fight);
   }
@@ -109,8 +111,15 @@ export class MenuScene extends Phaser.Scene {
         .fillRect(view.left - 4, view.top - 4, cx + 90 - view.left, view.h + 8);
     fade(shade, cx - 1200, view.bottom - 90, 2400, 100, 0x04050b, 0, 0.7);
     this.logo(x, 116, 66, 470);
+    this.closet(view.right - safeSide() - 62, view.bottom - 58);
     this.lines(x, 236, 460);
     this.buttons(x, 330, fight);
+  }
+
+  /** Kıyafet odasının kapısı, şövalyenin yanında */
+  private closet(x: number, y: number): void {
+    const open = (): void => void this.scene.start('Wardrobe', {});
+    tile(this, x, y, 88, 80, 'g_cape', t('suit.title'), open, { tone: 'gold', dot: suitNews(save), k: 0.78 });
   }
 
   /** Portalda oturum açmış oyuncu: resmi ve adı sol üstte. */
